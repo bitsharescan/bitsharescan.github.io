@@ -18,18 +18,24 @@ import { currentNetwork, type NetworkId } from "./network.ts"
 
 export type TagKind = "system" | "witness" | "committee" | "exchange" | "gateway" | "faucet"
 
+/** Wallet role, only set when the account name itself says so (e.g. aex-bts-deposit-wallet). */
+export type ExchangeRole = "deposit" | "withdrawal" | "hot" | "cold"
+
 export type AccountTag = {
   kind: TagKind
   /** English UI key, passed through t(). */
   label: string
   /** Venue name shown after the kind, e.g. "Gate" in "Exchange · Gate". */
   detail?: string
+  /** Exchange wallet role, when the curated entry records one. */
+  role?: ExchangeRole
 }
 
 type StaticEntry = { name: string; id: string; tags: AccountTag[] }
 
 const SYSTEM: AccountTag = { kind: "system", label: "System" }
-const exchange = (venue: string): AccountTag => ({ kind: "exchange", label: "Exchange", detail: venue })
+const exchange = (venue: string, role?: ExchangeRole): AccountTag =>
+  role ? { kind: "exchange", label: "Exchange", detail: venue, role } : { kind: "exchange", label: "Exchange", detail: venue }
 /** Account-registration faucet (registrar that pays new accounts' registration fees). */
 const faucet = (name: string): AccountTag => ({ kind: "faucet", label: "Faucet", detail: name })
 
@@ -45,8 +51,8 @@ const STATIC_ENTRIES: StaticEntry[] = [
   { name: "bit2020bts", id: "1.2.1698075", tags: [exchange("ZB")] },
   { name: "zbsend001", id: "1.2.814225", tags: [exchange("ZB")] },
   { name: "zbbts001", id: "1.2.814231", tags: [exchange("ZB")] },
-  { name: "aex-bts-withdrawal-wallet", id: "1.2.454190", tags: [exchange("AEX")] },
-  { name: "aex-bts-deposit-wallet", id: "1.2.453016", tags: [exchange("AEX")] },
+  { name: "aex-bts-withdrawal-wallet", id: "1.2.454190", tags: [exchange("AEX", "withdrawal")] },
+  { name: "aex-bts-deposit-wallet", id: "1.2.453016", tags: [exchange("AEX", "deposit")] },
   { name: "polo-wallet-03", id: "1.2.1830666", tags: [exchange("Poloniex")] },
   // Evidence (checked 2026-12-06 against ES + node): same registrar (onboarding.bitshares.foundation) and referrer
   // (bitshares-services) as polo-wallet-03, account id 1.2.1834073 created three weeks later (2024-07-05); it only ever
@@ -54,18 +60,18 @@ const STATIC_ENTRIES: StaticEntry[] = [
   // by Gate's hot wallet with memos on 2024-07-30. Only 30 operations in its history, none other than those transfers.
   { name: "polo-2024-abcd", id: "1.2.1834073", tags: [exchange("Poloniex")] },
   { name: "mxccom", id: "1.2.1720172", tags: [exchange("MEXC")] },
-  { name: "binance-bts-1", id: "1.2.463816", tags: [exchange("Binance")] },
+  { name: "binance-bts-1", id: "1.2.463816", tags: [exchange("Binance", "deposit")] },
   { name: "binance-bitshares-tss1", id: "1.2.1819140", tags: [exchange("Binance")] },
   { name: "binance-bitshares-gvbdb84k6h", id: "1.2.463833", tags: [exchange("Binance")] },
-  { name: "bittrex-deposit", id: "1.2.22583", tags: [exchange("Bittrex")] },
+  { name: "bittrex-deposit", id: "1.2.22583", tags: [exchange("Bittrex", "deposit")] },
   { name: "hitbtc-exchange", id: "1.2.891852", tags: [exchange("HitBTC")] },
-  { name: "coinex-deposit", id: "1.2.1788982", tags: [exchange("CoinEx")] },
-  { name: "coinex-hot", id: "1.2.1788979", tags: [exchange("CoinEx")] },
+  { name: "coinex-deposit", id: "1.2.1788982", tags: [exchange("CoinEx", "deposit")] },
+  { name: "coinex-hot", id: "1.2.1788979", tags: [exchange("CoinEx", "hot")] },
   { name: "coinex-bts-11", id: "1.2.1828369", tags: [exchange("CoinEx")] },
   { name: "coinex-bts-22", id: "1.2.1828370", tags: [exchange("CoinEx")] },
   { name: "huobi-pro", id: "1.2.813676", tags: [exchange("Huobi")] },
-  { name: "huobi-bts-withdrawal", id: "1.2.813681", tags: [exchange("Huobi")] },
-  { name: "indodax-cold", id: "1.2.1704337", tags: [exchange("Indodax")] },
+  { name: "huobi-bts-withdrawal", id: "1.2.813681", tags: [exchange("Huobi", "withdrawal")] },
+  { name: "indodax-cold", id: "1.2.1704337", tags: [exchange("Indodax", "cold")] },
   { name: "bitcoinindonesia", id: "1.2.35250", tags: [exchange("Indodax")] },
   // Account-registration faucets (registrars), as named by the user on 2026-12-08. These are not exchanges, so
   // exchangeAccounts() (exchange flows board) leaves them out.
@@ -82,6 +88,63 @@ const STATIC_ENTRIES: StaticEntry[] = [
   { name: "superledger.reg", id: "1.2.520432", tags: [faucet("Superledger")] },
   { name: "bts.api", id: "1.2.17266", tags: [faucet("BTS API")] },
 ]
+
+/** Logo file (public/exchanges/<slug>.png) for each curated exchange venue. */
+const EXCHANGE_LOGOS: Record<string, string> = {
+  Gate: "gate",
+  ZB: "zb",
+  AEX: "aex",
+  Poloniex: "poloniex",
+  MEXC: "mexc",
+  Binance: "binance",
+  Bittrex: "bittrex",
+  HitBTC: "hitbtc",
+  CoinEx: "coinex",
+  Huobi: "huobi",
+  Indodax: "indodax",
+}
+
+/** URL of the venue logo, or null when there is none. Relative base so it works on any static host. */
+export function exchangeLogoUrl(venue: string | undefined): string | null {
+  const slug = venue ? EXCHANGE_LOGOS[venue] : undefined
+  return slug ? `${import.meta.env.BASE_URL}exchanges/${slug}.png` : null
+}
+
+/** Route slug of a venue label, e.g. "Binance" -> "binance" (used by #/accounts/label/<slug>). */
+export function exchangeLabelSlug(venue: string): string {
+  return venue.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")
+}
+
+export function labelPath(venue: string): string {
+  return `/accounts/label/${encodeURIComponent(exchangeLabelSlug(venue))}`
+}
+
+/** English UI key for a wallet role. */
+export const ROLE_LABEL: Record<ExchangeRole, string> = {
+  deposit: "Deposit",
+  withdrawal: "Withdrawal",
+  hot: "Hot Wallet",
+  cold: "Cold Wallet",
+}
+
+/** Curated exchange accounts carrying the label `slug`, in list order. */
+export function exchangeAccountsForLabel(slug: string): { venue: string; accounts: Array<{ name: string; id: string; role?: ExchangeRole }> } | null {
+  const want = decodeURIComponent(slug).trim().toLowerCase()
+  let venue: string | null = null
+  const accounts: Array<{ name: string; id: string; role?: ExchangeRole }> = []
+  for (const entry of STATIC_ENTRIES) {
+    const tag = entry.tags.find((item) => item.kind === "exchange")
+    if (!tag?.detail || exchangeLabelSlug(tag.detail) !== want) continue
+    venue = tag.detail
+    accounts.push({ name: entry.name, id: entry.id, role: tag.role })
+  }
+  return venue ? { venue, accounts } : null
+}
+
+/** Every curated exchange label (venue), sorted by name. */
+export function exchangeLabels(): string[] {
+  return [...new Set(exchangeAccounts().map((row) => row.venue))].sort()
+}
 
 const staticByKey = new Map<string, AccountTag[]>()
 for (const entry of STATIC_ENTRIES) {

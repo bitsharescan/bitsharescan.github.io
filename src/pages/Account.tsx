@@ -12,7 +12,7 @@ import { AccountHeatmap } from "../components/AccountHeatmap.tsx"
 import { AccountChangeHistory, ControlledAccounts, IssuedAssets } from "../components/AccountHistory.tsx"
 import { SettlementBadge, takeProfitOf, TakeProfitBadge } from "../components/OrderFlags.tsx"
 import { AccountQr } from "../components/AccountQr.tsx"
-import { AccountTags } from "../components/AccountTags.tsx"
+import { AccountLabelHeader, AccountTags } from "../components/AccountTags.tsx"
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
 import { AccountLink, CopyButton, Crumbs, Empty, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
 import { Tabs, TabsContent } from "../components/ui/tabs.tsx"
@@ -182,9 +182,10 @@ export default function AccountPage() {
                 <WatchStar kind="account" id={full.account.name} label={full.account.name} />
                 <NoteButton kind="account" id={full.account.name} />
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${member.className}`}>{member.label}</span>
-                <AccountTags id={full.account.id} name={full.account.name} />
+                <AccountTags id={full.account.id} name={full.account.name} hideExchange />
               </div>
-              <p className="mt-1 flex items-center gap-1 font-mono text-sm leading-none text-muted">
+              <AccountLabelHeader id={full.account.id} name={full.account.name} className="mt-2" />
+              <p className="mt-1.5 flex items-center gap-1 font-mono text-sm leading-none text-muted">
                 {full.account.id}
                 <CopyButton value={full.account.id} />
               </p>
