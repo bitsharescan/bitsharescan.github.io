@@ -51,18 +51,30 @@ const STATIC_ENTRIES: StaticEntry[] = [
   { name: "bit2020bts", id: "1.2.1698075", tags: [exchange("ZB")] },
   { name: "zbsend001", id: "1.2.814225", tags: [exchange("ZB")] },
   { name: "zbbts001", id: "1.2.814231", tags: [exchange("ZB")] },
+  // Added 2026-12-20 as named by the user; ids checked on-chain (api.bts.mobi get_account_by_name).
+  { name: "zbsend", id: "1.2.436667", tags: [exchange("ZB")] },
+  { name: "chbts", id: "1.2.224015", tags: [exchange("ZB")] },
+  { name: "chsend", id: "1.2.224033", tags: [exchange("ZB")] },
   { name: "aex-bts-withdrawal-wallet", id: "1.2.454190", tags: [exchange("AEX", "withdrawal")] },
   { name: "aex-bts-deposit-wallet", id: "1.2.453016", tags: [exchange("AEX", "deposit")] },
+  { name: "aex-bitcny-deposit-wallet", id: "1.2.454152", tags: [exchange("AEX", "deposit")] },
+  { name: "aex-bitcny-withdrawal-wallet", id: "1.2.458848", tags: [exchange("AEX", "withdrawal")] },
   { name: "polo-wallet-03", id: "1.2.1830666", tags: [exchange("Poloniex")] },
   // Evidence (checked 2026-12-06 against ES + node): same registrar (onboarding.bitshares.foundation) and referrer
   // (bitshares-services) as polo-wallet-03, account id 1.2.1834073 created three weeks later (2024-07-05); it only ever
   // sends BTS to polo-wallet-03 (2 BTS test transfer 2024-07-18, then 5,760,000 BTS on 2024-12-05) and was funded in bulk
   // by Gate's hot wallet with memos on 2024-07-30. Only 30 operations in its history, none other than those transfers.
   { name: "polo-2024-abcd", id: "1.2.1834073", tags: [exchange("Poloniex")] },
+  { name: "poloniexwallet", id: "1.2.20067", tags: [exchange("Poloniex")] },
   { name: "mxccom", id: "1.2.1720172", tags: [exchange("MEXC")] },
   { name: "binance-bts-1", id: "1.2.463816", tags: [exchange("Binance", "deposit")] },
   { name: "binance-bitshares-tss1", id: "1.2.1819140", tags: [exchange("Binance")] },
   { name: "binance-bitshares-gvbdb84k6h", id: "1.2.463833", tags: [exchange("Binance")] },
+  { name: "binance-bts-0103", id: "1.2.1820306", tags: [exchange("Binance")] },
+  { name: "binance-5", id: "1.2.1159825", tags: [exchange("Binance")] },
+  { name: "binance-cold-1", id: "1.2.479516", tags: [exchange("Binance", "cold")] },
+  { name: "binance-cold-2", id: "1.2.1120962", tags: [exchange("Binance", "cold")] },
+  { name: "binance-cold-3", id: "1.2.1121413", tags: [exchange("Binance", "cold")] },
   { name: "bittrex-deposit", id: "1.2.22583", tags: [exchange("Bittrex", "deposit")] },
   { name: "hitbtc-exchange", id: "1.2.891852", tags: [exchange("HitBTC")] },
   { name: "coinex-deposit", id: "1.2.1788982", tags: [exchange("CoinEx", "deposit")] },
@@ -73,6 +85,9 @@ const STATIC_ENTRIES: StaticEntry[] = [
   { name: "huobi-bts-withdrawal", id: "1.2.813681", tags: [exchange("Huobi", "withdrawal")] },
   { name: "indodax-cold", id: "1.2.1704337", tags: [exchange("Indodax", "cold")] },
   { name: "bitcoinindonesia", id: "1.2.35250", tags: [exchange("Indodax")] },
+  { name: "bterdeposit", id: "1.2.9173", tags: [exchange("Bter", "deposit")] },
+  { name: "yun-bts", id: "1.2.96993", tags: [exchange("Yunbi")] },
+  { name: "a2dcdf323a8a576408f62604b17a8a52", id: "1.2.421868", tags: [exchange("BigONE")] },
   // Account-registration faucets (registrars), as named by the user on 2026-12-08. These are not exchanges, so
   // exchangeAccounts() (exchange flows board) leaves them out.
   { name: "cryptobridge", id: "1.2.374566", tags: [faucet("CryptoBridge")] },
@@ -102,6 +117,9 @@ const EXCHANGE_LOGOS: Record<string, string> = {
   CoinEx: "coinex",
   Huobi: "huobi",
   Indodax: "indodax",
+  Bter: "bter",
+  Yunbi: "yunbi",
+  BigONE: "bigone",
 }
 
 /** URL of the venue logo, or null when there is none. Relative base so it works on any static host. */
