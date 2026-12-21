@@ -3,7 +3,7 @@ import { RawDataViewer, RAW_TAB_PILL, type RawSource } from "../components/RawDa
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { useUrlState } from "../hooks/useUrlState.ts"
 import { useParams, useSearchParams } from "react-router-dom"
-import { useCallback, useMemo } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { FormatTime, HoverLabel, TimeDetail } from "../components/Now.tsx"
 import {
   AccountLink,
@@ -24,6 +24,7 @@ import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.
 import { TxNetFlow } from "../components/TxNetFlow.tsx"
 import { blockFeeText, feeTotalsForOps, fetchDynamic } from "../lib/chain.ts"
 import { db } from "../lib/node.ts"
+import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signatures.ts"
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { asAmount, asPositiveAmount } from "../lib/ops.ts"
@@ -263,14 +264,8 @@ export default function TxDetail() {
                 },
                 {
                   label: "Signatures",
-                  hint: "The cryptographic signatures that authorize this transaction under the signing accounts\u2019 keys.",
-                  value: data.signed?.signatures?.length
-                    ? data.signed.signatures.map((sig) => (
-                        <span key={sig} className="inline-flex items-center gap-1 font-mono text-xs me-3">
-                          {shortHash(sig, 14, 8)} <CopyButton value={sig} />
-                        </span>
-                      ))
-                    : "—",
+                  hint: "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.",
+                  value: data.signed?.signatures?.length ? <SignaturesValue trxId={trxId} signed={data.signed} /> : "—",
                 },
               ]}
             />
@@ -336,6 +331,113 @@ export default function TxDetail() {
   )
 }
 
+
+const ROLE_CLASS: Record<SignerRole, string> = {
+  owner: "bg-red-50 text-red-700",
+  active: "bg-chip text-link",
+  memo: "bg-canvas text-muted",
+}
+
+/**
+ * Each signature with the public key recovered from it in the browser and the accounts that currently use that key.
+ * The raw signatures show immediately; the recovered keys and accounts fill in asynchronously.
+ */
+function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx }) {
+  const { t } = useI18n()
+  const [result, setResult] = useState<{ key: string; signers: TxSigners | null } | null>(null)
+  const signatures = signed.signatures ?? []
+  const cacheKey = trxId + ":" + signatures.join(",")
+  useEffect(() => {
+    let alive = true
+    resolveTxSigners(trxId, signed)
+      .then((signers) => {
+        if (alive) setResult({ key: cacheKey, signers })
+      })
+      .catch(() => {
+        if (alive) setResult({ key: cacheKey, signers: null })
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey])
+  const done = result?.key === cacheKey
+  const signers = done ? result.signers : null
+  const multi = signatures.length > 1
+  return (
+    <ul className="space-y-2" data-tx-signers="">
+      {signatures.map((sig, index) => {
+        const row = signers?.signatures[index]
+        return (
+          <li
+            key={`${index}:${sig}`}
+            className={multi ? "rounded-lg border border-line px-3 py-2" : ""}
+            data-tx-signer={index + 1}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {multi ? <span className="text-xs font-medium text-muted">#{index + 1}</span> : null}
+              {row?.publicKey ? (
+                row.accounts.length ? (
+                  row.accounts.map((account) => (
+                    <span key={account.id} className="inline-flex flex-wrap items-center gap-1" data-signer-account={account.name}>
+                      <AccountLink id={account.id} />
+                      {account.roles.map((role) => (
+                        <span key={role} className={`rounded px-1.5 py-0.5 text-[11px] leading-none ${ROLE_CLASS[role]}`} data-signer-role={role}>
+                          {role}
+                        </span>
+                      ))}
+                    </span>
+                  ))
+                ) : signers?.accountsLookedUp ? (
+                  <span className="text-xs text-muted" data-signer-nomatch="">
+                    {t("No current account (key may have been rotated)")}
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">{t("Account lookup unavailable on this node")}</span>
+                )
+              ) : done ? (
+                <span className="text-xs text-muted">{t("Could not recover the public key from this signature")}</span>
+              ) : (
+                <span className="text-xs text-muted">{t("Recovering signer\u2026")}</span>
+              )}
+            </div>
+            {row?.publicKey ? (
+              <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs">
+                <span className="text-muted">{t("Public key")}</span>
+                <Link
+                  to={`/key/${encodeURIComponent(row.publicKey)}`}
+                  className={`${linkClass} min-w-0 break-all font-mono`}
+                  title={t("Look up accounts that use this public key")}
+                  data-signer-key=""
+                >
+                  {row.publicKey}
+                </Link>
+                <CopyButton value={row.publicKey} />
+              </div>
+            ) : null}
+            <details className="mt-0.5 text-xs">
+              <summary className="inline-flex cursor-pointer items-center gap-1 text-muted hover:text-link">
+                <span>
+                  {t("Signature")} <span className="font-mono">{shortHash(sig, 10, 6)}</span>
+                </span>
+                <CopyButton value={sig} />
+              </summary>
+              <div className="mt-1 flex items-start gap-1 font-mono">
+                <span className="min-w-0 break-all">{sig}</span>
+                <CopyButton value={sig} />
+              </div>
+            </details>
+          </li>
+        )
+      })}
+      {signers && signers.signatures.some((row) => row.publicKey) ? (
+        <li className="text-xs text-muted" data-signer-note="">
+          {t("Account names reflect the current on-chain key bindings and may differ if a key was changed later.")}
+        </li>
+      ) : null}
+    </ul>
+  )
+}
 
 function loanFeeRows(body: Record<string, unknown>) {
   const fundFee = asPositiveAmount(body.fund_fee)

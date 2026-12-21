@@ -1,5 +1,12 @@
 /** Traditional Chinese (Taiwan) translations for BitSharesScan. */
 export const zhTW: Record<string, string> = {
+  "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.": "公鑰是根據交易內容及其簽名透過密碼學方法還原出來的，因此始終對應實際簽署的那把金鑰。帳戶名稱是按目前鏈上權限比對的；如果帳戶後來更換了金鑰，可能無法比對。",
+  "No current account (key may have been rotated)": "目前沒有帳戶使用此公鑰（金鑰可能已被更換）",
+  "Account lookup unavailable on this node": "此節點無法查詢公鑰對應的帳戶",
+  "Could not recover the public key from this signature": "無法從此簽名還原公鑰",
+  "Recovering signer…": "正在還原簽署者…",
+  "Look up accounts that use this public key": "查詢使用此公鑰的帳戶",
+  "Account names reflect the current on-chain key bindings and may differ if a key was changed later.": "帳戶名稱反映目前鏈上的公鑰綁定關係；如果之後更換過金鑰，可能與簽署時不同。",
   "Transaction ids are computed from the node.": "交易 ID 由節點資料計算得出。",
   "Showing recent transactions read from the newest blocks on the node instead.": "改為顯示從節點最新區塊讀取的最近交易。",
   "Showing recent operations read from the newest blocks on the node instead.": "改為顯示從節點最新區塊讀取的最近操作。",
