@@ -10,10 +10,12 @@ import { fetchBtsUsd } from "../lib/usd.ts"
 import { opSummaryBits } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
 import { linkClass } from "../lib/utils.ts"
+import { db } from "../lib/node.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { PoolSwap } from "../components/PoolSwap.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function PoolDetail() {
   const { id = "" } = useParams()
@@ -46,6 +48,24 @@ export default function PoolDetail() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-semibold">{pool ? `${assetSymbol(pool.asset_a)} / ${assetSymbol(pool.asset_b)}` : "Pool"}</h1>
         <CopyLinkButton iconOnly />
+        {pool ? (
+          <RawJsonButton
+            filename={`pool-${pool.id}.json`}
+            title={pool.id}
+            subtitle={`${assetSymbol(pool.asset_a)} / ${assetSymbol(pool.asset_b)}`}
+            load={async () => {
+              const ids = [pool.id, pool.share_asset].filter((value): value is string => Boolean(value))
+              const rows = await db<Array<Record<string, unknown> | null>>("get_objects", [ids])
+              const object = rows?.find((row) => row?.id === pool.id) ?? null
+              if (!object) throw new Error(t("The node did not return this object."))
+              const share = pool.share_asset ? rows?.find((row) => row?.id === pool.share_asset) ?? null : null
+              return {
+                data: share ? { pool: object, share_asset: share } : object,
+                label: `get_objects ${JSON.stringify(ids)}`,
+              }
+            }}
+          />
+        ) : null}
       </div>
       <p className="mb-4 mt-1 font-mono text-sm text-muted">{poolId}</p>
       {query.loading ? <LoadingBlock /> : null}

@@ -10,6 +10,7 @@ import { fetchBtsUsd } from "../lib/usd.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function WorkerDetail() {
   const { id = "" } = useParams()
@@ -42,7 +43,18 @@ export default function WorkerDetail() {
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {row ? (
         <>
-          <h1 className="text-2xl font-semibold">{row.title || row.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{row.title || row.name}</h1>
+            <RawJsonButton
+            filename={`worker-${row.id}.json`}
+            title={row.id}
+            load={async () => {
+              const object = await fetchRawObject(row.id)
+              if (!object) throw new Error(t("The node did not return this object."))
+              return { data: object, label: `get_objects ["${row.id}"]` }
+            }}
+          />
+          </div>
           <p className="mb-4 mt-1 font-mono text-sm text-muted">{row.id}</p>
           <Panel title={t("Worker")} className="mb-4">
             <KeyValue rows={[

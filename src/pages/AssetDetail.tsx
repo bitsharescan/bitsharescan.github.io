@@ -23,6 +23,8 @@ import { HolderConcentration } from "../components/HolderConcentration.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { Tabs } from "../components/ui/tabs.tsx"
 import { MobileCollapse, StickyTabBar } from "../components/ui/sticky-tabs.tsx"
+import { RawJsonButton } from "../components/RawJsonButton.tsx"
+import { db } from "../lib/node.ts"
 
 const PAGE_SIZE = 25
 const BSRM = ["Global settlement", "No settlement", "Individual settlement to fund", "Individual settlement to order"]
@@ -87,6 +89,23 @@ export default function AssetDetail() {
               <CopyLinkButton iconOnly />
               <WatchStar kind="asset" id={asset.symbol} label={asset.symbol} />
               <NoteButton kind="asset" id={asset.symbol} />
+              <RawJsonButton
+                filename={`asset-${asset.symbol || asset.id}.json`}
+                title={asset.symbol}
+                subtitle={asset.id}
+                load={async () => {
+                  const ids = [asset.id, asset.dynamic_asset_data_id, asset.bitasset_data_id].filter((value): value is string => Boolean(value))
+                  const rows = await db<Array<Record<string, unknown> | null>>("get_objects", [ids])
+                  const byId = (want?: string) => (want ? rows?.find((row) => row?.id === want) ?? null : null)
+                  const object = byId(asset.id)
+                  if (!object) throw new Error(t("The node did not return this object."))
+                  const bitasset = byId(asset.bitasset_data_id)
+                  return {
+                    data: { asset: object, dynamic: byId(asset.dynamic_asset_data_id), ...(bitasset ? { bitasset } : {}) },
+                    label: `get_objects ${JSON.stringify(ids)}`,
+                  }
+                }}
+              />
               <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-medium text-link">{t(kind)}</span>
               {globallySettled(data.bitasset) ? <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-danger">{t("Global settlement")}</span> : null}
               {individuallySettled(data.bitasset) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{t("Individual settlement")}</span> : null}

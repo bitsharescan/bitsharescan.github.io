@@ -8,6 +8,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function CreditOfferDetail() {
   const { id = "" } = useParams()
@@ -29,6 +30,17 @@ export default function CreditOfferDetail() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="font-mono text-2xl font-semibold">{offerId}</h1>
         {offer ? (offer.enabled ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-success">{t("Enabled")}</span> : <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{t("Disabled")}</span>) : null}
+        {offer ? (
+          <RawJsonButton
+            filename={`credit-offer-${offerId}.json`}
+            title={offerId}
+            load={async () => {
+              const object = await fetchRawObject(offerId)
+              if (!object) throw new Error(t("The node did not return this object."))
+              return { data: object, label: `get_objects ["${offerId}"]` }
+            }}
+          />
+        ) : null}
       </div>
       {query.loading ? <LoadingBlock /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}

@@ -6,10 +6,13 @@ import { assetSymbol, peekAsset } from "../lib/directory.ts"
 import { feeRatePercent, formatRaw } from "../lib/format.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
+import { useI18n } from "../lib/i18n.tsx"
+import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function CreditDealDetail() {
   const { id = "" } = useParams()
   const dealId = decodeURIComponent(id)
+  const { t } = useI18n()
   useTitle(dealId)
   const query = useQuery(async () => {
     const deal = await fetchDeal(dealId)
@@ -21,7 +24,20 @@ export default function CreditDealDetail() {
   return (
     <div>
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Lending", to: "/lending?tab=deals" }, { label: dealId }]} />
-      <h1 className="mb-4 font-mono text-2xl font-semibold">{dealId}</h1>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="font-mono text-2xl font-semibold">{dealId}</h1>
+        {deal ? (
+          <RawJsonButton
+            filename={`credit-deal-${dealId}.json`}
+            title={dealId}
+            load={async () => {
+              const object = await fetchRawObject(dealId)
+              if (!object) throw new Error(t("The node did not return this object."))
+              return { data: object, label: `get_objects ["${dealId}"]` }
+            }}
+          />
+        ) : null}
+      </div>
       {query.loading ? <LoadingBlock /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {deal ? (

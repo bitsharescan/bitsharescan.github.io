@@ -1,5 +1,10 @@
 /** Traditional Chinese (Taiwan) translations for BitSharesScan. */
 export const zhTW: Record<string, string> = {
+  "Show raw data / JSON": "顯示原始資料 / JSON",
+  "The node did not return this object.": "節點沒有回傳這個物件。",
+  "Proposal index": "提案索引",
+  "This proposal is no longer on the chain, so the node has no object for it; showing the proposal as stored in the proposal index.": "這個提案已不在鏈上，節點中沒有它的物件；這裡顯示提案索引中保存的提案。",
+  "The node did not return the account again; showing the account data already loaded on this page.": "節點未能再次回傳該帳戶；這裡顯示本頁已載入的帳戶資料。",
   "Raw / JSON": "原始資料 / JSON",
   "Tree": "樹狀",
   "Raw": "原始資料",

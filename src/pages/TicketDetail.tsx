@@ -6,6 +6,7 @@ import { peekAsset } from "../lib/directory.ts"
 import { formatRaw, isNeverTime } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
+import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function TicketDetail() {
   const { id = "" } = useParams()
@@ -25,7 +26,20 @@ export default function TicketDetail() {
   return (
     <div>
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Locking", to: "/locking" }, { label: ticketId }]} />
-      <h1 className="mb-4 font-mono text-2xl font-semibold">{ticketId}</h1>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="font-mono text-2xl font-semibold">{ticketId}</h1>
+        {ticket ? (
+          <RawJsonButton
+            filename={`ticket-${ticketId}.json`}
+            title={ticketId}
+            load={async () => {
+              const object = await fetchRawObject(ticketId)
+              if (!object) throw new Error(t("The node did not return this object."))
+              return { data: object, label: `get_objects ["${ticketId}"]` }
+            }}
+          />
+        ) : null}
+      </div>
       {query.loading ? <LoadingBlock /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {ticket ? (

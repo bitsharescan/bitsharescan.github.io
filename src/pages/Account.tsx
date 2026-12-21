@@ -41,6 +41,8 @@ import { fetchBtsUsd } from "../lib/usd.ts"
 import { fetchAccountExtras, type AccountExtras, type ExtraCategory } from "../lib/accountValue.ts"
 import { accountApprovalKeys } from "../lib/proposals.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { RawJsonButton } from "../components/RawJsonButton.tsx"
+import { db } from "../lib/node.ts"
 
 const PAGE_SIZE = 50
 
@@ -181,6 +183,27 @@ export default function AccountPage() {
                 <CopyLinkButton iconOnly />
                 <WatchStar kind="account" id={full.account.name} label={full.account.name} />
                 <NoteButton kind="account" id={full.account.name} />
+                <RawJsonButton
+                  filename={`account-${full.account.name || full.account.id}.json`}
+                  title={full.account.name}
+                  subtitle={full.account.id}
+                  load={async () => {
+                    const label = `get_full_accounts ["${full.account.id}"]`
+                    try {
+                      let rows: Array<[string, FullAccount | null]> | null = null
+                      try {
+                        rows = await db<Array<[string, FullAccount | null]>>("get_full_accounts", [[full.account.id], false])
+                      } catch {
+                        rows = await db<Array<[string, FullAccount | null]>>("get_full_accounts", [[full.account.id]])
+                      }
+                      const fresh = rows?.[0]?.[1]
+                      if (fresh?.account) return { data: fresh, label }
+                    } catch {
+                      // fall back to the data this page already loaded
+                    }
+                    return { data: full, label, note: t("The node did not return the account again; showing the account data already loaded on this page.") }
+                  }}
+                />
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${member.className}`}>{member.label}</span>
                 <AccountTags id={full.account.id} name={full.account.name} hideExchange />
               </div>

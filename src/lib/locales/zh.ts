@@ -1,5 +1,10 @@
 /** Simplified Chinese translations for BitSharesScan. */
 export const zh: Record<string, string> = {
+  "Show raw data / JSON": "显示原始数据 / JSON",
+  "The node did not return this object.": "节点没有返回这个对象。",
+  "Proposal index": "提案索引",
+  "This proposal is no longer on the chain, so the node has no object for it; showing the proposal as stored in the proposal index.": "这个提案已不在链上，节点中没有它的对象；这里显示提案索引中保存的提案。",
+  "The node did not return the account again; showing the account data already loaded on this page.": "节点未能再次返回该账户；这里显示本页已加载的账户数据。",
   "Raw / JSON": "原始数据 / JSON",
   "Tree": "树形",
   "Raw": "原始数据",

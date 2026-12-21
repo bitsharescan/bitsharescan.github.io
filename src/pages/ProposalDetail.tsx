@@ -7,6 +7,7 @@ import { useI18n } from "../lib/i18n.tsx"
 import { fetchProposal, ProposalNotFound } from "../lib/proposals.ts"
 import { linkClass } from "../lib/utils.ts"
 import { AccountList, ApprovalTimeline, AuthorityTrees, OutcomeDetail, ProposalStatus } from "./proposalWidgets.tsx"
+import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
 
 export default function ProposalDetail() {
   const { id: raw = "" } = useParams()
@@ -27,9 +28,26 @@ export default function ProposalDetail() {
   return (
     <div>
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Proposals", to: "/proposals" }, { label: id }]} />
-      <h1 className="mb-4 text-2xl font-semibold">
-        {t("Proposal")} <span className="font-mono text-lg text-muted">{id}</span>
-      </h1>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-semibold">
+          {t("Proposal")} <span className="font-mono text-lg text-muted">{id}</span>
+        </h1>
+        {obj ? (
+          <RawJsonButton
+            filename={`proposal-${id}.json`}
+            title={obj.id ?? id}
+            load={async () => {
+              const object = await fetchRawObject(id).catch(() => null)
+              if (object) return { data: object, label: `get_objects ["${id}"]` }
+              return {
+                data: obj,
+                label: t("Proposal index"),
+                note: t("This proposal is no longer on the chain, so the node has no object for it; showing the proposal as stored in the proposal index."),
+              }
+            }}
+          />
+        ) : null}
+      </div>
       {query.loading ? <LoadingBlock lines={8} /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {obj && data ? (
