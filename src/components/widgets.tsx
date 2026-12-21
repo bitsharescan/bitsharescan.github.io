@@ -13,6 +13,7 @@ import { useDeadline } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { localeTag } from "../lib/locale.ts"
 import { networkHasEs } from "../lib/network.ts"
+import { txPath } from "../lib/txid.ts"
 import { cn, linkClass, routeForObject } from "../lib/utils.ts"
 import { AccountTags } from "./AccountTags.tsx"
 import { HoverLabel, TimeAgo, TimeHead, useTimeMode } from "./Now.tsx"
@@ -111,12 +112,12 @@ export function IdLink({ id }: { id?: string | null }) {
   return <span className="font-mono text-[13px]">{id}</span>
 }
 
-export function TxLink({ id }: { id?: string }) {
+export function TxLink({ id, to }: { id?: string; to?: string }) {
   const { t } = useI18n()
   if (!id) return <span className="text-xs text-muted">{t("Pending id")}</span>
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <Link to={`/tx/${id}`} className={`${linkClass} font-mono text-[13px]`} title={id}>
+      <Link to={to ?? `/tx/${id}`} className={`${linkClass} font-mono text-[13px]`} title={id}>
         {shortHash(id)}
       </Link>
       <CopyButton value={id} />
@@ -422,7 +423,7 @@ export function OpTable({ rows }: { rows: OpView[] }) {
           {rows.map((op) => (
             <tr key={op.key} className="align-top hover:bg-row">
               <td className="px-3 py-3">
-                {op.trxId ? <TxLink id={op.trxId} /> : op.opId ? <IdLink id={op.opId} /> : <span className="text-muted">—</span>}
+                {op.trxId ? <TxLink id={op.trxId} to={txPath(op.trxId, { blockNum: op.blockNum, trxInBlock: op.trxInBlock }, op.nodeTx)} /> : op.opId ? <IdLink id={op.opId} /> : <span className="text-muted">—</span>}
               </td>
               <td className="px-3 py-3">
                 <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />

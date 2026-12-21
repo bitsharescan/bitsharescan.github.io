@@ -801,7 +801,7 @@ function NodeHistoryNotice({ page, filtered }: { page: OpPage; filtered: boolean
       {t("Showing this account's history from the node instead.")}{" "}
       {info && info.retained < info.total ? t("The node keeps only the newest {kept} of {total} operations for this account.", { kept: formatInt(info.retained), total: formatInt(info.total) }) : ""}
       {filtered && info?.partial ? ` ${t("The type filter has searched the newest {n} operations so far; it searches further back as you page, up to the newest 3,960.", { n: formatInt(info.scanned) })}` : ""}
-      {` ${t("Transaction ids are not available in this mode.")}`}
+      {` ${t("Transaction ids are computed from the node.")}`}
     </div>
   )
 }

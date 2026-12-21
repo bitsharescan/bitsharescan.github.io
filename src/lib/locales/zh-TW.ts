@@ -1,5 +1,12 @@
 /** Traditional Chinese (Taiwan) translations for BitSharesScan. */
 export const zhTW: Record<string, string> = {
+  "Transaction ids are computed from the node.": "交易 ID 由節點資料計算得出。",
+  "Showing recent transactions read from the newest blocks on the node instead.": "改為顯示從節點最新區塊讀取的最近交易。",
+  "Showing recent operations read from the newest blocks on the node instead.": "改為顯示從節點最新區塊讀取的最近操作。",
+  "Scanned {n} blocks, from {from} back to {to}.": "已掃描 {n} 個區塊，從 {from} 回溯到 {to}。",
+  "The scan stopped at its block limit, so older entries are not listed.": "掃描已達到區塊數上限，更早的記錄未列出。",
+  "Scanned blocks": "已掃描區塊",
+  "The operation index is not available, and the block of this transaction is not known. Without the index, a transaction can only be opened from a link that includes its block, such as the transaction links in account history or recent transactions while the index is down.": "操作索引目前無法使用，並且不知道這筆交易在哪個區塊。沒有索引時，只能透過帶有區塊資訊的連結開啟交易，例如索引無法使用期間帳戶歷史或最近交易列表中的交易連結。",
   "Show raw data / JSON": "顯示原始資料 / JSON",
   "The node did not return this object.": "節點沒有回傳這個物件。",
   "Proposal index": "提案索引",

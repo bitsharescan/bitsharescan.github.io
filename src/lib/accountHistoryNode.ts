@@ -5,6 +5,7 @@ import { asAmount, hydrateOps, isVirtualType } from "./ops.ts"
 import type { OpView, SignedOp } from "./ops.ts"
 import { db, hist } from "./node.ts"
 import type { OpPage } from "./history.ts"
+import { locKey, resolveTxIdsForLocations } from "./txid.ts"
 
 /**
  * Account activity straight from the node's history API, for when the operation index (Elasticsearch)
@@ -79,7 +80,7 @@ async function toViews(rows: HistoryRow[]): Promise<OpView[]> {
       virtual: Boolean(row.is_virtual) || isVirtualType(type),
       blockNum: row.block_num,
       time: row.block_time ?? times.get(row.block_num) ?? "",
-      // The history API does not return the transaction id.
+      // The history API does not return the transaction id; filled in below from the node.
       trxId: "",
       trxInBlock: row.trx_in_block ?? 0,
       opInTrx: row.op_in_trx ?? 0,
@@ -89,6 +90,21 @@ async function toViews(rows: HistoryRow[]): Promise<OpView[]> {
       result: row.result ? { which: row.result[0], data: row.result[1] } : undefined,
     }
   })
+  // Compute each transaction id from the node (get_transaction_hex_without_sig + SHA-256). Virtual operations
+  // such as fills usually point at the signed transaction that caused them; block-level virtual operations
+  // point past the block's transactions and stay without an id.
+  try {
+    const ids = await resolveTxIdsForLocations(rows.map((row) => ({ blockNum: row.block_num, trxInBlock: row.trx_in_block ?? 0 })))
+    for (const view of views) {
+      const id = ids.get(locKey(view.blockNum, view.trxInBlock))
+      if (id) {
+        view.trxId = id
+        view.nodeTx = true
+      }
+    }
+  } catch {
+    /* rows still show, linked by operation id */
+  }
   await hydrateOps(views)
   return views
 }

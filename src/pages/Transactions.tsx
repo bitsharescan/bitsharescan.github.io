@@ -2,6 +2,7 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useSearchParams } from "react-router-dom"
 import { Crumbs, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
 import { formatInt } from "../lib/format.ts"
+import type { OpPage } from "../lib/history.ts"
 import { fetchLatestOperations, fetchLatestTransactions } from "../lib/history.ts"
 import { OPERATIONS, opLabel } from "../lib/ops.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -94,6 +95,7 @@ export default function Transactions() {
                 </select>
               </label>
             </div>
+            {query.data?.source === "node" ? <NodeScanNotice page={query.data} view={view} /> : null}
             {query.loading && !query.data ? <LoadingBlock /> : null}
             {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
             {query.data ? <OpTable rows={query.data.rows} /> : null}
@@ -101,7 +103,13 @@ export default function Transactions() {
               page={page}
               hasPrev={page > 1}
               hasNext={Boolean(query.data && query.data.rows.length === PAGE_SIZE)}
-              totalLabel={query.data ? `${query.data.approx ? "≈" : ""}${formatInt(query.data.total)} ${view === "ops" ? t("operations") : t("transactions")} · ${t("last 3 days")}` : undefined}
+              totalLabel={
+                !query.data
+                  ? undefined
+                  : query.data.source === "node"
+                    ? `${t("Scanned blocks")} ${formatInt(query.data.scan?.toBlock ?? 0)} – ${formatInt(query.data.scan?.fromBlock ?? 0)}`
+                    : `${query.data.approx ? "≈" : ""}${formatInt(query.data.total)} ${view === "ops" ? t("operations") : t("transactions")} · ${t("last 3 days")}`
+              }
               onPage={(next) => {
                 const copy = new URLSearchParams(params)
                 copy.set("page", String(next))
@@ -111,6 +119,24 @@ export default function Transactions() {
           </TabsContent>
         </Tabs>
       </Panel>
+    </div>
+  )
+}
+
+/** Shown when the operation index was unavailable and the list was read from recent blocks on the node. */
+function NodeScanNotice({ page, view }: { page: OpPage; view: "tx" | "ops" }) {
+  const { t } = useI18n()
+  const why = page.fallback === "no-index" ? t("This network has no operation index.") : t("The operation index is not responding.")
+  const scan = page.scan
+  return (
+    <div className="border-b border-line bg-amber-50 px-4 py-2.5 text-xs text-amber-900" role="status" data-node-scan-notice="">
+      <span className="font-medium">{why}</span>{" "}
+      {view === "ops"
+        ? t("Showing recent operations read from the newest blocks on the node instead.")
+        : t("Showing recent transactions read from the newest blocks on the node instead.")}{" "}
+      {t("Transaction ids are computed from the node.")}{" "}
+      {scan ? t("Scanned {n} blocks, from {from} back to {to}.", { n: formatInt(scan.blocks), from: formatInt(scan.fromBlock), to: formatInt(scan.toBlock) }) : ""}
+      {scan?.limited ? ` ${t("The scan stopped at its block limit, so older entries are not listed.")}` : ""}
     </div>
   )
 }

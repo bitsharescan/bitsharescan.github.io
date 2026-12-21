@@ -1,6 +1,7 @@
 import { resolveAccounts, resolveAssets } from "./directory.ts"
 import { parseChainJson } from "./json.ts"
 import { db, getNode } from "./node.ts"
+import { computeTxId } from "./txid.ts"
 import { networkInfo } from "./network.ts"
 import { collectRefs, fromSignedOp, type OpView, type SignedOp } from "./ops.ts"
 
@@ -26,20 +27,6 @@ type RawTx = {
 }
 
 export type PendingStatus = "connecting" | "live" | "unsupported" | "closed"
-
-/** sha256 over the signature-free serialization, first 20 bytes: the BitShares transaction id. */
-async function trxIdOf(tx: RawTx): Promise<string | null> {
-  try {
-    const { signatures: _signatures, ...unsigned } = tx
-    const hex = await db<string>("get_transaction_hex_without_sig", [unsigned])
-    if (typeof hex !== "string" || !hex || !globalThis.crypto?.subtle) return null
-    const bytes = new Uint8Array(hex.match(/../g)!.map((pair) => parseInt(pair, 16)))
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
-    return [...digest.slice(0, 20)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
-  } catch {
-    return null
-  }
-}
 
 /**
  * Opens its own WebSocket to the node in use and calls set_pending_transaction_callback. Nodes that refuse the
@@ -82,7 +69,7 @@ export function watchPending(handlers: {
     await Promise.all([resolveAccounts([...accounts]), resolveAssets([...assets])]).catch(() => undefined)
     if (closed) return
     handlers.onTx({ key, seenAt: Date.now(), expiration: raw.expiration ?? "", signatures, ops, trxId: null, includedIn: null })
-    const trxId = await trxIdOf(raw)
+    const trxId = await computeTxId(raw)
     if (trxId && !closed) handlers.onUpdate(key, { trxId })
   }
 

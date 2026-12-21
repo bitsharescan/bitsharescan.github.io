@@ -6,6 +6,7 @@ import { HeroAd, heroAdEmpty } from "../components/HeroAd.tsx"
 import { SearchBar } from "../components/SearchBar.tsx"
 import { TimeAgo, useTimeMode } from "../components/Now.tsx"
 import { AccountLink, CardValue, ErrorBox, LineChart, LoadingBlock, OpSummary, Panel, TxLink, TypeBadge } from "../components/widgets.tsx"
+import { txPath } from "../lib/txid.ts"
 import { blockFeeText, fetchBlocks, fetchChainId, fetchDynamic, fetchGlobal, type BlockRow, type DynamicGlobal, type GlobalProps } from "../lib/chain.ts"
 import { db } from "../lib/node.ts"
 import { asBig, compactNumber, compactUsd, formatCount, formatDecimal, formatInt, formatRaw, fullNumber, toFloat } from "../lib/format.ts"
@@ -399,7 +400,7 @@ export default function Home() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-4">
-                      <TxLink id={tx.trxId} />
+                      <TxLink id={tx.trxId} to={txPath(tx.trxId, { blockNum: tx.blockNum, trxInBlock: tx.trxInBlock }, tx.nodeTx)} />
                       <TimeAgo compact className="shrink-0 text-xs leading-5 text-muted" time={tx.time} />
                     </span>
                     {/* Names never shrink below their own width (the link caps long ones with an ellipsis); the summary wraps to up to two lines instead of clipping. */}

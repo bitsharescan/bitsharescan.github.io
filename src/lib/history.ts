@@ -7,6 +7,11 @@ import { parseChainTime, toFloat } from "./format.ts"
 import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
 import type { OpView } from "./ops.ts"
 import { fetchAccountOpsFromNode } from "./accountHistoryNode.ts"
+import { db, hist } from "./node.ts"
+import { feePayerOf } from "./feePayer.ts"
+import { asAmount, fromSignedOp, isVirtualType } from "./ops.ts"
+import type { SignedOp } from "./ops.ts"
+import { computeTxId, locKey, lookupTxLocation, rememberTxLocation, resolveTxIdsForLocations, type TxLocation, type UnsignedTxLike } from "./txid.ts"
 
 const SOURCE = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
 
@@ -19,6 +24,8 @@ export type OpPage = {
   /** Set when the rows came from the node's history API because the operation index was unavailable. */
   source?: "node"
   node?: { total: number; retained: number; scanned: number; partial: boolean }
+  /** Node block scan only: how far back the scan went and whether it stopped at its block limit. */
+  scan?: { fromBlock: number; toBlock: number; blocks: number; limited: boolean }
   /** Why the fallback was used. */
   fallback?: "no-index" | "error" | "forced"
 }
@@ -161,7 +168,7 @@ function operationTypeFilter(types: number[]): Record<string, unknown> | null {
   return { terms: { operation_type: unique } }
 }
 
-export async function fetchLatestTransactions(limit: number, page = 1, types: number[] = [], withTotal = true): Promise<OpPage> {
+async function fetchLatestTransactionsFromIndex(limit: number, page = 1, types: number[] = [], withTotal = true): Promise<OpPage> {
   const end = new Date()
   const start = new Date(end.getTime() - 3 * 86400000)
   const typeFilter = operationTypeFilter(types)
@@ -191,7 +198,7 @@ export async function fetchLatestTransactions(limit: number, page = 1, types: nu
   return { rows, total: count, relation: "eq", approx: count > 40000 }
 }
 
-export async function fetchLatestOperations(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
+async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
   const end = new Date()
   const start = new Date(end.getTime() - 3 * 86400000)
   const typeFilter = operationTypeFilter(types)
@@ -216,6 +223,42 @@ export async function fetchLatestOperations(limit: number, page = 1, types: numb
   await hydrateOps(rows)
   const count = Number((data.aggregations as { op_count?: { value?: number } } | undefined)?.op_count?.value ?? 0)
   return { rows, total: count, relation: "eq", approx: count > 40000 }
+}
+
+/**
+ * Newest transactions, one row per transaction. Reads the operation index; when this network has none, it is
+ * known to be down, or the request fails, the newest blocks are scanned from the node instead and each
+ * transaction id is computed (see scanRecentFromNode).
+ */
+export async function fetchLatestTransactions(limit: number, page = 1, types: number[] = [], withTotal = true): Promise<OpPage> {
+  return latestWithNodeFallback("tx", limit, page, types, () => fetchLatestTransactionsFromIndex(limit, page, types, withTotal))
+}
+
+/** Newest operations, including virtual ones. Same node fallback as fetchLatestTransactions. */
+export async function fetchLatestOperations(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
+  return latestWithNodeFallback("ops", limit, page, types, () => fetchLatestOperationsFromIndex(limit, page, types))
+}
+
+async function latestWithNodeFallback(
+  view: "tx" | "ops",
+  limit: number,
+  page: number,
+  types: number[],
+  fromIndex: () => Promise<OpPage>,
+): Promise<OpPage> {
+  const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await scanRecentFromNode(view, limit, page, types)), fallback: reason })
+  if (!networkHasEs()) return fallback("no-index")
+  if (Date.now() < indexDownUntil) return fallback("error")
+  try {
+    return await withTimeout(fromIndex(), INDEX_TIMEOUT_MS)
+  } catch (error) {
+    indexDownUntil = Date.now() + 60000
+    try {
+      return await fallback("error")
+    } catch {
+      throw error
+    }
+  }
 }
 
 /** After an index failure, go straight to the node for a minute instead of waiting on a dead index again. */
@@ -378,6 +421,283 @@ async function fetchAllOps(index: string, query: unknown): Promise<OpView[]> {
     if (count < PAGE) break
   }
   return rows
+}
+
+type NodeTx = Omit<UnsignedTxLike, "operations"> & { operations: SignedOp[]; operation_results?: Array<[number, unknown] | undefined> }
+type NodeBlockFull = { timestamp: string; transactions?: NodeTx[] }
+type BlockOpRow = {
+  id: string
+  op: SignedOp
+  result?: [number, unknown]
+  block_num: number
+  trx_in_block?: number
+  op_in_trx?: number
+  virtual_op?: number
+}
+
+/** Blocks fetched per parallel batch while scanning back from the head. */
+const SCAN_BATCH = 20
+/** Most blocks one page scans; mainnet has a signed transaction roughly every 20 blocks. */
+const SCAN_MAX_BLOCKS = 3000
+/** The operations view also reads each block's operation history, so it scans fewer blocks. */
+const SCAN_MAX_BLOCKS_OPS = 1500
+
+type ScanTx = { blockNum: number; trxInBlock: number; time: string; tx: NodeTx; id: string }
+type ScanOp = { blockNum: number; time: string; row: BlockOpRow }
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++
+        out[i] = await fn(items[i]!)
+      }
+    }),
+  )
+  return out
+}
+
+function feeSum(ops: OpView[]): Amount | undefined {
+  const assets = new Set(ops.map((op) => op.fee?.asset_id).filter(Boolean))
+  if (assets.size !== 1) return undefined
+  let sum = 0n
+  for (const op of ops) {
+    try {
+      sum += BigInt(String(op.fee?.amount ?? 0))
+    } catch {
+      return undefined
+    }
+  }
+  return { amount: sum.toString(), asset_id: [...assets][0]! }
+}
+
+/**
+ * Recent transactions or operations read straight from the node, newest first.
+ * Walks back from the head block in parallel batches of get_block, computes each transaction id, and keeps
+ * scanning until the requested page is full or the block limit is reached. The operations view also asks the
+ * history API for each block's operations (get_block_operation_history) so virtual operations are included;
+ * if that call is unavailable, only the signed operations in the blocks are listed.
+ */
+async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: number, types: number[]): Promise<OpPage> {
+  const wanted = page * limit
+  const typeSet = new Set(types.filter((type) => Number.isInteger(type) && type >= 0))
+  const dgp = await db<{ head_block_number: number }>("get_dynamic_global_properties", [])
+  const head = dgp.head_block_number
+  const maxBlocks = view === "ops" ? SCAN_MAX_BLOCKS_OPS : SCAN_MAX_BLOCKS
+  const floor = Math.max(1, head - maxBlocks + 1)
+  const txs: ScanTx[] = []
+  const ops: ScanOp[] = []
+  let historyOk = true
+  let next = head
+  let scanned = 0
+  const count = () => (view === "tx" ? txs.length : ops.length)
+
+  while (next >= floor && count() < wanted + 1) {
+    const nums: number[] = []
+    for (let n = next; n >= floor && nums.length < SCAN_BATCH; n--) nums.push(n)
+    next = nums[nums.length - 1]! - 1
+    scanned += nums.length
+    const blocks = await mapLimit(nums, SCAN_BATCH, async (n) => {
+      const block = await db<NodeBlockFull | null>("get_block", [n]).catch(() => null)
+      let blockOps: BlockOpRow[] | null = null
+      if (view === "ops" && historyOk) {
+        blockOps = await hist<BlockOpRow[]>("get_block_operation_history", [n]).catch(() => null)
+      }
+      return { n, block, blockOps }
+    })
+    for (const { n, block, blockOps } of blocks) {
+      if (!block) continue
+      const list = block.transactions ?? []
+      if (view === "tx") {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const tx = list[i]!
+          if (typeSet.size && !tx.operations.some((op) => typeSet.has(op?.[0] ?? -1))) continue
+          txs.push({ blockNum: n, trxInBlock: i, time: block.timestamp, tx, id: "" })
+        }
+      } else if (blockOps) {
+        for (let k = blockOps.length - 1; k >= 0; k--) {
+          const row = blockOps[k]!
+          if (typeSet.size && !typeSet.has(row.op?.[0] ?? -1)) continue
+          ops.push({ blockNum: n, time: block.timestamp, row })
+        }
+      } else {
+        historyOk = false
+        for (let i = list.length - 1; i >= 0; i--) {
+          const tx = list[i]!
+          for (let k = tx.operations.length - 1; k >= 0; k--) {
+            const op = tx.operations[k]!
+            if (typeSet.size && !typeSet.has(op?.[0] ?? -1)) continue
+            ops.push({
+              blockNum: n,
+              time: block.timestamp,
+              row: { id: `${n}-${i}-${k}`, op, block_num: n, trx_in_block: i, op_in_trx: k },
+            })
+          }
+        }
+      }
+    }
+  }
+
+  const start = (page - 1) * limit
+  const rows: OpView[] = []
+  if (view === "tx") {
+    const slice = txs.slice(start, start + limit)
+    await mapLimit(slice, 8, async (item) => {
+      item.id = (await computeTxId(item.tx)) ?? ""
+      if (item.id) rememberTxLocation(item.id, { blockNum: item.blockNum, trxInBlock: item.trxInBlock })
+    })
+    for (const item of slice) {
+      const operations = item.tx.operations
+      // Show the newest operation of the transaction that matches the type filter, as the index listing does.
+      let pick = operations.length - 1
+      if (typeSet.size) {
+        for (let k = operations.length - 1; k >= 0; k--) {
+          if (typeSet.has(operations[k]?.[0] ?? -1)) {
+            pick = k
+            break
+          }
+        }
+      }
+      const row = fromSignedOp(item.blockNum, item.time, item.id, item.trxInBlock, Math.max(0, pick), operations[Math.max(0, pick)] ?? [-1, {}])
+      row.key = `${item.blockNum}-${item.trxInBlock}`
+      row.nodeTx = Boolean(item.id)
+      if (operations.length > 1) {
+        row.trxOpCount = operations.length
+        const fee = feeSum(operations.map((op, k) => fromSignedOp(item.blockNum, item.time, item.id, item.trxInBlock, k, op)))
+        if (fee) row.trxFee = fee
+      }
+      rows.push(row)
+    }
+  } else {
+    const slice = ops.slice(start, start + limit)
+    const ids = await resolveTxIdsForLocations(slice.map((item) => ({ blockNum: item.blockNum, trxInBlock: item.row.trx_in_block ?? 0 })))
+    for (const item of slice) {
+      const row = item.row
+      const type = row.op?.[0] ?? -1
+      const body = row.op?.[1] ?? {}
+      const trxInBlock = row.trx_in_block ?? 0
+      const id = ids.get(locKey(item.blockNum, trxInBlock)) ?? ""
+      const opId = row.id.startsWith("1.11.") ? row.id : ""
+      rows.push({
+        key: row.id,
+        opId,
+        opNum: opId ? Number(opId.slice(5)) : 0,
+        type,
+        virtual: Boolean(row.virtual_op) || isVirtualType(type),
+        blockNum: item.blockNum,
+        time: item.time,
+        trxId: id,
+        trxInBlock,
+        opInTrx: row.op_in_trx ?? 0,
+        nodeTx: Boolean(id),
+        feePayer: feePayerOf(type, body),
+        fee: asAmount(body.fee) ?? undefined,
+        body,
+        result: row.result ? { which: row.result[0], data: row.result[1] } : undefined,
+      })
+    }
+  }
+  await hydrateOps(rows)
+  const limited = next < floor && count() < wanted + 1
+  return {
+    rows,
+    total: count(),
+    relation: limited || count() > wanted ? "gte" : "eq",
+    source: "node",
+    scan: { fromBlock: head, toBlock: next + 1, blocks: scanned, limited },
+  }
+}
+
+export type TransactionLookup = {
+  rows: OpView[]
+  /** Set when the transaction was read from the node because the operation index was unavailable. */
+  source?: "node"
+  signed?: NodeTx | null
+}
+
+export class TxLocationUnknown extends Error {
+  constructor() {
+    super("The operation index is not available, and the block of this transaction is not known.")
+    this.name = "TxLocationUnknown"
+  }
+}
+
+function parseLocation(hint?: { block?: string | null; trx?: string | null } | null): TxLocation | null {
+  if (!hint || hint.block == null || hint.block === "") return null
+  const blockNum = Number(hint.block)
+  const trxInBlock = hint.trx == null || hint.trx === "" ? 0 : Number(hint.trx)
+  if (!Number.isInteger(blockNum) || blockNum <= 0 || !Number.isInteger(trxInBlock) || trxInBlock < 0) return null
+  return { blockNum, trxInBlock }
+}
+
+function idMatches(want: string, got: string) {
+  if (want === got) return true
+  return want.length >= 8 && want.length < 40 && got.startsWith(want)
+}
+
+/** A transaction from the node by block and index, accepted only if its computed id matches `trxId`. */
+async function fetchTransactionFromNode(trxId: string, loc: TxLocation): Promise<{ rows: OpView[]; signed: NodeTx } | null> {
+  let signed: NodeTx | null = null
+  try {
+    signed = await db<NodeTx | null>("get_transaction", [loc.blockNum, loc.trxInBlock])
+  } catch {
+    return null
+  }
+  if (!signed || !Array.isArray(signed.operations)) return null
+  const id = await computeTxId(signed)
+  if (!id || !idMatches(trxId, id)) return null
+  rememberTxLocation(id, loc)
+  const header = await db<{ timestamp?: string } | null>("get_block_header", [loc.blockNum]).catch(() => null)
+  const time = header?.timestamp ?? ""
+  const results = Array.isArray(signed.operation_results) ? signed.operation_results : []
+  const rows = signed.operations.map((op, index) => {
+    const row = fromSignedOp(loc.blockNum, time, id, loc.trxInBlock, index, op)
+    row.nodeTx = true
+    const result = results[index]
+    if (Array.isArray(result)) row.result = { which: result[0], data: result[1] }
+    return row
+  })
+  await hydrateOps(rows)
+  return { rows, signed }
+}
+
+/**
+ * The operations of one transaction. Reads the operation index; when it is unavailable or does not know the
+ * transaction, uses the block location from the URL (`?block=..&trx=..`) or from ids this browser computed
+ * earlier, and reads the transaction from the node, checking that its computed id matches.
+ */
+export async function fetchTransaction(trxId: string, hint?: { block?: string | null; trx?: string | null } | null): Promise<TransactionLookup> {
+  const id = trxId.toLowerCase().replace(/^0x/, "")
+  const hinted = parseLocation(hint)
+  const viaNode = async (): Promise<TransactionLookup | null> => {
+    const candidates = [hinted, lookupTxLocation(id)].filter((loc): loc is TxLocation => Boolean(loc))
+    for (const loc of candidates) {
+      const found = await fetchTransactionFromNode(id, loc)
+      if (found) return { rows: found.rows, source: "node", signed: found.signed }
+    }
+    return null
+  }
+  if (!networkHasEs() || Date.now() < indexDownUntil) {
+    const found = await viaNode()
+    if (found) return found
+    throw new TxLocationUnknown()
+  }
+  let rows: OpView[]
+  try {
+    rows = await withTimeout(fetchTransactionOps(id), INDEX_TIMEOUT_MS)
+  } catch (error) {
+    indexDownUntil = Date.now() + 60000
+    const found = await viaNode()
+    if (found) return found
+    if (isIndexUnavailable(error) || error instanceof Error) throw new TxLocationUnknown()
+    throw error
+  }
+  if (rows.length) return { rows }
+  const found = await viaNode()
+  if (found) return found
+  return { rows }
 }
 
 export async function fetchTransactionOps(trxId: string): Promise<OpView[]> {

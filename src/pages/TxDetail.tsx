@@ -2,7 +2,7 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { RawDataViewer, RAW_TAB_PILL, type RawSource } from "../components/RawDataViewer.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { useUrlState } from "../hooks/useUrlState.ts"
-import { useParams } from "react-router-dom"
+import { useParams, useSearchParams } from "react-router-dom"
 import { useCallback, useMemo } from "react"
 import { FormatTime, HoverLabel, TimeDetail } from "../components/Now.tsx"
 import {
@@ -25,7 +25,7 @@ import { TxNetFlow } from "../components/TxNetFlow.tsx"
 import { blockFeeText, feeTotalsForOps, fetchDynamic } from "../lib/chain.ts"
 import { db } from "../lib/node.ts"
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
-import { fetchTransactionOps } from "../lib/history.ts"
+import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { asAmount, asPositiveAmount } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
@@ -56,13 +56,27 @@ export default function TxDetail() {
   const shortId = shortHash(trxId, 8, 4)
   const [tab, setTab] = useUrlState<(typeof TX_TABS)[number]>("tab", "overview", TX_TABS)
   useTitle(`${t("Transaction")} ${shortId}`)
+  const [search] = useSearchParams()
+  const blockHint = search.get("block")
+  const trxHint = search.get("trx")
   const query = useQuery(async () => {
-    const ops = await fetchTransactionOps(trxId)
+    let lookup
+    try {
+      lookup = await fetchTransaction(trxId, { block: blockHint, trx: trxHint })
+    } catch (error) {
+      if (error instanceof TxLocationUnknown) {
+        throw new Error(
+          t("The operation index is not available, and the block of this transaction is not known. Without the index, a transaction can only be opened from a link that includes its block, such as the transaction links in account history or recent transactions while the index is down."),
+        )
+      }
+      throw error
+    }
+    const ops = lookup.rows
     if (!ops.length) throw new Error(t("No transaction with that id was found in the operation index."))
     const dgp = await fetchDynamic()
     const first = ops[0]!
-    let signed: SignedTx | null = null
-    if (!first.virtual) {
+    let signed: SignedTx | null = (lookup.signed as SignedTx | null | undefined) ?? null
+    if (!signed && !first.virtual) {
       try {
         signed = await db("get_transaction", [first.blockNum, first.trxInBlock])
       } catch {
@@ -74,7 +88,7 @@ export default function TxDetail() {
       fetchBtsUsd().catch((): BtsUsd => ({ price: null, source: "", anchor: null })),
     ])
     return { ops, dgp, signed, first, fees, quote }
-  }, [trxId])
+  }, [trxId, blockHint, trxHint])
 
   const data = query.data
   const first = data?.first

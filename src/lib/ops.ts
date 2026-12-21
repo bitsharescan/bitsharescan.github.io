@@ -35,6 +35,8 @@ export type OpView = {
   trxId: string
   trxInBlock: number
   opInTrx: number
+  /** The transaction id was computed from the node because the operation index was unavailable; links carry the block location. */
+  nodeTx?: boolean
   feePayer: string
   fee?: Amount
   /** Transaction list rows only: how many operations the whole transaction holds and their summed core-asset fee. */
