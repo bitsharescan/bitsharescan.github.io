@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { AccountLink, AssetLink, CopyButton, Empty, ErrorBox, LoadingBlock, Pager } from "./widgets.tsx"
+import { AccountLink, AssetLink, CopyButton, Empty, ErrorBox, LoadingBlock } from "./widgets.tsx"
 import { ChangeHead, ChangeRows, DiffLine } from "./ChangeHistory.tsx"
 import { fetchAccountChanges, fetchControlledAccounts, fetchIssuedAssets, type AccountChange } from "../lib/changes.ts"
 import type { AuthorityDiff } from "../lib/diff.ts"
@@ -10,6 +10,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { Pagination, useLocalPaging } from "./Pagination.tsx"
 
 /** GRAPHENE_PROXY_TO_SELF_ACCOUNT */
 const PROXY_TO_SELF = "1.2.5"
@@ -77,8 +78,7 @@ export function AccountChangeHistory({ accountId }: { accountId: string }) {
   const { t } = useI18n()
   const query = useQuery(() => fetchAccountChanges(accountId), [accountId])
   const votes = useQuery(() => fetchVoteMap().catch(() => null), [])
-  const [page, setPage] = useState(1)
-  const PAGE = 20
+  const { page, pageSize: PAGE, setPage, setPageSize } = useLocalPaging(20)
   const changes = query.data?.changes ?? []
   const shown = changes.slice((page - 1) * PAGE, page * PAGE)
   return (
@@ -110,7 +110,7 @@ export function AccountChangeHistory({ accountId }: { accountId: string }) {
           )
         })}
       </ul>
-      {changes.length > PAGE ? <Pager page={page} hasPrev={page > 1} hasNext={page * PAGE < changes.length} onPage={setPage} /> : null}
+      {changes.length > PAGE ? <Pagination page={page} pageSize={PAGE} onPageChange={setPage} onPageSizeChange={setPageSize} total={changes.length} unit={t("updates")} /> : null}
     </div>
   )
 }

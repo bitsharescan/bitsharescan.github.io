@@ -1,7 +1,7 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useState, type ReactNode } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { AccountLink, AssetLink, CopyButton, Crumbs, ErrorBox, KeyValue, LoadingBlock, Pager, Panel, TxLink } from "../components/widgets.tsx"
+import { AccountLink, AssetLink, CopyButton, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, TxLink } from "../components/widgets.tsx"
 import { formatPrice } from "../components/PriceCharts.tsx"
 import { FeedDexCompare } from "../components/FeedDexCompare.tsx"
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
@@ -11,7 +11,6 @@ import { assetSymbol, flagNames, peekAsset, resolveAccounts, supplyShare } from 
 import { FormatTime, TimeAgo, TimeHead } from "../components/Now.tsx"
 import { asBig, compactNumber, compactUsd, formatDecimal, formatDuration, formatRaw, parseChainTime, percentFromScale, toFloat } from "../lib/format.ts"
 import { fetchFeedOps, fetchHolders, type FeedWindow } from "../lib/history.ts"
-import { localeTag } from "../lib/locale.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -25,6 +24,7 @@ import { Tabs } from "../components/ui/tabs.tsx"
 import { MobileCollapse, StickyTabBar } from "../components/ui/sticky-tabs.tsx"
 import { RawJsonButton } from "../components/RawJsonButton.tsx"
 import { db } from "../lib/node.ts"
+import { esWindowMaxPage, Pagination, useLocalPaging, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 25
 const BSRM = ["Global settlement", "No settlement", "Individual settlement to fund", "Individual settlement to order"]
@@ -35,18 +35,18 @@ export default function AssetDetail() {
   const { t } = useI18n()
   useTitle(symbol)
   const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage: setHolderPage, setPageSize: setHolderPageSize } = useUrlPaging(PAGE_SIZE, { windowed: true })
   const bundle = useQuery(() => fetchAssetPage(symbol), [symbol])
   const data = bundle.data
   const asset = data?.asset
   const holders = useQuery(
     async () => {
       if (!asset) return null
-      const result = await fetchHolders(asset.id, page, PAGE_SIZE)
+      const result = await fetchHolders(asset.id, page, pageSize)
       await resolveAccounts(result.rows.map((row) => row.owner))
       return result
     },
-    [asset?.id, page],
+    [asset?.id, page, pageSize],
   )
   const smart = Boolean(data?.bitasset)
   const showPools = Boolean(data && (data.pools.length || data.offers.length || data.funds.length))
@@ -141,12 +141,7 @@ export default function AssetDetail() {
           <Panel>
             {tab === "transfers" ? <AssetOps key={asset.id} assetId={asset.id} /> : null}
             {tab === "activity" ? <AssetActivity key={asset.id} assetId={asset.id} /> : null}
-            {tab === "holders" ? <Holders assetId={asset.id} symbol={asset.symbol} assetPrecision={asset.precision} supply={data.dynamic.current_supply ?? 0} page={page} holders={holders} onPage={(next) => {
-              const copy = new URLSearchParams(params)
-              copy.set("page", String(next))
-              copy.set("tab", "holders")
-              setParams(copy)
-            }} /> : null}
+            {tab === "holders" ? <Holders assetId={asset.id} symbol={asset.symbol} assetPrecision={asset.precision} supply={data.dynamic.current_supply ?? 0} page={page} pageSize={pageSize} holders={holders} onPage={setHolderPage} onPageSize={setHolderPageSize} /> : null}
             {tab === "feeds" && data.bitasset ? <Feeds data={data} /> : null}
             {tab === "positions" ? <Positions data={data} /> : null}
             {tab === "settlements" && data.bitasset ? <Settlements data={data} /> : null}
@@ -227,14 +222,16 @@ function MarketList({ data, detailed }: { data: AssetPageData; detailed?: boolea
   )
 }
 
-function Holders({ assetId, symbol, assetPrecision, supply, page, holders, onPage }: {
+function Holders({ assetId, symbol, assetPrecision, supply, page, pageSize, holders, onPage, onPageSize }: {
   assetId: string
   symbol: string
   assetPrecision: number
   supply: string | number
   page: number
+  pageSize: number
   holders: { data: { rows: Array<{ owner: string; balance: string | number }>; total: number } | null; loading: boolean; error: string | null; reload: () => void }
   onPage: (page: number) => void
+  onPageSize: (size: number) => void
 }) {
   const { t } = useI18n()
   return (
@@ -255,7 +252,7 @@ function Holders({ assetId, symbol, assetPrecision, supply, page, holders, onPag
           <tbody className="divide-y divide-line">
             {holders.data?.rows.map((row, index) => (
               <tr key={`${row.owner}-${index}`}>
-                <td className="px-4 py-3 text-muted">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                <td className="px-4 py-3 text-muted">{(page - 1) * pageSize + index + 1}</td>
                 <td className="px-4 py-3"><AccountLink id={row.owner} /></td>
                 <td className="px-4 py-3 font-mono tabular-nums">{formatRaw(row.balance, assetPrecision)}</td>
                 <td className="px-4 py-3 text-muted">{supplyShare(row.balance, supply)}</td>
@@ -264,7 +261,15 @@ function Holders({ assetId, symbol, assetPrecision, supply, page, holders, onPag
           </tbody>
         </table>
       </TableScroll>
-      <Pager page={page} hasPrev={page > 1} hasNext={Boolean(holders.data && page * PAGE_SIZE < holders.data.total)} onPage={onPage} />
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        onPageChange={onPage}
+        onPageSizeChange={onPageSize}
+        total={holders.data ? holders.data.total : null}
+        maxPage={esWindowMaxPage(pageSize)}
+        unit={t("holders")}
+      />
     </>
   )
 }
@@ -353,8 +358,8 @@ function cerRate(feed: unknown, assetId: string): number | null {
 function FeedHistory({ assetId, backingId, globallySettled }: { assetId: string; backingId: string; globallySettled: boolean }) {
   const { t } = useI18n()
   const [range, setRange] = useState<FeedWindow>("7d")
-  const [page, setPage] = useState(1)
-  const ops = useQuery(() => fetchFeedOps(assetId, range, page), [assetId, range, page])
+  const { page, pageSize, setPage, setPageSize } = useLocalPaging(25)
+  const ops = useQuery(() => fetchFeedOps(assetId, range, page, pageSize), [assetId, range, page, pageSize])
   const unit = `${assetSymbol(backingId)}/${assetSymbol(assetId)}`
   return (
     <div className="border-t border-line" data-feed-history="">
@@ -404,12 +409,15 @@ function FeedHistory({ assetId, backingId, globallySettled }: { assetId: string;
         {ops.error ? <div className="p-4"><ErrorBox message={ops.error} onRetry={ops.reload} /></div> : null}
         {ops.data && !ops.data.rows.length ? <p className="px-4 py-6 text-sm text-muted">{t("No feeds published in this window.")}</p> : null}
       </TableScroll>
-      <Pager
+      <Pagination
         page={page}
-        hasPrev={page > 1}
-        hasNext={Boolean(ops.data && page * 25 < ops.data.total)}
-        onPage={setPage}
-        totalLabel={ops.data ? t("{n} feeds", { n: `${ops.data.total.toLocaleString(localeTag())}${ops.data.relation === "gte" ? "+" : ""}` }) : undefined}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        total={ops.data ? ops.data.total : null}
+        totalIsLowerBound={ops.data?.relation === "gte"}
+        maxPage={esWindowMaxPage(pageSize)}
+        unit={t("feeds")}
       />
     </div>
   )

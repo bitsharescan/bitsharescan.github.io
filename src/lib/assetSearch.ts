@@ -108,9 +108,12 @@ async function typeClause(type: AssetType): Promise<Record<string, unknown>> {
   }
 }
 
-export async function searchAssets(filters: AssetFilters, page: number, size: number): Promise<AssetSearchResult> {
+export async function searchAssets(filters: AssetFilters, page: number, size: number, options: { listedSymbolsOnly?: boolean } = {}): Promise<AssetSearchResult> {
   const filter: Array<Record<string, unknown>> = []
   const must: Array<Record<string, unknown>> = []
+  // The node's list_assets only lists assets whose symbol is a valid asset symbol; the ES mirror also holds a few
+  // objects with junk symbols, so the alphabetical list can ask for the same set.
+  if (options.listedSymbolsOnly) filter.push({ regexp: { "symbol.keyword": "[A-Z][A-Z0-9.]*" } })
   if (filters.type) filter.push(await typeClause(filters.type))
   if (filters.year) {
     filter.push({ range: { creation_time: { gte: `${filters.year}-01-01T00:00:00`, lt: `${filters.year + 1}-01-01T00:00:00` } } })

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { AccountLink, AssetLink, Empty, ErrorBox, IdLink, LoadingBlock, Pager, TxLink, TypeBadge } from "./widgets.tsx"
+import { AccountLink, AssetLink, Empty, ErrorBox, IdLink, LoadingBlock, TxLink, TypeBadge } from "./widgets.tsx"
 import { FormatTime } from "./Now.tsx"
 import { Segmented } from "./PriceCharts.tsx"
 import { ASSET_CHANGE_TYPES, fetchAssetChanges, fetchChainParameterChanges, type AssetChange, type AssetChangeType, type OpRef } from "../lib/changes.ts"
@@ -14,6 +14,7 @@ import { findExecutingProposals } from "../lib/proposalOutcome.ts"
 import { Link } from "react-router-dom"
 import { linkClass } from "../lib/utils.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { esWindowMaxPage, Pagination, useLocalPaging } from "./Pagination.tsx"
 
 /* ---------------------------------------------------------------- shared pieces */
 
@@ -78,12 +79,6 @@ export function DiffLine({ label, kind, before, after }: { label: ReactNode; kin
   )
 }
 
-function usePage(pageSize: number, total: number) {
-  const [page, setPage] = useState(1)
-  const last = Math.max(1, Math.ceil(total / pageSize))
-  const current = Math.min(page, last)
-  return { page: current, setPage, from: (current - 1) * pageSize, to: current * pageSize, hasNext: current < last }
-}
 
 /* ---------------------------------------------------------------- chain parameters */
 
@@ -126,9 +121,11 @@ function paramValue(path: string, value: FlatValue | undefined, emptyFee: string
 export function ChainParameterHistory() {
   const { t } = useI18n()
   const query = useQuery(() => fetchChainParameterChanges(), [])
-  const PAGE = 10
+  const { page: paramPage, pageSize: PAGE, setPage: setParamPage, setPageSize: setParamPageSize } = useLocalPaging(10)
   const changes = query.data?.changes ?? []
-  const pager = usePage(PAGE, changes.length)
+  const pager = { page: Math.min(paramPage, Math.max(1, Math.ceil(changes.length / PAGE))), from: 0, to: 0 }
+  pager.from = (pager.page - 1) * PAGE
+  pager.to = pager.page * PAGE
   const emptyFee = t("fee entry with default values")
   const visible = changes.slice(pager.from, pager.to)
   const visibleKey = visible.map((change) => change.opId).join(",")
@@ -158,7 +155,7 @@ export function ChainParameterHistory() {
           </li>
         ))}
       </ul>
-      {changes.length > PAGE ? <Pager page={pager.page} hasPrev={pager.page > 1} hasNext={pager.hasNext} onPage={pager.setPage} /> : null}
+      {changes.length > PAGE ? <Pagination page={pager.page} pageSize={PAGE} onPageChange={setParamPage} onPageSizeChange={setParamPageSize} total={changes.length} unit={t("updates")} /> : null}
     </div>
   )
 }
@@ -260,10 +257,9 @@ const TYPE_LABELS: Record<AssetChangeType, string> = {
 export function AssetChangeHistory({ assetId, smart }: { assetId: string; smart: boolean }) {
   const { t } = useI18n()
   const [filter, setFilter] = useState<"all" | AssetChangeType>("all")
-  const [page, setPage] = useState(1)
-  const PAGE = 20
+  const { page, pageSize: PAGE, setPage, setPageSize } = useLocalPaging(20)
   const types = filter === "all" ? ASSET_CHANGE_TYPES : [filter]
-  const query = useQuery(() => fetchAssetChanges(assetId, types, page, PAGE), [assetId, filter, page])
+  const query = useQuery(() => fetchAssetChanges(assetId, types, page, PAGE), [assetId, filter, page, PAGE])
   const precision = peekAsset(assetId)?.precision ?? 0
   const counts = query.data?.counts
   const options: Array<{ value: "all" | AssetChangeType; label: string }> = [
@@ -299,7 +295,7 @@ export function AssetChangeHistory({ assetId, smart }: { assetId: string; smart:
         })}
       </ul>
       {query.data && total > PAGE ? (
-        <Pager page={page} hasPrev={page > 1} hasNext={page * PAGE < Math.min(total, 10_000)} onPage={setPage} totalLabel={t("{n} updates", { n: formatInt(total) })} />
+        <Pagination page={page} pageSize={PAGE} onPageChange={setPage} onPageSizeChange={setPageSize} total={total} maxPage={esWindowMaxPage(PAGE)} unit={t("updates")} />
       ) : null}
     </div>
   )

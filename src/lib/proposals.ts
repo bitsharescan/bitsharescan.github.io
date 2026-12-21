@@ -74,18 +74,18 @@ export function approvalCount(row: ProposalRow): number {
 }
 
 /** One page of proposals from the Elasticsearch object index, newest first. */
-export async function fetchProposals(tab: ProposalTab, page: number) {
+export async function fetchProposals(tab: ProposalTab, page: number, pageSize = PROPOSAL_PAGE_SIZE) {
   const body = {
-    size: PROPOSAL_PAGE_SIZE,
+    size: pageSize,
     track_total_hits: true,
     sort: [{ block_time: "desc" }, { "id.keyword": "desc" }],
     query: tabQuery(tab),
     _source: LIST_FIELDS,
   }
   const [data, open] = await Promise.all([
-    esSearchDeep<ProposalRow>(proposalIndex(), body, (page - 1) * PROPOSAL_PAGE_SIZE),
+    esSearchDeep<ProposalRow>(proposalIndex(), body, (page - 1) * pageSize),
     esSearch<ProposalRow>(proposalIndex(), {
-      size: PROPOSAL_PAGE_SIZE,
+      size: pageSize,
       track_total_hits: true,
       query: tabQuery("open"),
       _source: ["id"],
@@ -108,12 +108,12 @@ export async function fetchProposals(tab: ProposalTab, page: number) {
   const total = esTotal(data)
   let totalValue = total.value
   let openCount = open ? esTotal(open).value : null
-  if (open && openCount != null && openCount <= PROPOSAL_PAGE_SIZE) {
+  if (open && openCount != null && openCount <= pageSize) {
     openCount = openIds.filter((id) => liveById.get(id) != null).length
   }
   if (tab === "open") {
     rows = rows.filter((row) => row.live)
-    if (page === 1 && total.value <= PROPOSAL_PAGE_SIZE) totalValue = rows.length
+    if (page === 1 && total.value <= pageSize) totalValue = rows.length
   }
   return { rows, total: totalValue, relation: total.relation, open: openCount }
 }

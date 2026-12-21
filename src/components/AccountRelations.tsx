@@ -1,11 +1,11 @@
-import { useSearchParams } from "react-router-dom"
-import { AccountLink, Empty, ErrorBox, LoadingBlock, Pager } from "./widgets.tsx"
+import { AccountLink, Empty, ErrorBox, LoadingBlock } from "./widgets.tsx"
 import { fetchRelatedAccounts, PROXY_TOTAL_LIMIT, proxyStake, totalProxyStake, type RelatedAccount } from "../lib/relations.ts"
 import { formatDecimal, formatInt } from "../lib/format.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { esWindowMaxPage, Pagination, useUrlPaging } from "./Pagination.tsx"
 
 const PAGE_SIZE = 50
 
@@ -19,9 +19,8 @@ export function AccountRelations({
   kind: "registered" | "referred" | "proxies"
 }) {
   const { t } = useI18n()
-  const [search, setSearch] = useSearchParams()
-  const page = Math.max(1, Number(search.get("page") || "1") || 1)
-  const list = useQuery(() => fetchRelatedAccounts(field, accountId, page, PAGE_SIZE), [field, accountId, page])
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE, { windowed: true })
+  const list = useQuery(() => fetchRelatedAccounts(field, accountId, page, pageSize), [field, accountId, page, pageSize])
   const ids = (list.data?.rows ?? []).map((row) => row.id).join(",")
   const stakes = useQuery(
     () => (kind === "proxies" && ids ? proxyStake(ids.split(",")) : Promise.resolve(null)),
@@ -70,15 +69,14 @@ export function AccountRelations({
           </table>
         </TableScroll>
       ) : null}
-      <Pager
+      <Pagination
         page={page}
-        hasPrev={page > 1}
-        hasNext={page * PAGE_SIZE < total}
-        onPage={(next) => {
-          const copy = new URLSearchParams(search)
-          copy.set("page", String(next))
-          setSearch(copy)
-        }}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        total={list.data ? total : null}
+        maxPage={esWindowMaxPage(pageSize)}
+        unit={t("accounts")}
       />
     </div>
   )

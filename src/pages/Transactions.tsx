@@ -1,6 +1,7 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useSearchParams } from "react-router-dom"
-import { Crumbs, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
+import { esWindowMaxPage, Pagination, useUrlPaging } from "../components/Pagination.tsx"
 import { formatInt } from "../lib/format.ts"
 import type { OpPage } from "../lib/history.ts"
 import { fetchLatestOperations, fetchLatestTransactions } from "../lib/history.ts"
@@ -37,13 +38,13 @@ export default function Transactions() {
   const { t } = useI18n()
   useTitle("Transactions")
   const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE, { windowed: true })
   const view = params.get("view") === "ops" ? "ops" : "tx"
   const op = params.get("op") || ""
   const types = selectedTypes(op)
   const query = useQuery(
-    () => (view === "ops" ? fetchLatestOperations(PAGE_SIZE, page, types) : fetchLatestTransactions(PAGE_SIZE, page, types)),
-    [view, page, op],
+    () => (view === "ops" ? fetchLatestOperations(pageSize, page, types) : fetchLatestTransactions(pageSize, page, types)),
+    [view, page, pageSize, op],
   )
 
   function setView(next: string) {
@@ -99,23 +100,31 @@ export default function Transactions() {
             {query.loading && !query.data ? <LoadingBlock /> : null}
             {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
             {query.data ? <OpTable rows={query.data.rows} /> : null}
-            <Pager
-              page={page}
-              hasPrev={page > 1}
-              hasNext={Boolean(query.data && query.data.rows.length === PAGE_SIZE)}
-              totalLabel={
-                !query.data
-                  ? undefined
-                  : query.data.source === "node"
-                    ? `${t("Scanned blocks")} ${formatInt(query.data.scan?.toBlock ?? 0)} – ${formatInt(query.data.scan?.fromBlock ?? 0)}`
-                    : `${query.data.approx ? "≈" : ""}${formatInt(query.data.total)} ${view === "ops" ? t("operations") : t("transactions")} · ${t("last 3 days")}`
-              }
-              onPage={(next) => {
-                const copy = new URLSearchParams(params)
-                copy.set("page", String(next))
-                setParams(copy)
-              }}
-            />
+            {query.data || page > 1 ? (
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                total={query.data ? query.data.total : null}
+                totalIsLowerBound={Boolean(query.data && (query.data.relation === "gte" || query.data.approx))}
+                hasNext={query.data ? query.data.rows.length === pageSize && (query.data.total > page * pageSize || query.data.relation === "gte" || Boolean(query.data.approx)) : false}
+                maxPage={query.data?.source === "node" ? undefined : esWindowMaxPage(pageSize)}
+                windowRows={esWindowMaxPage(pageSize) * pageSize}
+                unit={
+                  !query.data
+                    ? undefined
+                    : query.data.source === "node"
+                      ? `${t("Scanned blocks")} ${formatInt(query.data.scan?.toBlock ?? 0)} – ${formatInt(query.data.scan?.fromBlock ?? 0)}`
+                      : `${view === "ops" ? t("operations") : t("transactions")} · ${t("last 3 days")}`
+                }
+                summary={
+                  query.data?.source !== "node" && query.data?.approx
+                    ? `≈${formatInt(query.data.total)} ${view === "ops" ? t("operations") : t("transactions")} · ${t("last 3 days")}`
+                    : undefined
+                }
+              />
+            ) : null}
           </TabsContent>
         </Tabs>
       </Panel>

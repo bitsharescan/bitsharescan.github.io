@@ -1,5 +1,16 @@
 /** Traditional Chinese (Taiwan) translations for BitSharesScan. */
 export const zhTW: Record<string, string> = {
+  "First": "首頁",
+  "First page": "第一頁",
+  "Last page": "末頁",
+  "Show rows": "每頁顯示",
+  "Rows per page": "每頁筆數",
+  "Go to page": "跳至",
+  "Pagination": "分頁",
+  "Page {page} of {pages}": "第 {page} / {pages} 頁",
+  "Showing {from}–{to} of {total}": "顯示第 {from}–{to} 筆，共 {total} 筆",
+  "Only the first {n} rows can be browsed.": "只能翻閱前 {n} 筆。",
+  "The last page is not known.": "最後一頁未知。",
   "Pool filter: deposit": "存入",
   "Pool filter: withdraw": "提取",
   "The operation index is not available, and the block of this operation is not known. Without the index, an operation can only be opened from a link that includes its block, such as the operation links in account history, recent operations or a block while the index is down.": "操作索引目前無法使用，並且不知道這條操作在哪個區塊。沒有索引時，只能透過帶有區塊資訊的連結開啟操作，例如索引無法使用期間帳戶歷史、最近操作或區塊頁面中的操作連結。",

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Pagination, useLocalPaging } from "./Pagination.tsx"
 import { Link } from "react-router-dom"
 import { AccountLink, Empty, ErrorBox, LoadingBlock, OpSummary } from "./widgets.tsx"
 import { FormatTime } from "./Now.tsx"
@@ -137,12 +137,12 @@ export function AccountProposals({
   keys?: string[]
 }) {
   const { t } = useI18n()
-  const [page, setPage] = useState(1)
+  const { page, pageSize, setPage, setPageSize } = useLocalPaging(ACCOUNT_PROPOSAL_PAGE_SIZE)
   const query = useQuery(() => fetchAccountProposedTransactions(accountId, keys), [accountId, (keys ?? []).join(",")])
   const rows = query.data ?? []
-  const pages = Math.max(1, Math.ceil(rows.length / ACCOUNT_PROPOSAL_PAGE_SIZE))
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
   const current = Math.min(page, pages)
-  const shown = rows.slice((current - 1) * ACCOUNT_PROPOSAL_PAGE_SIZE, current * ACCOUNT_PROPOSAL_PAGE_SIZE)
+  const shown = rows.slice((current - 1) * pageSize, current * pageSize)
   const waiting = rows.filter((row) => row.status === "pending").length
 
   return (
@@ -215,28 +215,15 @@ export function AccountProposals({
           </TableScroll>
         </>
       ) : null}
-      {rows.length > ACCOUNT_PROPOSAL_PAGE_SIZE ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm">
-          <button
-            type="button"
-            disabled={current <= 1}
-            onClick={() => setPage(current - 1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 font-medium text-ink disabled:opacity-40"
-          >
-            {t("Previous")}
-          </button>
-          <span className="text-muted">
-            {t("Page {page} · {total}", { page: current, total: t("{n} proposals", { n: formatInt(rows.length) }) })}
-          </span>
-          <button
-            type="button"
-            disabled={current >= pages}
-            onClick={() => setPage(current + 1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 font-medium text-ink disabled:opacity-40"
-          >
-            {t("Next")}
-          </button>
-        </div>
+      {rows.length > Math.min(ACCOUNT_PROPOSAL_PAGE_SIZE, 10) || page > 1 ? (
+        <Pagination
+          page={current}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={rows.length}
+          unit={t("proposals")}
+        />
       ) : null}
     </div>
   )

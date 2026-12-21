@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useSearchParams } from "react-router-dom"
-import { AccountLink, Crumbs, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { AccountLink, Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { TimeAgo } from "../components/Now.tsx"
 import { fetchAllDeals, fetchAllOffers, fetchLendingOpsPage, LENDING_OP_TYPES } from "../lib/defi.ts"
 import type { CreditDeal, CreditOffer } from "../lib/defi.ts"
@@ -11,6 +11,7 @@ import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { fetchLendingExposure } from "../lib/lendingExposure.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 const SOON_MS = 7 * 86400_000
@@ -33,7 +34,7 @@ export default function Lending() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get("tab")
   const tab = tabParam === "deals" ? "deals" : tabParam === "activity" ? "activity" : tabParam === "assets" ? "assets" : "offers"
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(tab === "activity" ? ACTIVITY_PAGE_SIZE : PAGE_SIZE)
   const query = useQuery(async () => {
     const [offers, deals] = await Promise.all([
       fetchAllOffers(),
@@ -55,8 +56,8 @@ export default function Lending() {
     const autoRepay = deals.filter((deal) => Number(deal.auto_repay) > 0).length
     const offerSorted = [...offers].sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(b.current_balance) - Number(a.current_balance))
     const dealSorted = [...deals].sort((a, b) => (a.latest_repay_time < b.latest_repay_time ? -1 : 1))
-    const offerSlice = offerSorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    const dealSlice = dealSorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    const offerSlice = offerSorted.slice((page - 1) * pageSize, page * pageSize)
+    const dealSlice = dealSorted.slice((page - 1) * pageSize, page * pageSize)
     await Promise.all([
       resolveAccounts([...offerSlice.map((row) => row.owner_account), ...dealSlice.flatMap((row) => [row.borrower, row.offer_owner])]),
       resolveAssets([...offerSlice.map((row) => row.asset_type), ...dealSlice.flatMap((row) => [row.debt_asset, row.collateral_asset])]),
@@ -72,12 +73,12 @@ export default function Lending() {
       overdue,
       autoRepay,
     }
-  }, [page])
+  }, [page, pageSize])
 
   const typeFilter = ACTIVITY_TYPE_FILTERS.find((item) => item.id === (params.get("type") ?? "")) ?? ACTIVITY_TYPE_FILTERS[0]!
   const activityQuery = useQuery(
-    () => (tab === "activity" ? fetchLendingOpsPage(page, ACTIVITY_PAGE_SIZE, { types: typeFilter.types }) : Promise.resolve(null)),
-    [tab, page, typeFilter.id],
+    () => (tab === "activity" ? fetchLendingOpsPage(page, pageSize, { types: typeFilter.types }) : Promise.resolve(null)),
+    [tab, page, pageSize, typeFilter.id],
   )
 
   function setTab(next: string) {
@@ -153,27 +154,24 @@ export default function Lending() {
             {activityQuery.data ? <OpTable rows={activityQuery.data.rows} /> : null}
           </>
         ) : null}
-        {tab === "activity" && activityQuery.data && activityQuery.data.total > ACTIVITY_PAGE_SIZE ? (
-          <Pager
+        {tab === "activity" && activityQuery.data && (activityQuery.data.total > ACTIVITY_PAGE_SIZE || pageSize !== ACTIVITY_PAGE_SIZE || page > 1) ? (
+          <Pagination
             page={page}
-            hasPrev={page > 1}
-            hasNext={page * ACTIVITY_PAGE_SIZE < activityQuery.data.total}
-            totalLabel={t("{n} operations", { n: activityQuery.data.total })}
-            onPage={(next) => setActivityParam("page", next > 1 ? String(next) : "")}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            total={activityQuery.data.total}
+            unit={t("operations")}
           />
         ) : null}
         {tab === "offers" || tab === "deals" ? (
-          <Pager
+          <Pagination
             page={page}
-            hasPrev={page > 1}
-            hasNext={Boolean(query.data && page * PAGE_SIZE < (tab === "deals" ? query.data.dealTotal : query.data.offerTotal))}
-            totalLabel={query.data ? `${tab === "deals" ? query.data.dealTotal : query.data.offerTotal} rows` : undefined}
-            onPage={(next) => {
-              const copy = new URLSearchParams(params)
-              copy.set("page", String(next))
-              copy.set("tab", tab)
-              setParams(copy)
-            }}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            total={query.data ? (tab === "deals" ? query.data.dealTotal : query.data.offerTotal) : null}
+            unit={t("rows")}
           />
         ) : null}
       </Panel>

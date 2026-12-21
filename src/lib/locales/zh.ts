@@ -1,5 +1,16 @@
 /** Simplified Chinese translations for BitSharesScan. */
 export const zh: Record<string, string> = {
+  "First": "首页",
+  "First page": "第一页",
+  "Last page": "末页",
+  "Show rows": "每页显示",
+  "Rows per page": "每页条数",
+  "Go to page": "跳至",
+  "Pagination": "分页",
+  "Page {page} of {pages}": "第 {page} / {pages} 页",
+  "Showing {from}–{to} of {total}": "显示第 {from}–{to} 条，共 {total} 条",
+  "Only the first {n} rows can be browsed.": "只能翻阅前 {n} 条。",
+  "The last page is not known.": "最后一页未知。",
   "Pool filter: deposit": "存入",
   "Pool filter: withdraw": "提取",
   "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.": "公钥是根据交易内容及其签名通过密码学方法还原出来的，因此始终对应实际签字的那把密钥。账户名是按当前链上权限匹配的；如果账户后来更换了密钥，可能无法匹配。",

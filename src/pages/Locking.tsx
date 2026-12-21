@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
-import { Link, useSearchParams } from "react-router-dom"
-import { AccountLink, Crumbs, DirArrow, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { Link } from "react-router-dom"
+import { AccountLink, Crumbs, DirArrow, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { fetchAllTickets, fetchRecentOps, lockInfo } from "../lib/defi.ts"
 import type { Ticket } from "../lib/defi.ts"
 import { peekAsset, resolveAccounts, resolveAssets } from "../lib/directory.ts"
@@ -9,21 +9,22 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 
 export default function Locking() {
   const { t } = useI18n()
   useTitle("Locking")
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const query = useQuery(async () => {
     const [tickets, recent] = await Promise.all([
       fetchAllTickets(),
       fetchRecentOps([57, 58, 32, 33], 10).catch(() => []),
     ])
     const sorted = [...tickets].sort((a, b) => (toFloat(b.amount?.amount, 5) - toFloat(a.amount?.amount, 5)))
-    const slice = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    const slice = sorted.slice((page - 1) * pageSize, page * pageSize)
     await Promise.all([
       resolveAccounts(slice.map((ticket) => ticket.account)),
       resolveAssets(slice.map((ticket) => ticket.amount?.asset_id)),
@@ -103,16 +104,13 @@ export default function Locking() {
       <Panel title={t("Top lockers")} className="mb-4">
         {query.loading && !data ? <LoadingBlock /> : null}
         <TicketTable rows={data?.slice ?? []} />
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={Boolean(data && page * PAGE_SIZE < data.total)}
-          totalLabel={data ? `${data.total} tickets` : undefined}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            copy.set("page", String(next))
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={data ? data.total : null}
+          unit={t("tickets")}
         />
       </Panel>
       <Panel title={t("Recent ticket and vesting operations")}>

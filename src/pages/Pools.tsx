@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { PageTools } from "../components/PageTools.tsx"
-import { CardValue, Crumbs, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { CardValue, Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { estimatePoolTvls, fetchAllPools, fetchPoolFeeWindows, fetchPoolVolumes, fetchRecentOps, poolFeeYield, POOL_LIST_YIELD_DAYS, type Pool, type PoolVolumes } from "../lib/defi.ts"
 import { assetSymbol, peekAsset, resolveAssets } from "../lib/directory.ts"
 import { compactNumber, compactUsd, formatCount, formatRaw, protocolPercent } from "../lib/format.ts"
@@ -11,6 +11,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useDeadline, useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 
@@ -20,7 +21,7 @@ export default function Pools() {
   const { t } = useI18n()
   useTitle("Liquidity pools")
   const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const sortParam = params.get("sort")
   const sort = sortParam === "tvl" || sortParam === "apy" ? sortParam : "swaps"
   // One query per source, so the table renders as soon as the pool list arrives and the volume, TVL and APY columns fill in
@@ -68,7 +69,7 @@ export default function Pools() {
     }
     return [...all].sort(effectiveSort === "apy" ? byApy : effectiveSort === "swaps" ? (a, b) => swapsOf(b) - swapsOf(a) || byTvl(a, b) : byTvl)
   }, [all, tvls, volumes, yields, effectiveSort])
-  const slice = useMemo(() => sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [sorted, page])
+  const slice = useMemo(() => sorted.slice((page - 1) * pageSize, page * pageSize), [sorted, page, pageSize])
   // Symbols for the visible rows: resolved after the slice is known, so the table paints once and only then.
   const symbolsQ = useQuery(
     async () => {
@@ -166,16 +167,13 @@ export default function Pools() {
             </tbody>
           </table>
         </TableScroll>
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={Boolean(all && page * PAGE_SIZE < all.length)}
-          totalLabel={all ? t("{n} pools", { n: all.length }) : undefined}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            copy.set("page", String(next))
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={all ? all.length : null}
+          unit={t("pools")}
         />
       </Panel>
       <p className="mb-4 text-xs text-muted">{t("24h volume adds both directions of every pool swap in the last 24 hours.")} {t("Fee APY (7d) is fee income over the last {n} days ÷ current TVL, annualized with a simple rate, not compounded, and not net of impermanent loss. Pools without a BTS pricing route have no APY.", { n: POOL_LIST_YIELD_DAYS })}</p>

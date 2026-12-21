@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { AccountLink, AmountView, Crumbs, ErrorBox, LoadingBlock, Pager, Panel } from "../components/widgets.tsx"
+import { AccountLink, AmountView, Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { fetchConfidentialOps, fetchConfidentialStats, publicSide, type ConfDay } from "../lib/confidential.ts"
 import { FormatTime } from "../components/Now.tsx"
 import { formatInt, formatRaw } from "../lib/format.ts"
@@ -9,6 +9,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { esWindowMaxPage, Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 const SERIES = [
@@ -21,11 +22,11 @@ export default function Confidential() {
   const { t } = useI18n()
   useTitle("Confidential transfers")
   const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE, { windowed: true })
   const typeParam = params.get("type")
   const type = typeParam === "39" || typeParam === "40" || typeParam === "41" ? Number(typeParam) : null
   const stats = useQuery(() => fetchConfidentialStats(), [])
-  const list = useQuery(() => fetchConfidentialOps(page, PAGE_SIZE, type), [page, type])
+  const list = useQuery(() => fetchConfidentialOps(page, pageSize, type), [page, pageSize, type])
 
   function setType(value: string) {
     const copy = new URLSearchParams(params)
@@ -114,15 +115,16 @@ export default function Confidential() {
             </table>
           </TableScroll>
         ) : null}
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={Boolean(list.data && list.data.rows.length === PAGE_SIZE)}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            copy.set("page", String(next))
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={list.data ? list.data.total : null}
+          totalIsLowerBound={list.data?.relation === "gte"}
+          hasNext={Boolean(list.data && page * pageSize < list.data.total)}
+          maxPage={esWindowMaxPage(pageSize)}
+          unit={t("operations")}
         />
       </Panel>
     </div>

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { AccountLink, CopyButton, Empty, ErrorBox, LoadingBlock, Pager, Panel } from "./widgets.tsx"
+import { AccountLink, CopyButton, Empty, ErrorBox, LoadingBlock, Panel } from "./widgets.tsx"
 import { ChangeHead, DiffLine } from "./ChangeHistory.tsx"
 import { fetchRecentWitnessKeyChanges, fetchWitnessKeyHistory, fetchWitnessSchedule, type WitnessKeyChange, type WitnessScheduleData } from "../lib/changes.ts"
 import { formatInt, shortHash } from "../lib/format.ts"
 import { cleanError, linkClass } from "../lib/utils.ts"
 import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { Pagination, useLocalPaging } from "./Pagination.tsx"
 
 function Key({ value }: { value?: string }) {
   if (!value) return <span className="text-muted">—</span>
@@ -108,8 +109,7 @@ export function WitnessSchedule({ query }: { query: ReturnType<typeof useLiveWit
 
 function KeyChangeList({ rows, showWitness }: { rows: WitnessKeyChange[]; showWitness: boolean }) {
   const { t } = useI18n()
-  const [page, setPage] = useState(1)
-  const PAGE = 20
+  const { page, pageSize: PAGE, setPage, setPageSize } = useLocalPaging(20)
   return (
     <>
       <ul className="divide-y divide-line">
@@ -139,7 +139,7 @@ function KeyChangeList({ rows, showWitness }: { rows: WitnessKeyChange[]; showWi
           </li>
         ))}
       </ul>
-      {rows.length > PAGE ? <Pager page={page} hasPrev={page > 1} hasNext={page * PAGE < rows.length} onPage={setPage} /> : null}
+      {rows.length > PAGE ? <Pagination page={page} pageSize={PAGE} onPageChange={setPage} onPageSizeChange={setPageSize} total={rows.length} /> : null}
     </>
   )
 }

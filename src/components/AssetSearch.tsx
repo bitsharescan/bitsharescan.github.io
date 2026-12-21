@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { FormatTime } from "./Now.tsx"
-import { AccountLink, Empty, ErrorBox, LoadingBlock, Pager } from "./widgets.tsx"
+import { AccountLink, Empty, ErrorBox, LoadingBlock } from "./widgets.tsx"
 import { useQuery } from "../hooks/useQuery.ts"
 import { fetchCreationYears, FILTER_FLAGS, searchAssets, type AssetFilters, type AssetHit } from "../lib/assetSearch.ts"
 import { resolveAccounts, flagNames } from "../lib/directory.ts"
@@ -9,6 +9,7 @@ import { compactNumber, formatInt, formatTrimmed, timeAgo } from "../lib/format.
 import { useI18n } from "../lib/i18n.tsx"
 import { cn, linkClass } from "../lib/utils.ts"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { esWindowMaxPage, Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 
@@ -128,15 +129,14 @@ function TypeBadge({ row }: { row: AssetHit }) {
 /** ES-backed result table (search, filters, or the newest-first feed). */
 export function AssetSearchResults({ filters }: { filters: AssetFilters }) {
   const { t } = useI18n()
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE, { windowed: true })
   const key = JSON.stringify(filters)
   const query = useQuery(async () => {
-    const result = await searchAssets(filters, page, PAGE_SIZE)
+    const result = await searchAssets(filters, page, pageSize)
     await resolveAccounts(result.rows.map((row) => row.issuer)).catch(() => undefined)
     return result
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, page])
+  }, [key, page, pageSize])
   const data = query.data
   return (
     <div>
@@ -192,16 +192,15 @@ export function AssetSearchResults({ filters }: { filters: AssetFilters }) {
         </TableScroll>
       ) : null}
       {data ? (
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={page * PAGE_SIZE < data.total}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            if (next > 1) copy.set("page", String(next))
-            else copy.delete("page")
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={data.total}
+          totalIsLowerBound={!data.totalExact}
+          maxPage={esWindowMaxPage(pageSize)}
+          unit={t("assets")}
         />
       ) : null}
     </div>

@@ -1,14 +1,15 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
-import { Crumbs, ErrorBox, LoadingBlock, Pager, Panel } from "../components/widgets.tsx"
+import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { blockFeeText, fetchBlockHeaders, fetchBlocks, fetchDynamic, type BlockHeaderRow, type BlockRow } from "../lib/chain.ts"
 import { formatInt } from "../lib/format.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 50
 
@@ -56,18 +57,17 @@ function mergeRows(light: BlockHeaderRow[] | null | undefined, full: BlockRow[] 
 export default function Blocks() {
   const { t } = useI18n()
   useTitle("Blocks")
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const [jump, setJump] = useState("")
   const head = useQuery(() => fetchDynamic(), [])
   const headNum = head.data?.head_block_number ?? 0
-  const start = headNum - (page - 1) * PAGE_SIZE
-  const nums = Array.from({ length: PAGE_SIZE }, (_, index) => start - index).filter((num) => num > 0)
+  const start = headNum - (page - 1) * pageSize
+  const nums = Array.from({ length: pageSize }, (_, index) => start - index).filter((num) => num > 0)
   // Headers first (get_block_header_batch); full get_block fills txn/fee columns when ready.
-  const headers = useQuery(() => (headNum ? fetchBlockHeaders(nums) : Promise.resolve([])), [headNum, page])
-  const full = useQuery(() => (headNum ? fetchBlocks(nums) : Promise.resolve([])), [headNum, page])
+  const headers = useQuery(() => (headNum ? fetchBlockHeaders(nums) : Promise.resolve([])), [headNum, page, pageSize])
+  const full = useQuery(() => (headNum ? fetchBlocks(nums) : Promise.resolve([])), [headNum, page, pageSize])
   const rows = mergeRows(headers.data, full.data)
-  const pages = headNum ? Math.ceil(headNum / PAGE_SIZE) : 1
   const loading = (headers.loading || (!headNum && !head.error)) && !rows.length
   const error = headers.error || full.error
 
@@ -153,16 +153,13 @@ export default function Blocks() {
             </tbody>
           </table>
         </TableScroll>
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={page < pages}
-          totalLabel={headNum ? `${formatInt(pages)} pages` : undefined}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            copy.set("page", String(next))
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={headNum || null}
+          unit={t("blocks")}
         />
       </Panel>
     </div>

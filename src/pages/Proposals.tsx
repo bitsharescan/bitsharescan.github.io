@@ -1,7 +1,7 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useSearchParams } from "react-router-dom"
 import { FormatTime, TimeAgo } from "../components/Now.tsx"
-import { Crumbs, ErrorBox, LoadingBlock, Pager, Panel } from "../components/widgets.tsx"
+import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -10,6 +10,7 @@ import { fetchProposals, PROPOSAL_PAGE_SIZE, type ProposalTab } from "../lib/pro
 import { linkClass } from "../lib/utils.ts"
 import { AccountList, ApprovalProgress, ProposalStatus, ProposalTypes } from "./proposalWidgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const COLUMNS = ["ID", "Proposer", "Operations", "Required approvals", "Approval progress", "Created", "Expires", "Status"]
 
@@ -18,11 +19,10 @@ export default function Proposals() {
   useTitle("Proposals")
   const [search, setSearch] = useSearchParams()
   const tab: ProposalTab = search.get("tab") === "all" ? "all" : "open"
-  const page = Math.max(1, Number(search.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PROPOSAL_PAGE_SIZE)
   const hasEs = networkHasEs()
-  const query = useQuery(() => (hasEs ? fetchProposals(tab, page) : Promise.resolve(null)), [tab, page, hasEs])
+  const query = useQuery(() => (hasEs ? fetchProposals(tab, page, pageSize) : Promise.resolve(null)), [tab, page, pageSize, hasEs])
   const rows = query.data?.rows ?? []
-  const pages = query.data ? Math.max(1, Math.ceil(query.data.total / PROPOSAL_PAGE_SIZE)) : 1
 
   function setTab(next: ProposalTab) {
     const params = new URLSearchParams(search)
@@ -31,12 +31,6 @@ export default function Proposals() {
     setSearch(params, { replace: true })
   }
 
-  function setPage(next: number) {
-    const params = new URLSearchParams(search)
-    params.set("page", String(next))
-    setSearch(params)
-    window.scrollTo(0, 0)
-  }
 
   return (
     <div>
@@ -140,15 +134,15 @@ export default function Proposals() {
               </TableScroll>
             </>
           ) : null}
-          {query.data && query.data.total > PROPOSAL_PAGE_SIZE ? (
-            <Pager
+          {query.data && (query.data.total > PROPOSAL_PAGE_SIZE || pageSize !== PROPOSAL_PAGE_SIZE || page > 1) ? (
+            <Pagination
               page={page}
-              hasPrev={page > 1}
-              hasNext={page < pages}
-              onPage={setPage}
-              totalLabel={t("{n} proposals", {
-                n: `${query.data.relation === "gte" ? "≥ " : ""}${formatInt(query.data.total)}`,
-              })}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              total={query.data.total}
+              totalIsLowerBound={query.data.relation === "gte"}
+              unit={t("proposals")}
             />
           ) : null}
         </Panel>

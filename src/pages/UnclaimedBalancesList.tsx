@@ -1,12 +1,13 @@
-import { Link, useSearchParams } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { FormatTime } from "../components/Now.tsx"
-import { Crumbs, Empty, ErrorBox, LoadingBlock, Pager, Panel } from "../components/widgets.tsx"
+import { Crumbs, Empty, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { formatInt, formatRaw } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { currentNetwork } from "../lib/network.ts"
 import { linkClass } from "../lib/utils.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 /** Row: [id without "1.15.", owner address, raw amount, flags (1 vesting, 2 partly claimed), last claim time when flag 2]. */
 type RankingRow = [number, string, number, number, string?]
@@ -34,22 +35,17 @@ function loadRanking(): Promise<Ranking> {
 export default function UnclaimedBalancesList() {
   const { t } = useI18n()
   useTitle("All unclaimed BTS balances")
-  const [search, setSearch] = useSearchParams()
+  
   const mainnet = currentNetwork() === "mainnet"
   const query = useQuery(() => (mainnet ? loadRanking() : Promise.resolve(null)), [mainnet])
   const data = query.data
   const total = data?.rows.length ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const page = Math.min(pages, Math.max(1, Number(search.get("page") || "1") || 1))
-  const offset = (page - 1) * PAGE_SIZE
-  const rows = data ? data.rows.slice(offset, offset + PAGE_SIZE) : []
+  const { page: requestedPage, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const page = Math.min(pages, requestedPage)
+  const offset = (page - 1) * pageSize
+  const rows = data ? data.rows.slice(offset, offset + pageSize) : []
 
-  function setPage(next: number) {
-    const params = new URLSearchParams(search)
-    params.set("page", String(next))
-    setSearch(params)
-    window.scrollTo(0, 0)
-  }
 
   return (
     <div>
@@ -108,12 +104,13 @@ export default function UnclaimedBalancesList() {
                   </tbody>
                 </table>
               </TableScroll>
-              <Pager
+              <Pagination
                 page={page}
-                hasPrev={page > 1}
-                hasNext={page < pages}
-                onPage={setPage}
-                totalLabel={t("Rows {from}–{to} of {total}", { from: formatInt(offset + 1), to: formatInt(offset + rows.length), total: formatInt(total) })}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                total={total}
+                unit={t("rows")}
               />
             </>
           ) : null}

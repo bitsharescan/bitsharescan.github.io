@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { AccountLink, AmountView, Empty, ErrorBox, LoadingBlock, OpTable, Pager, TxLink } from "./widgets.tsx"
+import { AccountLink, AmountView, Empty, ErrorBox, LoadingBlock, OpTable, TxLink } from "./widgets.tsx"
 import { FormatTime } from "./Now.tsx"
 import { fetchAssetOps, fetchSettlementHistory } from "../lib/history.ts"
 import { priceText } from "../lib/assetPage.ts"
@@ -11,6 +11,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { Pagination } from "./Pagination.tsx"
 
 const ASSET_OPS_PAGE = 25
 
@@ -19,27 +20,34 @@ export function AssetOps({ assetId }: { assetId: string }) {
   const { t } = useI18n()
   // cursors[i] is the `before` value for page i + 1 (null = newest).
   const [cursors, setCursors] = useState<Array<number | null>>([null])
+  const [pageSize, setPageSize] = useState(ASSET_OPS_PAGE)
   const page = cursors.length
   const before = cursors[cursors.length - 1] ?? null
-  const query = useQuery(() => fetchAssetOps(assetId, ASSET_OPS_PAGE, before), [assetId, before])
+  const query = useQuery(() => fetchAssetOps(assetId, pageSize, before), [assetId, before, pageSize])
   const data = query.data
   return (
     <div data-asset-ops="">
       <p className="border-b border-line px-4 py-3 text-xs text-muted">
-        {t("All indexed operations that move or change this asset, newest first, {n} per page. Includes transfers, orders and fills, issue and reserve, feeds, force settlement, global settlement, collateral bids and their execution, fee claims, pool, flash-loan and credit operations.", { n: ASSET_OPS_PAGE })}
+        {t("All indexed operations that move or change this asset, newest first, {n} per page. Includes transfers, orders and fills, issue and reserve, feeds, force settlement, global settlement, collateral bids and their execution, fee claims, pool, flash-loan and credit operations.", { n: pageSize })}
       </p>
       {query.loading && !data ? <LoadingBlock lines={6} /> : null}
       {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
       {data ? <OpTable rows={data.rows} /> : null}
       {data && (page > 1 || data.next != null) ? (
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={data.next != null}
-          onPage={(next) => {
-            if (next < page) setCursors((list) => list.slice(0, Math.max(1, next)))
-            else if (data.next != null) setCursors((list) => [...list, data.next])
+          pageSize={pageSize}
+          onPageChange={(next) => {
+            if (next <= 1) setCursors([null])
+            else if (next < page) setCursors((list) => list.slice(0, Math.max(1, next)))
+            else if (next === page + 1 && data.next != null) setCursors((list) => [...list, data.next])
           }}
+          onPageSizeChange={(next) => {
+            setPageSize(next)
+            setCursors([null])
+          }}
+          hasNext={data.next != null}
+          sequential
         />
       ) : null}
       {data && data.next == null && page > 1 ? <p className="border-t border-line px-4 py-3 text-xs text-muted">{t("This is the oldest indexed operation for this asset.")}</p> : null}

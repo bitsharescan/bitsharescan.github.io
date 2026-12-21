@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Pager, Panel, SummaryBits, TypeBadge } from "../components/widgets.tsx"
+import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, SummaryBits, TypeBadge } from "../components/widgets.tsx"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
 import { MultiSeriesChart } from "../components/MultiSeriesChart.tsx"
 import { countPoolSwaps, estimatePoolTvls, fetchAllPools, fetchPool, fetchPoolActivity, fetchPoolHistoryPage, poolFeeYield, type PoolHistoryKind, poolPrice, poolTvlBts, poolVolumeBts, type Pool, type PoolActivity } from "../lib/defi.ts"
@@ -17,6 +17,7 @@ import { useI18n } from "../lib/i18n.tsx"
 import { PoolSwap } from "../components/PoolSwap.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { RawJsonButton } from "../components/RawJsonButton.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 export default function PoolDetail() {
   const { id = "" } = useParams()
@@ -24,7 +25,7 @@ export default function PoolDetail() {
   const { t, lang } = useI18n()
   useTitle(poolId)
   const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(POOL_HISTORY_PAGE_SIZE)
   const typeRaw = params.get("type") || "all"
   const kind: PoolHistoryKind = typeRaw === "swap" || typeRaw === "deposit" || typeRaw === "withdraw" ? typeRaw : "all"
   const query = useQuery(async () => {
@@ -38,7 +39,7 @@ export default function PoolDetail() {
     return { pool, swaps, tvl: tvls?.get(pool.id) ?? poolTvlBts(pool), btsUsd: quote.price ?? Number.NaN }
   }, [poolId])
   const activity = useQuery(() => fetchPoolActivity(poolId), [poolId])
-  const history = useQuery(() => fetchPoolHistoryPage(poolId, page, POOL_HISTORY_PAGE_SIZE, kind), [poolId, page, kind])
+  const history = useQuery(() => fetchPoolHistoryPage(poolId, page, pageSize, kind), [poolId, page, pageSize, kind])
   function setKind(next: PoolHistoryKind) {
     const copy = new URLSearchParams(params)
     if (next === "all") copy.delete("type")
@@ -149,17 +150,14 @@ export default function PoolDetail() {
               </TableScroll>
             ) : history.data ? <p className="px-4 py-8 text-center text-sm text-muted">{t("No pool history returned for this market.")}</p> : null}
             {history.data ? (
-              <Pager
+              <Pagination
                 page={page}
-                hasPrev={page > 1}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                total={history.data.total}
                 hasNext={history.data.hasNext}
-                totalLabel={history.data.total == null ? undefined : [formatInt(history.data.total), t("operations")].join(" ")}
-                onPage={(next) => {
-                  const copy = new URLSearchParams(params)
-                  if (next <= 1) copy.delete("page")
-                  else copy.set("page", String(next))
-                  setParams(copy)
-                }}
+                unit={t("operations")}
               />
             ) : null}
           </Panel>

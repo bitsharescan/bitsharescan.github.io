@@ -2,7 +2,7 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { FormatTime } from "../components/Now.tsx"
-import { Crumbs, Empty, ErrorBox, LoadingBlock, Pager, Panel } from "../components/widgets.tsx"
+import { Crumbs, Empty, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { fetchBitassetIndex, type BitassetRow } from "../lib/bitassetIndex.ts"
@@ -10,6 +10,7 @@ import { compactNumber, formatDuration, formatInt, formatSignificant, formatTrim
 import { useI18n } from "../lib/i18n.tsx"
 import { linkClass } from "../lib/utils.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 100
 
@@ -46,7 +47,7 @@ export default function Smartcoins() {
   useTitle("Smartcoins & prediction markets")
   const [params, setParams] = useSearchParams()
   const view = params.get("view") === "prediction" ? "prediction" : "smartcoins"
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const search = (params.get("q") || "").trim()
   const coinFilter = (["settled", "individual", "stale", "all"].includes(params.get("show") || "") ? params.get("show") : "active") as CoinFilter
   const pmFilter = (["resolved", "open", "all"].includes(params.get("show") || "") ? params.get("show") : "active") as PmFilter
@@ -74,7 +75,7 @@ export default function Smartcoins() {
   }, [data, search, coinFilter, pmFilter])
 
   const shown = view === "prediction" ? markets : coins
-  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageRows = shown.slice((page - 1) * pageSize, page * pageSize)
   const coinTotal = data ? data.total - data.predictionMarkets : 0
 
   return (
@@ -149,12 +150,13 @@ export default function Smartcoins() {
               </TableScroll>
             ) : null}
             {data && shown.length ? (
-              <Pager
+              <Pagination
                 page={page}
-                hasPrev={page > 1}
-                hasNext={page * PAGE_SIZE < shown.length}
-                totalLabel={t("{n} assets", { n: formatInt(shown.length) })}
-                onPage={(next) => update({ page: next > 1 ? String(next) : null })}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                total={shown.length}
+                unit={t("assets")}
               />
             ) : null}
           </TabsContent>

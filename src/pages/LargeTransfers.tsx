@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { AccountLink, AmountView, accountCellClass, Crumbs, ErrorBox, LoadingBlock, Pager, Panel, TxLink } from "../components/widgets.tsx"
+import { AccountLink, AmountView, accountCellClass, Crumbs, ErrorBox, LoadingBlock, Panel, TxLink } from "../components/widgets.tsx"
 import { FormatTime } from "../components/Now.tsx"
 import { fetchLargeTransfers, filterLargeTransfers, summarizeTransfers } from "../lib/activity.ts"
 import { compactUsd, formatDecimal, formatInt, formatRaw } from "../lib/format.ts"
@@ -11,6 +11,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 25
 const MIN_OPTIONS = [0, 1_000, 10_000, 50_000, 100_000]
@@ -22,11 +23,11 @@ export default function LargeTransfers() {
   const assetId = params.get("asset") ?? "1.3.0"
   const minAmount = params.has("min") ? Number(params.get("min")) : 10_000
   const min = Number.isFinite(minAmount) && minAmount >= 0 ? minAmount : 10_000
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const query = useQuery(() => fetchLargeTransfers(), [])
   const rows = useMemo(() => (query.data ? filterLargeTransfers(query.data, assetId, min) : []), [query.data, assetId, min])
   const stats = useMemo(() => summarizeTransfers(rows, query.data?.btsPrice ?? null), [rows, query.data?.btsPrice])
-  const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize)
   const assetLabel = assetId ? (peekAsset(assetId)?.symbol ?? (assetId === "1.3.0" ? coreSymbol() : assetId)) : t("All assets")
   const minUnit = assetId ? assetLabel : "USD"
 
@@ -128,16 +129,13 @@ export default function LargeTransfers() {
             </table>
           </TableScroll>
         ) : null}
-        <Pager
+        <Pagination
           page={page}
-          hasPrev={page > 1}
-          hasNext={page * PAGE_SIZE < rows.length}
-          totalLabel={rows.length ? t("{n} transfers", { n: formatInt(rows.length) }) : undefined}
-          onPage={(next) => {
-            const copy = new URLSearchParams(params)
-            copy.set("page", String(next))
-            setParams(copy)
-          }}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          total={query.data ? rows.length : null}
+          unit={t("transfers")}
         />
       </Panel>
       <p className="mt-3 text-xs text-muted">{t("USD values use the BTS price and 1:1 stablecoins. Other assets show a dash.")}</p>

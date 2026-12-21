@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useSearchParams } from "react-router-dom"
-import { AccountLink, Crumbs, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { AccountLink, Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { fetchAllFunds, fetchSametFundIdsForAsset, fetchSametOpsPage, SAMET_OP_TYPES } from "../lib/defi.ts"
 import { peekAsset, resolveAccounts, resolveAssets } from "../lib/directory.ts"
 import { feeRatePercent, formatRaw } from "../lib/format.ts"
@@ -8,6 +8,7 @@ import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
 const PAGE_SIZE = 25
 
@@ -25,7 +26,7 @@ export default function FlashLoans() {
   const [params, setParams] = useSearchParams()
   const assetParam = (params.get("asset") ?? "").trim()
   const typeFilter = TYPE_FILTERS.find((item) => item.id === (params.get("type") ?? "")) ?? TYPE_FILTERS[0]!
-  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const fundsQuery = useQuery(async () => {
     const funds = await fetchAllFunds()
     await Promise.all([
@@ -44,14 +45,14 @@ export default function FlashLoans() {
   const fundIds = visibleFunds.map((fund) => fund.id)
   const fundsReady = Boolean(fundsQuery.data)
   const opsQuery = useQuery(async () => {
-    if (!assetParam) return fetchSametOpsPage(page, PAGE_SIZE, { types: typeFilter.types })
+    if (!assetParam) return fetchSametOpsPage(page, pageSize, { types: typeFilter.types })
     await resolveAssets([assetParam])
     const matched = matchAsset(assetParam, assets) ?? matchAsset(assetParam, [])
     if (!matched) return { rows: [], total: 0, byType: {} }
     const live = (fundsQuery.data?.funds ?? []).filter((fund) => fund.asset_type === matched.id).map((fund) => fund.id)
     const fundIds = await fetchSametFundIdsForAsset(matched.id, live)
-    return fetchSametOpsPage(page, PAGE_SIZE, { types: typeFilter.types, assetId: matched.id, fundIds })
-  }, [assetParam, selected?.id ?? "", fundIds.join(","), fundsReady, typeFilter.id, page])
+    return fetchSametOpsPage(page, pageSize, { types: typeFilter.types, assetId: matched.id, fundIds })
+  }, [assetParam, selected?.id ?? "", fundIds.join(","), fundsReady, typeFilter.id, page, pageSize])
 
   function setParam(key: string, value: string) {
     const copy = new URLSearchParams(params)
@@ -167,13 +168,14 @@ export default function FlashLoans() {
         ) : (
           <OpTable rows={opsQuery.data?.rows ?? []} />
         )}
-        {opsQuery.data && opsQuery.data.total > PAGE_SIZE ? (
-          <Pager
+        {opsQuery.data && (opsQuery.data.total > PAGE_SIZE || pageSize !== PAGE_SIZE || page > 1) ? (
+          <Pagination
             page={page}
-            hasPrev={page > 1}
-            hasNext={page * PAGE_SIZE < opsQuery.data.total}
-            totalLabel={t("{n} operations", { n: opsQuery.data.total })}
-            onPage={(next) => setParam("page", next > 1 ? String(next) : "")}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            total={opsQuery.data.total}
+            unit={t("operations")}
           />
         ) : null}
       </Panel>

@@ -14,7 +14,8 @@ import { SettlementBadge, takeProfitOf, TakeProfitBadge } from "../components/Or
 import { AccountQr } from "../components/AccountQr.tsx"
 import { AccountLabelHeader, AccountTags } from "../components/AccountTags.tsx"
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
-import { AccountLink, CopyButton, Crumbs, Empty, ErrorBox, LoadingBlock, OpTable, Pager, Panel } from "../components/widgets.tsx"
+import { AccountLink, CopyButton, Crumbs, Empty, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
+import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 import { Tabs, TabsContent } from "../components/ui/tabs.tsx"
 import { MobileCollapse, StickyTabBar } from "../components/ui/sticky-tabs.tsx"
 import {
@@ -57,7 +58,7 @@ export default function AccountPage() {
   const params = useParams()
   const id = decodeURIComponent(params.id ?? "")
   const [search, setSearch] = useSearchParams()
-  const page = Math.max(1, Number(search.get("page") || "1") || 1)
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const typeRaw = search.get("type")
   const type = typeRaw == null || typeRaw === "" ? null : Number(typeRaw)
   const tab = search.get("tab") || "operations"
@@ -68,8 +69,8 @@ export default function AccountPage() {
   const accountId = account.data?.account.id ?? ""
   const forceNode = search.get("source") === "node"
   const ops = useQuery(
-    () => (accountId ? fetchAccountOps(accountId, page, PAGE_SIZE, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto") : Promise.resolve(null)),
-    [accountId, page, type, forceNode],
+    () => (accountId ? fetchAccountOps(accountId, page, pageSize, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto") : Promise.resolve(null)),
+    [accountId, page, pageSize, type, forceNode],
   )
   const [orders, setOrders] = useState<LimitOrder[] | null>(null)
   const [balances, setBalances] = useState<PricedBalance[] | null>(null)
@@ -389,16 +390,15 @@ export default function AccountPage() {
                     </Link>
                   </div>
                 )}
-                <Pager
+                <Pagination
                   page={page}
-                  hasPrev={page > 1}
-                  hasNext={Boolean(ops.data && (page * PAGE_SIZE < ops.data.total || ops.data.rows.length === PAGE_SIZE))}
-                  onPage={(next) => {
-                    const copy = new URLSearchParams(search)
-                    copy.set("page", String(next))
-                    copy.set("tab", "operations")
-                    setSearch(copy)
-                  }}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={setPageSize}
+                  total={ops.data ? ops.data.total : null}
+                  totalIsLowerBound={ops.data?.relation === "gte"}
+                  hasNext={Boolean(ops.data && (page * pageSize < ops.data.total || (ops.data.relation === "gte" && ops.data.rows.length === pageSize)))}
+                  unit={t("operations")}
                 />
               </TabsContent>
               <TabsContent value="analytics" className="pt-0">
