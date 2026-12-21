@@ -375,6 +375,135 @@ export async function fetchPoolHistory(id: string, limit = 30): Promise<PoolEven
   return events
 }
 
+export type PoolHistoryKind = "all" | "swap" | "deposit" | "withdraw"
+
+/** Operation types per pool activity filter. "all" also covers pool create (59), delete (60) and update (75). */
+export const POOL_HISTORY_TYPES: Record<PoolHistoryKind, number[]> = {
+  all: [59, 60, 61, 62, 63, 75],
+  swap: [63],
+  deposit: [61],
+  withdraw: [62],
+}
+
+export type PoolHistoryPage = {
+  events: PoolEvent[]
+  /** Total matching operations, or null when unknown (node fallback that stopped early). */
+  total: number | null
+  hasNext: boolean
+  source: "es" | "node"
+}
+
+function poolEventFromHistoryRow(row: Record<string, unknown>): PoolEvent {
+  const wrapped = row.op as { op?: [number, Record<string, unknown>]; result?: [number, unknown] } | undefined
+  return {
+    id: String(row.id ?? ""),
+    time: String(row.time ?? ""),
+    opType: Number(row.op_type ?? wrapped?.op?.[0] ?? -1),
+    body: wrapped?.op?.[1] ?? {},
+    result: wrapped?.result?.[1],
+    resultWhich: Number(wrapped?.result?.[0] ?? 0),
+  }
+}
+
+async function fetchPoolHistoryFromEs(id: string, page: number, pageSize: number, kind: PoolHistoryKind): Promise<PoolHistoryPage> {
+  const should: Record<string, unknown>[] = [{ term: { "operation_history.op_object.pool": id } }]
+  // liquidity_pool_create names the new pool only in its result.
+  if (kind === "all") should.push({ term: { "operation_history.operation_result_object.data_object.new_objects": id } })
+  const data = await esSearchDeep<Record<string, unknown>>(allOpIndexes(), {
+    size: pageSize,
+    track_total_hits: true,
+    sort: [{ operation_id_num: "desc" }],
+    collapse: { field: "operation_id_num" },
+    query: {
+      bool: {
+        filter: [
+          { terms: { operation_type: POOL_HISTORY_TYPES[kind] } },
+          { bool: { should, minimum_should_match: 1 } },
+        ],
+      },
+    },
+  }, (page - 1) * pageSize)
+  const ops = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
+  await hydrateOps(ops)
+  const events = ops.map((op) => ({
+    id: op.opId || op.key,
+    time: op.time,
+    opType: op.type,
+    body: op.body,
+    result: op.result?.data,
+    resultWhich: op.result?.which ?? 0,
+  }))
+  const total = esTotal(data).value
+  return { events, total, hasNext: page * pageSize < total, source: "es" }
+}
+
+const NODE_POOL_HISTORY_BATCH = 100
+const NODE_POOL_HISTORY_MAX_BATCHES = 30
+
+/**
+ * Node fallback through get_liquidity_pool_history, which has no type filter: walk back in time,
+ * keep the operations of the requested type, and page through what was read.
+ */
+async function fetchPoolHistoryFromNode(id: string, page: number, pageSize: number, kind: PoolHistoryKind): Promise<PoolHistoryPage> {
+  const types = new Set(POOL_HISTORY_TYPES[kind])
+  const need = page * pageSize + 1
+  const seen = new Set<string>()
+  const matched: PoolEvent[] = []
+  let stop = new Date().toISOString().slice(0, 19)
+  let exhausted = false
+  for (let batch = 0; batch < NODE_POOL_HISTORY_MAX_BATCHES && matched.length < need; batch += 1) {
+    const rows = await hist<Array<Record<string, unknown>>>("get_liquidity_pool_history", [id, stop, "2019-01-01T00:00:00", NODE_POOL_HISTORY_BATCH])
+    if (!Array.isArray(rows) || !rows.length) { exhausted = true; break }
+    let fresh = 0
+    for (const row of rows) {
+      const key = String(row.id ?? "")
+      if (seen.has(key)) continue
+      seen.add(key)
+      fresh += 1
+      const event = poolEventFromHistoryRow(row)
+      if (types.has(event.opType)) matched.push(event)
+    }
+    if (rows.length < NODE_POOL_HISTORY_BATCH) { exhausted = true; break }
+    const last = String(rows[rows.length - 1]?.time ?? "")
+    if (!fresh || !last) break
+    if (last === stop) {
+      // More than one batch shares this second; step back one second.
+      stop = new Date(parseChainTime(last) - 1000).toISOString().slice(0, 19)
+    } else stop = last
+  }
+  const events = matched.slice((page - 1) * pageSize, page * pageSize)
+  const accounts = new Set<string>()
+  const assets = new Set<string>()
+  for (const event of events) {
+    const received = (event.result as { received?: unknown } | undefined)?.received
+    if (Array.isArray(received)) for (const item of received as Amount[]) if (item?.asset_id) assets.add(item.asset_id)
+    for (const value of Object.values(event.body)) {
+      if (typeof value === "string" && /^1\.2\.\d+$/.test(value)) accounts.add(value)
+      const amount = value as Amount
+      if (amount && typeof amount === "object" && typeof amount.asset_id === "string") assets.add(amount.asset_id)
+    }
+  }
+  await Promise.all([resolveAccounts([...accounts]), resolveAssets([...assets])])
+  return {
+    events,
+    total: exhausted ? matched.length : null,
+    hasNext: matched.length > page * pageSize,
+    source: "node",
+  }
+}
+
+/** One page of a pool's activity, filtered by type in the query itself (operation index), with a node fallback. */
+export async function fetchPoolHistoryPage(id: string, page: number, pageSize: number, kind: PoolHistoryKind): Promise<PoolHistoryPage> {
+  if (networkHasEs()) {
+    try {
+      return await fetchPoolHistoryFromEs(id, page, pageSize, kind)
+    } catch {
+      // Fall through to the node history API.
+    }
+  }
+  return fetchPoolHistoryFromNode(id, page, pageSize, kind)
+}
+
 export type RecentOpFilter = {
   /** Object id such as 1.3.0. */
   assetId?: string

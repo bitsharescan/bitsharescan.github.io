@@ -1,5 +1,7 @@
 /** Simplified Chinese translations for BitSharesScan. */
 export const zh: Record<string, string> = {
+  "Pool filter: deposit": "存入",
+  "Pool filter: withdraw": "提取",
   "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.": "公钥是根据交易内容及其签名通过密码学方法还原出来的，因此始终对应实际签字的那把密钥。账户名是按当前链上权限匹配的；如果账户后来更换了密钥，可能无法匹配。",
   "No current account (key may have been rotated)": "当前没有账户使用此公钥（密钥可能已被更换）",
   "Account lookup unavailable on this node": "此节点无法查询公钥对应的账户",

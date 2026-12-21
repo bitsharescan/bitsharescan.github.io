@@ -1,14 +1,15 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
-import { Link, useParams } from "react-router-dom"
-import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, SummaryBits, TypeBadge } from "../components/widgets.tsx"
+import { Link, useParams, useSearchParams } from "react-router-dom"
+import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Pager, Panel, SummaryBits, TypeBadge } from "../components/widgets.tsx"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
 import { MultiSeriesChart } from "../components/MultiSeriesChart.tsx"
-import { countPoolSwaps, estimatePoolTvls, fetchAllPools, fetchPool, fetchPoolActivity, fetchPoolHistory, poolFeeYield, poolPrice, poolTvlBts, poolVolumeBts, type Pool, type PoolActivity } from "../lib/defi.ts"
+import { countPoolSwaps, estimatePoolTvls, fetchAllPools, fetchPool, fetchPoolActivity, fetchPoolHistoryPage, poolFeeYield, type PoolHistoryKind, poolPrice, poolTvlBts, poolVolumeBts, type Pool, type PoolActivity } from "../lib/defi.ts"
 import { assetSymbol, peekAsset } from "../lib/directory.ts"
 import { compactNumber, compactUsd, formatDecimal, formatInt, formatRaw, protocolPercent } from "../lib/format.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
 import { opSummaryBits } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
+import type { PoolEvent } from "../lib/defi.ts"
 import { linkClass } from "../lib/utils.ts"
 import { db } from "../lib/node.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -20,20 +21,31 @@ import { RawJsonButton } from "../components/RawJsonButton.tsx"
 export default function PoolDetail() {
   const { id = "" } = useParams()
   const poolId = decodeURIComponent(id)
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   useTitle(poolId)
+  const [params, setParams] = useSearchParams()
+  const page = Math.max(1, Number(params.get("page") || "1") || 1)
+  const typeRaw = params.get("type") || "all"
+  const kind: PoolHistoryKind = typeRaw === "swap" || typeRaw === "deposit" || typeRaw === "withdraw" ? typeRaw : "all"
   const query = useQuery(async () => {
     const pool = await fetchPool(poolId)
     if (!pool) throw new Error(t("Pool {id} was not found.", { id: poolId }))
-    const [history, swaps, quote] = await Promise.all([
-      fetchPoolHistory(poolId, 25).catch(() => []),
+    const [swaps, quote] = await Promise.all([
       countPoolSwaps(poolId),
       fetchBtsUsd().catch(() => ({ price: null, source: "", anchor: null })),
     ])
     const tvls = await fetchAllPools().then(estimatePoolTvls).catch(() => null)
-    return { pool, history, swaps, tvl: tvls?.get(pool.id) ?? poolTvlBts(pool), btsUsd: quote.price ?? Number.NaN }
+    return { pool, swaps, tvl: tvls?.get(pool.id) ?? poolTvlBts(pool), btsUsd: quote.price ?? Number.NaN }
   }, [poolId])
   const activity = useQuery(() => fetchPoolActivity(poolId), [poolId])
+  const history = useQuery(() => fetchPoolHistoryPage(poolId, page, POOL_HISTORY_PAGE_SIZE, kind), [poolId, page, kind])
+  function setKind(next: PoolHistoryKind) {
+    const copy = new URLSearchParams(params)
+    if (next === "all") copy.delete("type")
+    else copy.set("type", next)
+    copy.delete("page")
+    setParams(copy)
+  }
   const data = query.data
   const pool = data?.pool
   const precA = peekAsset(pool?.asset_a)?.precision ?? 5
@@ -92,10 +104,29 @@ export default function PoolDetail() {
               { label: t("Virtual value"), value: <span className="font-mono text-xs">{String(pool.virtual_value)}</span> },
             ]} />
           </Panel>
-          <Panel title={t("Recent deposits, withdrawals, and swaps")}>
-            {data.history.length ? (
+          <Panel
+            title={t("Recent deposits, withdrawals, and swaps")}
+            extra={
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("Type")} data-pool-history-filter="">
+                {POOL_HISTORY_FILTERS.map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    aria-pressed={kind === item.kind}
+                    onClick={() => setKind(item.kind)}
+                    className={`h-8 rounded-md border px-2.5 text-xs font-medium ${kind === item.kind ? "border-link bg-tint text-link" : "border-line text-ink"}`}
+                  >
+                    {t((lang === "zh" || lang === "zh-TW") && item.zh ? item.zh : item.label)}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            {history.loading && !history.data ? <LoadingBlock lines={3} /> : null}
+            {history.error ? <div className="p-4"><ErrorBox message={history.error} onRetry={history.reload} /></div> : null}
+            {history.data?.events.length ? (
               <TableScroll>
-                <table className="w-full min-w-[720px] text-start text-sm">
+                <table className="w-full min-w-[720px] text-start text-sm" data-pool-history="">
                   <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-4 py-2.5 font-medium"><TimeHead /></th>
@@ -105,8 +136,8 @@ export default function PoolDetail() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {data.history.map((event) => (
-                      <tr key={event.id}>
+                    {history.data.events.map((event: PoolEvent) => (
+                      <tr key={event.id} data-op-type={event.opType}>
                         <td className="px-4 py-3 text-muted"><TimeAgo time={event.time} /></td>
                         <td className="px-4 py-3"><TypeBadge type={event.opType} orderId={event.body.order_id} /></td>
                         <td className="px-4 py-3"><AccountLink id={typeof event.body.account === "string" ? event.body.account : ""} /></td>
@@ -116,13 +147,36 @@ export default function PoolDetail() {
                   </tbody>
                 </table>
               </TableScroll>
-            ) : <p className="px-4 py-8 text-center text-sm text-muted">{t("No pool history returned for this market.")}</p>}
+            ) : history.data ? <p className="px-4 py-8 text-center text-sm text-muted">{t("No pool history returned for this market.")}</p> : null}
+            {history.data ? (
+              <Pager
+                page={page}
+                hasPrev={page > 1}
+                hasNext={history.data.hasNext}
+                totalLabel={history.data.total == null ? undefined : [formatInt(history.data.total), t("operations")].join(" ")}
+                onPage={(next) => {
+                  const copy = new URLSearchParams(params)
+                  if (next <= 1) copy.delete("page")
+                  else copy.set("page", String(next))
+                  setParams(copy)
+                }}
+              />
+            ) : null}
           </Panel>
         </>
       ) : null}
     </div>
   )
 }
+
+const POOL_HISTORY_PAGE_SIZE = 25
+
+const POOL_HISTORY_FILTERS: { kind: PoolHistoryKind; label: string; zh?: string }[] = [
+  { kind: "all", label: "All" },
+  { kind: "swap", label: "Swap" },
+  { kind: "deposit", label: "Deposit", zh: "Pool filter: deposit" },
+  { kind: "withdraw", label: "Withdraw", zh: "Pool filter: withdraw" },
+]
 
 function Mini({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
