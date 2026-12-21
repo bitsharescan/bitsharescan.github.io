@@ -1,4 +1,10 @@
 import { Link, useParams } from "react-router-dom"
+import { useMemo } from "react"
+import { RawDataViewer, RAW_TAB_PILL } from "../components/RawDataViewer.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
+import { useUrlState } from "../hooks/useUrlState.ts"
+import { db } from "../lib/node.ts"
+import type { OpView } from "../lib/ops.ts"
 import { TimeDetail } from "../components/Now.tsx"
 import { AccountLink, AmountView, Crumbs, ErrorBox, JsonTree, KeyValue, LoadingBlock, OpSummary, Panel, StatusBadge, TypeBadge } from "../components/widgets.tsx"
 import { fetchDynamic } from "../lib/chain.ts"
@@ -22,9 +28,50 @@ function loanFeeRows(body: Record<string, unknown>) {
   return []
 }
 
+const OP_TABS = ["overview", "raw"] as const
+
+/** operation_history_object shape (1.11.x) built from the indexed operation, used when the node has no history record. */
+function historyFromView(op: OpView) {
+  return {
+    id: op.opId || undefined,
+    op: [op.type, op.body],
+    result: op.result ? [op.result.which ?? 0, op.result.data ?? {}] : [0, {}],
+    block_num: op.blockNum,
+    trx_in_block: op.trxInBlock,
+    op_in_trx: op.opInTrx,
+    virtual_op: op.virtual,
+  }
+}
+
+function OpRaw({ op }: { op: OpView }) {
+  const { t } = useI18n()
+  const historyId = op.opId && /^1\.11\.\d+$/.test(op.opId) ? op.opId : op.opNum ? `1.11.${op.opNum}` : ""
+  const raw = useQuery(async () => {
+    if (!historyId) return null
+    const rows = await db<Array<Record<string, unknown> | null>>("get_objects", [[historyId]])
+    return rows?.[0] ?? null
+  }, [historyId])
+  const fallback = useMemo(() => historyFromView(op), [op])
+  if (raw.loading) return <LoadingBlock />
+  const fromNode = Boolean(raw.data && typeof raw.data === "object")
+  return (
+    <Panel>
+      {!fromNode ? (
+        <p className="border-b border-line px-4 py-2 text-xs text-muted">{t("The node has no history record for this operation (history may be disabled or pruned); showing the operation as stored in the operation index.")}</p>
+      ) : null}
+      <RawDataViewer
+        data={fromNode ? raw.data : fallback}
+        filename={`op-${historyId || op.opNum || "unknown"}.json`}
+        label={fromNode ? `get_objects ["${historyId}"]` : t("Operation index")}
+      />
+    </Panel>
+  )
+}
+
 export default function OpDetail() {
   const { id = "" } = useParams()
   const opId = decodeURIComponent(id)
+  const [tab, setTab] = useUrlState<(typeof OP_TABS)[number]>("tab", "overview", OP_TABS)
   const { t } = useI18n()
   useTitle(opId)
   const query = useQuery(async () => {
@@ -46,6 +93,15 @@ export default function OpDetail() {
       {query.loading ? <LoadingBlock /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {op ? (
+        <Tabs value={tab} onValueChange={(next) => setTab(next as (typeof OP_TABS)[number])}>
+          <TabsList className="mb-4 flex-wrap gap-1.5 rounded-xl border border-line bg-card px-3 py-3">
+            <TabsTrigger value="overview" className={RAW_TAB_PILL}>{t("Overview")}</TabsTrigger>
+            <TabsTrigger value="raw" className={RAW_TAB_PILL}>{t("Raw / JSON")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="raw" className="pt-0">
+            <OpRaw op={op} />
+          </TabsContent>
+          <TabsContent value="overview" className="pt-0">
         <Panel>
           <KeyValue
             rows={[
@@ -69,6 +125,8 @@ export default function OpDetail() {
             <JsonTree value={op.body} />
           </div>
         </Panel>
+          </TabsContent>
+        </Tabs>
       ) : null}
     </div>
   )

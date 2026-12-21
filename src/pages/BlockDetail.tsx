@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { useEffect } from "react"
+import { useCallback, useEffect } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { TimeDetail, useFormatTime } from "../components/Now.tsx"
 import { BetaBadge, BlockActions } from "../components/BlockActions.tsx"
@@ -20,7 +20,9 @@ import {
   TypeBadge,
 } from "../components/widgets.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
-import { blockFeeText, blockParticipants, fetchBlock, fetchDynamic, signedOpsForBlock, type BlockParticipant } from "../lib/chain.ts"
+import { RawDataViewer } from "../components/RawDataViewer.tsx"
+import { db } from "../lib/node.ts"
+import { blockFeeText, blockParticipants, fetchBlock, fetchDynamic, signedOpsForBlock, type BlockParticipant, type BlockRow } from "../lib/chain.ts"
 import { formatInt, shortHash } from "../lib/format.ts"
 import { fetchBlockOps } from "../lib/history.ts"
 import { cn, linkClass } from "../lib/utils.ts"
@@ -28,7 +30,7 @@ import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 
-const BLOCK_TABS = ["overview", "transactions", "virtuals", "participants"] as const
+const BLOCK_TABS = ["overview", "transactions", "virtuals", "participants", "raw"] as const
 type BlockTab = (typeof BLOCK_TABS)[number]
 
 const PILL =
@@ -115,6 +117,7 @@ export default function BlockDetail() {
                 ["transactions", t("Transactions")],
                 ["virtuals", t("Virtual operations")],
                 ["participants", t("Participants")],
+                ["raw", t("Raw / JSON")],
               ] as const).map(([value, label]) => (
                 <TabsTrigger key={value} value={value} className={PILL}>{label}</TabsTrigger>
               ))}
@@ -211,6 +214,9 @@ export default function BlockDetail() {
             <TabsContent value="participants" className="pt-0">
               <ParticipantsTable rows={data.participants} />
             </TabsContent>
+            <TabsContent value="raw" className="pt-0">
+              <BlockRaw block={block} />
+            </TabsContent>
           </Tabs>
         </Panel>
       ) : null}
@@ -297,6 +303,33 @@ function ParticipantsTable({ rows }: { rows: BlockParticipant[] }) {
         </table>
       </TableScroll>
     </div>
+  )
+}
+
+/** Raw get_block payload. Mounted only while the Raw / JSON tab is active, and fetched then. */
+function BlockRaw({ block }: { block: BlockRow }) {
+  const { t } = useI18n()
+  const raw = useQuery(() => db<Record<string, unknown> | null>("get_block", [block.num]), [block.num])
+  const fallback = useCallback(
+    () => ({
+      previous: block.previous,
+      timestamp: block.time,
+      witness: block.witness,
+      transaction_merkle_root: block.merkle,
+      witness_signature: block.signature,
+      transactions: block.transactions,
+    }),
+    [block],
+  )
+  if (raw.loading) return <LoadingBlock />
+  const value = raw.data ?? fallback()
+  return (
+    <>
+      {raw.error || !raw.data ? (
+        <p className="border-b border-line px-4 py-2 text-xs text-muted">{t("The node did not return the raw block; showing the block data already loaded on this page.")}</p>
+      ) : null}
+      <RawDataViewer data={value} filename={`block-${block.num}.json`} label="get_block" />
+    </>
   )
 }
 

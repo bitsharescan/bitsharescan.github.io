@@ -1,5 +1,9 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { RawDataViewer, RAW_TAB_PILL, type RawSource } from "../components/RawDataViewer.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
+import { useUrlState } from "../hooks/useUrlState.ts"
 import { useParams } from "react-router-dom"
+import { useCallback, useMemo } from "react"
 import { FormatTime, HoverLabel, TimeDetail } from "../components/Now.tsx"
 import {
   AccountLink,
@@ -32,18 +36,32 @@ import { useI18n } from "../lib/i18n.tsx"
 
 const TRANSFER_OP = 0
 
+type SignedTx = {
+  ref_block_num?: number
+  ref_block_prefix?: number
+  expiration?: string
+  operations?: unknown[]
+  extensions?: unknown[]
+  signatures?: string[]
+  operation_results?: unknown[]
+  [key: string]: unknown
+}
+
+const TX_TABS = ["overview", "raw"] as const
+
 export default function TxDetail() {
   const { id = "" } = useParams()
   const trxId = decodeURIComponent(id).replace(/^0x/i, "").toLowerCase()
   const { t } = useI18n()
   const shortId = shortHash(trxId, 8, 4)
+  const [tab, setTab] = useUrlState<(typeof TX_TABS)[number]>("tab", "overview", TX_TABS)
   useTitle(`${t("Transaction")} ${shortId}`)
   const query = useQuery(async () => {
     const ops = await fetchTransactionOps(trxId)
     if (!ops.length) throw new Error(t("No transaction with that id was found in the operation index."))
     const dgp = await fetchDynamic()
     const first = ops[0]!
-    let signed: { signatures?: string[]; expiration?: string; operation_results?: unknown[] } | null = null
+    let signed: SignedTx | null = null
     if (!first.virtual) {
       try {
         signed = await db("get_transaction", [first.blockNum, first.trxInBlock])
@@ -64,6 +82,54 @@ export default function TxDetail() {
   const confirmations = first && data ? Math.max(0, data.dgp.head_block_number - first.blockNum) : 0
   const allTransfers = Boolean(data?.ops.length && data.ops.every((op) => op.type === TRANSFER_OP && !op.virtual))
   const btsUsd = data?.quote.price ?? null
+  // Full raw transaction as the node returned it (ref_block_num, ref_block_prefix, expiration, operations,
+  // extensions, signatures, operation_results). Falls back to the indexed operations when the node cannot
+  // return the transaction (e.g. a pruned node or a virtual-only transaction).
+  const rawTx = useMemo(() => {
+    if (!data) return null
+    if (data.signed) return data.signed
+    return {
+      transaction_id: trxId,
+      block_num: data.first.blockNum,
+      trx_in_block: data.first.trxInBlock,
+      operations: data.ops.map((op) => [op.type, op.body]),
+      operation_ids: data.ops.map((op) => op.opId).filter(Boolean),
+    }
+  }, [data, trxId])
+  const signed = data?.signed ?? null
+  const loadHex = useCallback(async () => {
+    if (!signed) return null
+    // operation_results is node metadata, not part of the transaction serialization.
+    const { signatures: _signatures, operation_results: _results, ...unsigned } = signed
+    return db<string>("get_transaction_hex_without_sig", [unsigned])
+  }, [signed])
+  const rawSource: RawSource | undefined = data
+    ? signed
+      ? {
+          load: loadHex,
+          title: t("Unsigned transaction hex"),
+          note: t("get_transaction_hex_without_sig returns the canonical serialization of the transaction without its signatures. This is the byte string that is signed, and the transaction id is the first 20 bytes of its SHA-256 hash."),
+          extra: (
+            <div>
+              <h3 className="mb-1 text-sm font-medium text-ink">{t("Signatures")} <span className="text-xs font-normal text-muted">({signed.signatures?.length ?? 0})</span></h3>
+              {signed.signatures?.length ? (
+                <ul className="space-y-1">
+                  {signed.signatures.map((sig, index) => (
+                    <li key={sig} className="flex items-start gap-1 font-mono text-xs">
+                      <span className="text-muted">{index}:</span>
+                      <span className="min-w-0 break-all">{sig}</span>
+                      <CopyButton value={sig} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted">{t("No signatures")}</p>
+              )}
+            </div>
+          ),
+        }
+      : { unavailable: t("The raw transaction is not available from the node, so its serialized hex cannot be requested.") }
+    : undefined
   const usdHint = data
     ? [t("Estimate at the current BTS price"), priceHint(data.quote, t) || data.quote.source].filter(Boolean).join(" · ")
     : t("Estimate at the current BTS price")
@@ -84,7 +150,22 @@ export default function TxDetail() {
       {query.loading ? <LoadingBlock lines={8} /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {data && first ? (
-        <>
+        <Tabs value={tab} onValueChange={(next) => setTab(next as (typeof TX_TABS)[number])}>
+          <TabsList className="mb-4 flex-wrap gap-1.5 rounded-xl border border-line bg-card px-3 py-3">
+            <TabsTrigger value="overview" className={RAW_TAB_PILL}>{t("Overview")}</TabsTrigger>
+            <TabsTrigger value="raw" className={RAW_TAB_PILL}>{t("Raw / JSON")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="raw" className="pt-0">
+            <Panel>
+              <RawDataViewer
+                data={rawTx}
+                filename={`tx-${trxId}.json`}
+                label={signed ? "get_transaction" : undefined}
+                raw={rawSource}
+              />
+            </Panel>
+          </TabsContent>
+          <TabsContent value="overview" className="pt-0">
           {allTransfers ? (
             <Panel title="Transaction Action" className="mb-4">
               <ul className="divide-y divide-line" data-tx-action-overview="">
@@ -234,7 +315,8 @@ export default function TxDetail() {
               </Panel>
             ))}
           </div>
-        </>
+          </TabsContent>
+        </Tabs>
       ) : null}
     </div>
   )

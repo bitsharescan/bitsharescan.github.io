@@ -1,4 +1,7 @@
 import { Link, useParams } from "react-router-dom"
+import { RawDataViewer, RAW_TAB_PILL } from "../components/RawDataViewer.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
+import { useUrlState } from "../hooks/useUrlState.ts"
 import { AccountLink, AmountView, AssetLink, CopyButton, Crumbs, ErrorBox, IdLink, JsonTree, KeyValue, LoadingBlock, OpSummary, Panel, TxLink, TypeBadge } from "../components/widgets.tsx"
 import { FormatTime, TimeAgo, TimeHead } from "../components/Now.tsx"
 import { VoterList, voterPage } from "../components/VoterList.tsx"
@@ -18,9 +21,12 @@ import { orderFlagRows } from "../components/OrderFlags.tsx"
 import { WitnessKeyHistory } from "../components/WitnessHistory.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 
+const OBJECT_TABS = ["overview", "raw"] as const
+
 export default function ObjectPage() {
   const { id = "" } = useParams()
   const objectId = decodeURIComponent(id)
+  const [tab, setTab] = useUrlState<(typeof OBJECT_TABS)[number]>("tab", "overview", OBJECT_TABS)
   const { t } = useI18n()
   useTitle(objectId)
   const query = useQuery(async () => {
@@ -61,8 +67,25 @@ export default function ObjectPage() {
           <ErrorBox message={t("That object id does not exist.")} />
         )
       ) : null}
-      {value && typeof value === "object" ? <ObjectBody id={objectId} value={value as Record<string, unknown>} /> : null}
-      {isOrder && !query.loading && !query.error ? <OrderLifecycle orderId={objectId} live={value && typeof value === "object" ? (value as Record<string, unknown>) : null} /> : null}
+      {value && typeof value === "object" ? (
+        <Tabs value={tab} onValueChange={(next) => setTab(next as (typeof OBJECT_TABS)[number])}>
+          <TabsList className="mb-4 flex-wrap gap-1.5 rounded-xl border border-line bg-card px-3 py-3">
+            <TabsTrigger value="overview" className={RAW_TAB_PILL}>{t("Overview")}</TabsTrigger>
+            <TabsTrigger value="raw" className={RAW_TAB_PILL}>{t("Raw / JSON")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="raw" className="pt-0">
+            <Panel>
+              <RawDataViewer data={value} filename={`object-${objectId}.json`} label={`get_objects ["${objectId}"]`} />
+            </Panel>
+          </TabsContent>
+          <TabsContent value="overview" className="pt-0">
+            <ObjectBody id={objectId} value={value as Record<string, unknown>} />
+            {isOrder ? <OrderLifecycle orderId={objectId} live={value as Record<string, unknown>} /> : null}
+          </TabsContent>
+        </Tabs>
+      ) : isOrder && !query.loading && !query.error ? (
+        <OrderLifecycle orderId={objectId} live={null} />
+      ) : null}
     </div>
   )
 }
