@@ -12,6 +12,7 @@ import { feePayerOf } from "./feePayer.ts"
 import { asAmount, fromSignedOp, isVirtualType } from "./ops.ts"
 import type { SignedOp } from "./ops.ts"
 import { computeTxId, locKey, lookupTxLocation, rememberTxLocation, resolveTxIdsForLocations, type TxLocation, type UnsignedTxLike } from "./txid.ts"
+import { lookupOpBlock, rememberOpBlock, rememberOpBlocks } from "./oploc.ts"
 
 const SOURCE = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
 
@@ -591,13 +592,15 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
         trxId: id,
         trxInBlock,
         opInTrx: row.op_in_trx ?? 0,
-        nodeTx: Boolean(id),
+        // Read from the node: links to #/op carry the block for the no-index fallback.
+        nodeTx: true,
         feePayer: feePayerOf(type, body),
         fee: asAmount(body.fee) ?? undefined,
         body,
         result: row.result ? { which: row.result[0], data: row.result[1] } : undefined,
       })
     }
+    rememberOpBlocks(rows)
   }
   await hydrateOps(rows)
   const limited = next < floor && count() < wanted + 1
@@ -659,8 +662,37 @@ async function fetchTransactionFromNode(trxId: string, loc: TxLocation): Promise
     if (Array.isArray(result)) row.result = { which: result[0], data: result[1] }
     return row
   })
+  await attachBlockOpIds(rows, loc.blockNum)
   await hydrateOps(rows)
   return { rows, signed }
+}
+
+/**
+ * Adds the 1.11.x operation ids of a block's records to node-built rows of that block, when the node's
+ * history API offers get_block_operation_history. Rows keep their computed transaction ids.
+ */
+async function attachBlockOpIds(rows: OpView[], blockNum: number) {
+  let blockOps: BlockOpRow[] | null = null
+  try {
+    const got = await hist<BlockOpRow[] | null>("get_block_operation_history", [blockNum])
+    if (Array.isArray(got)) blockOps = got
+  } catch {
+    return
+  }
+  if (!blockOps) return
+  const byPos = new Map<string, BlockOpRow>()
+  for (const row of blockOps) byPos.set(`${row.trx_in_block ?? 0}:${row.op_in_trx ?? 0}`, row)
+  for (const view of rows) {
+    if (view.opId) continue
+    const hit = byPos.get(`${view.trxInBlock}:${view.opInTrx}`)
+    if (!hit || !hit.id?.startsWith("1.11.")) continue
+    // Virtual operations (fills) reuse the trx_in_block / op_in_trx of the signed operation that caused them.
+    if (Boolean(hit.virtual_op) !== view.virtual) continue
+    view.opId = hit.id
+    view.opNum = Number(hit.id.slice(5))
+    if (!view.result && hit.result) view.result = { which: hit.result[0], data: hit.result[1] }
+    rememberOpBlock(hit.id, blockNum)
+  }
 }
 
 /**
@@ -710,7 +742,120 @@ export async function fetchTransactionOps(trxId: string): Promise<OpView[]> {
   return rows
 }
 
-export async function fetchOperation(opId: string): Promise<OpView[]> {
+type HistoryObject = BlockOpRow & { virtual_op?: number }
+
+function viewFromHistoryRow(row: HistoryObject, blockNum: number, time: string): OpView {
+  const type = row.op?.[0] ?? -1
+  const body = row.op?.[1] ?? {}
+  const opId = typeof row.id === "string" && row.id.startsWith("1.11.") ? row.id : ""
+  return {
+    key: opId || `${blockNum}-${row.trx_in_block ?? 0}-${row.op_in_trx ?? 0}`,
+    opId,
+    opNum: opId ? Number(opId.slice(5)) : 0,
+    type,
+    virtual: Boolean(row.virtual_op) || isVirtualType(type),
+    blockNum,
+    time,
+    trxId: "",
+    trxInBlock: row.trx_in_block ?? 0,
+    opInTrx: row.op_in_trx ?? 0,
+    nodeTx: true,
+    feePayer: feePayerOf(type, body),
+    fee: asAmount(body.fee) ?? undefined,
+    body,
+    result: row.result ? { which: row.result[0], data: row.result[1] } : undefined,
+  }
+}
+
+/** Fills computed transaction ids on node-built rows and remembers where each operation id lives. */
+async function finishNodeRows(rows: OpView[]): Promise<OpView[]> {
+  try {
+    const ids = await resolveTxIdsForLocations(rows.map((row) => ({ blockNum: row.blockNum, trxInBlock: row.trxInBlock })))
+    for (const row of rows) {
+      const id = ids.get(locKey(row.blockNum, row.trxInBlock))
+      if (id) row.trxId = id
+    }
+  } catch {
+    /* rows still show, linked by operation id */
+  }
+  rememberOpBlocks(rows)
+  await hydrateOps(rows)
+  return rows
+}
+
+async function blockTimeOf(blockNum: number, fallback = ""): Promise<string> {
+  if (fallback) return fallback
+  const header = await db<{ timestamp?: string } | null>("get_block_header", [blockNum]).catch(() => null)
+  return header?.timestamp ?? ""
+}
+
+async function fetchBlockOpsFromIndex(blockNum: number, blockTime: string): Promise<OpView[]> {
+  const when = Number.isFinite(parseChainTime(blockTime)) ? new Date(parseChainTime(blockTime)) : new Date()
+  const rows = dedupeOps(await fetchAllOps(monthIndex(when), { term: { "block_data.block_num": blockNum } }))
+  await hydrateOps(rows)
+  return rows
+}
+
+export type BlockOpsResult = {
+  rows: OpView[]
+  /** Set when the rows were read from the node because the operation index was unavailable. */
+  source?: "node"
+}
+
+/**
+ * One block's operations from the node: get_block_operation_history when the history API offers it (includes
+ * virtual operations and 1.11.x ids), otherwise the signed operations of the block's transactions.
+ */
+async function fetchBlockOpsFromNode(blockNum: number, blockTime: string, block?: { transactions?: NodeTx[]; timestamp?: string } | null): Promise<BlockOpsResult> {
+  let blockOps: BlockOpRow[] | null = null
+  try {
+    const got = await hist<BlockOpRow[] | null>("get_block_operation_history", [blockNum])
+    if (Array.isArray(got)) blockOps = got
+  } catch {
+    blockOps = null
+  }
+  const time = await blockTimeOf(blockNum, blockTime || block?.timestamp || "")
+  let rows: OpView[]
+  // An empty list can also mean the node's history does not cover this block, so only trust a non-empty answer.
+  if (blockOps && blockOps.length) {
+    rows = blockOps.map((row) => viewFromHistoryRow(row, row.block_num || blockNum, time))
+  } else {
+    const full = block ?? (await db<NodeBlockFull | null>("get_block", [blockNum]).catch(() => null))
+    rows = []
+    ;(full?.transactions ?? []).forEach((tx, trxIndex) => {
+      tx.operations.forEach((op, opIndex) => {
+        const row = fromSignedOp(blockNum, time, "", trxIndex, opIndex, op)
+        row.nodeTx = true
+        rows.push(row)
+      })
+    })
+  }
+  return { rows: await finishNodeRows(rows), source: "node" }
+}
+
+/**
+ * The operations of one block. Reads the operation index; when there is none for this network or it fails,
+ * falls back to the node's history API (see fetchBlockOpsFromNode).
+ */
+export async function fetchBlockOps(blockNum: number, blockTime: string, block?: { transactions?: NodeTx[]; timestamp?: string } | null): Promise<BlockOpsResult> {
+  const fallback = () => fetchBlockOpsFromNode(blockNum, blockTime, block)
+  if (!networkHasEs() || Date.now() < indexDownUntil) return fallback()
+  try {
+    return { rows: await withTimeout(fetchBlockOpsFromIndex(blockNum, blockTime), INDEX_TIMEOUT_MS) }
+  } catch {
+    indexDownUntil = Date.now() + 60000
+    return fallback().catch(() => ({ rows: [] }))
+  }
+}
+
+export class OpLocationUnknown extends Error {
+  constructor() {
+    super("The operation index is not available, and the block of this operation is not known.")
+    this.name = "OpLocationUnknown"
+  }
+}
+
+async function fetchOperationFromIndex(opId: string): Promise<OpView[]> {
   const numeric = opId.startsWith("1.11.") ? opId.slice(5) : opId
   const data = await esSearch<EsOp>(allOpIndexes(), {
     size: 20,
@@ -731,10 +876,70 @@ export async function fetchOperation(opId: string): Promise<OpView[]> {
   return rows
 }
 
-export async function fetchBlockOps(blockNum: number, blockTime: string): Promise<OpView[]> {
-  const when = Number.isFinite(parseChainTime(blockTime)) ? new Date(parseChainTime(blockTime)) : new Date()
-  const rows = dedupeOps(await fetchAllOps(monthIndex(when), { term: { "block_data.block_num": blockNum } }))
-  await hydrateOps(rows)
+/** Some nodes still serve recent operation history records (1.11.x) as objects. */
+async function operationFromObject(opId: string): Promise<OpView[] | null> {
+  try {
+    const objects = await db<Array<HistoryObject | null>>("get_objects", [[opId]])
+    const obj = objects?.[0]
+    if (!obj || typeof obj !== "object" || !Array.isArray(obj.op) || !Number.isInteger(obj.block_num) || obj.block_num <= 0) return null
+    const time = await blockTimeOf(obj.block_num)
+    return finishNodeRows([viewFromHistoryRow({ ...obj, id: obj.id ?? opId }, obj.block_num, time)])
+  } catch {
+    return null
+  }
+}
+
+async function operationFromBlock(opId: string, blockNum: number): Promise<OpView[] | null> {
+  let blockOps: BlockOpRow[] | null = null
+  try {
+    const got = await hist<BlockOpRow[] | null>("get_block_operation_history", [blockNum])
+    if (Array.isArray(got)) blockOps = got
+  } catch {
+    return null
+  }
+  const row = blockOps?.find((item) => item.id === opId)
+  if (!row) return null
+  const time = await blockTimeOf(blockNum)
+  return finishNodeRows([viewFromHistoryRow(row, blockNum, time)])
+}
+
+/**
+ * One operation by its history id (1.11.x). Reads the operation index; when it is unavailable, tries the
+ * node directly (get_objects on the 1.11.x id), then the block from the URL (`?block=..`) or from operation
+ * ids this browser listed from the node earlier, reading that block's operation history.
+ */
+export async function fetchOperation(opId: string, hint?: { block?: string | null } | null): Promise<OpView[]> {
+  const id = opId.startsWith("1.11.") ? opId : `1.11.${opId}`
+  const viaNode = async (): Promise<OpView[] | null> => {
+    if (!/^1\.11\.\d+$/.test(id)) return null
+    const direct = await operationFromObject(id)
+    if (direct?.length) return direct
+    const hinted = hint?.block != null && hint.block !== "" ? Number(hint.block) : NaN
+    const blocks = [hinted, lookupOpBlock(id) ?? NaN].filter((n, i, all) => Number.isInteger(n) && n > 0 && all.indexOf(n) === i)
+    for (const blockNum of blocks) {
+      const found = await operationFromBlock(id, blockNum)
+      if (found?.length) return found
+    }
+    return null
+  }
+  if (!networkHasEs() || Date.now() < indexDownUntil) {
+    const found = await viaNode()
+    if (found) return found
+    throw new OpLocationUnknown()
+  }
+  let rows: OpView[]
+  try {
+    rows = await withTimeout(fetchOperationFromIndex(id), INDEX_TIMEOUT_MS)
+  } catch (error) {
+    indexDownUntil = Date.now() + 60000
+    const found = await viaNode()
+    if (found) return found
+    if (error instanceof Error) throw new OpLocationUnknown()
+    throw error
+  }
+  if (rows.length) return rows
+  const found = await viaNode()
+  if (found) return found
   return rows
 }
 

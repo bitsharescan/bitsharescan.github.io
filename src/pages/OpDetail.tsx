@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom"
+import { Link, useParams, useSearchParams } from "react-router-dom"
 import { useMemo } from "react"
 import { RawDataViewer, RAW_TAB_PILL } from "../components/RawDataViewer.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
@@ -9,7 +9,8 @@ import { TimeDetail } from "../components/Now.tsx"
 import { AccountLink, AmountView, Crumbs, ErrorBox, JsonTree, KeyValue, LoadingBlock, OpSummary, Panel, StatusBadge, TypeBadge } from "../components/widgets.tsx"
 import { fetchDynamic } from "../lib/chain.ts"
 import { formatInt } from "../lib/format.ts"
-import { fetchOperation } from "../lib/history.ts"
+import { fetchOperation, OpLocationUnknown } from "../lib/history.ts"
+import { txPath } from "../lib/txid.ts"
 import { asPositiveAmount } from "../lib/ops.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -57,12 +58,14 @@ function OpRaw({ op }: { op: OpView }) {
   return (
     <Panel>
       {!fromNode ? (
-        <p className="border-b border-line px-4 py-2 text-xs text-muted">{t("The node has no history record for this operation (history may be disabled or pruned); showing the operation as stored in the operation index.")}</p>
+        <p className="border-b border-line px-4 py-2 text-xs text-muted">{op.nodeTx
+          ? t("The node has no history record for this operation (history may be disabled or pruned); showing the operation as read from the node.")
+          : t("The node has no history record for this operation (history may be disabled or pruned); showing the operation as stored in the operation index.")}</p>
       ) : null}
       <RawDataViewer
         data={fromNode ? raw.data : fallback}
         filename={`op-${historyId || op.opNum || "unknown"}.json`}
-        label={fromNode ? `get_objects ["${historyId}"]` : t("Operation index")}
+        label={fromNode ? `get_objects ["${historyId}"]` : op.nodeTx ? t("Node") : t("Operation index")}
       />
     </Panel>
   )
@@ -71,14 +74,27 @@ function OpRaw({ op }: { op: OpView }) {
 export default function OpDetail() {
   const { id = "" } = useParams()
   const opId = decodeURIComponent(id)
+  const [search] = useSearchParams()
+  const blockHint = search.get("block")
   const [tab, setTab] = useUrlState<(typeof OP_TABS)[number]>("tab", "overview", OP_TABS)
   const { t } = useI18n()
   useTitle(opId)
   const query = useQuery(async () => {
-    const [ops, dgp] = await Promise.all([fetchOperation(opId), fetchDynamic()])
-    if (!ops.length) throw new Error(`Operation ${opId} was not found.`)
+    let ops
+    try {
+      ops = await fetchOperation(opId, { block: blockHint })
+    } catch (error) {
+      if (error instanceof OpLocationUnknown) {
+        throw new Error(
+          t("The operation index is not available, and the block of this operation is not known. Without the index, an operation can only be opened from a link that includes its block, such as the operation links in account history, recent operations or a block while the index is down."),
+        )
+      }
+      throw error
+    }
+    const dgp = await fetchDynamic()
+    if (!ops.length) throw new Error(t("Operation {id} was not found.", { id: opId }))
     return { op: ops[0]!, dgp }
-  }, [opId])
+  }, [opId, blockHint, t])
   const op = query.data?.op
   const irreversible = Boolean(op && query.data && op.blockNum <= query.data.dgp.last_irreversible_block_num)
 
@@ -117,7 +133,7 @@ export default function OpDetail() {
               { label: "Time", value: <TimeDetail time={op.time} /> },
               {
                 label: "Transaction",
-                value: op.trxId ? <Link className={`${linkClass} font-mono text-xs`} to={`/tx/${op.trxId}`}>{op.trxId}</Link> : t("Virtual operation"),
+                value: op.trxId ? <Link className={`${linkClass} font-mono text-xs`} to={txPath(op.trxId, { blockNum: op.blockNum, trxInBlock: op.trxInBlock }, op.nodeTx)}>{op.trxId}</Link> : t("Virtual operation"),
               },
             ]}
           />

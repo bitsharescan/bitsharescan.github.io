@@ -27,6 +27,7 @@ import { db } from "../lib/node.ts"
 import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signatures.ts"
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
+import { opPath } from "../lib/oploc.ts"
 import { asAmount, asPositiveAmount } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
@@ -294,7 +295,7 @@ export default function TxDetail() {
                     <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
                   </span>
                 }
-                extra={op.opId ? <Link to={`/op/${op.opId}`} className={linkClass}>{op.opId}</Link> : null}
+                extra={op.opId ? <Link to={opPath(op.opId, op.blockNum, op.nodeTx)} className={linkClass}>{op.opId}</Link> : null}
               >
                 <KeyValue
                   rows={[

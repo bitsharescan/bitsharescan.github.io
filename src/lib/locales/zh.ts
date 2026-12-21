@@ -2428,6 +2428,8 @@ export const zh: Record<string, string> = {
   "No accounts carry this label.": "没有账户带有这个标签。",
   "Account ID": "账户 ID",
   "Name tag": "名称标签",
+  "The operation index is not available, and the block of this operation is not known. Without the index, an operation can only be opened from a link that includes its block, such as the operation links in account history, recent operations or a block while the index is down.": "操作索引当前不可用，并且不知道这条操作在哪个区块。没有索引时，只能通过带有区块信息的链接打开操作，例如索引不可用期间账户历史、最近操作或区块页面中的操作链接。",
+  "The node has no history record for this operation (history may be disabled or pruned); showing the operation as read from the node.": "节点没有这条操作的历史记录（历史记录可能已禁用或被裁剪）；以下显示从节点读取的操作内容。",
   "Label": "标签",
   "Labels are a curated list of known exchange wallets; deposit addresses created per user are not visible.": "标签来自人工整理的已知交易所钱包列表；交易所为每个用户生成的充值地址无法看到。",
 }

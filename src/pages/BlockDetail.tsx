@@ -25,6 +25,7 @@ import { db } from "../lib/node.ts"
 import { blockFeeText, blockParticipants, fetchBlock, fetchDynamic, signedOpsForBlock, type BlockParticipant, type BlockRow } from "../lib/chain.ts"
 import { formatInt, shortHash } from "../lib/format.ts"
 import { fetchBlockOps } from "../lib/history.ts"
+import { computeTxId, rememberTxLocation, txPath } from "../lib/txid.ts"
 import { cn, linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -60,10 +61,34 @@ export default function BlockDetail() {
     if (!Number.isFinite(blockNum) || blockNum <= 0) throw new Error(t("That block number is not valid."))
     const [block, dgp] = await Promise.all([fetchBlock(blockNum), fetchDynamic()])
     if (!block) throw new Error(t("Block {n} was not found.", { n: formatInt(blockNum) }))
-    const esOps = await fetchBlockOps(blockNum, block.time).catch(() => [])
+    const blockOps = await fetchBlockOps(blockNum, block.time, block).catch(() => ({ rows: [] as Awaited<ReturnType<typeof fetchBlockOps>>["rows"], source: "node" as const }))
+    const esOps = blockOps.rows
     const grouped = await signedOpsForBlock(block, esOps)
+    // Without the operation index the signed transactions have no id yet: compute each one from the node
+    // (get_transaction_hex_without_sig + SHA-256) and remember where it sits so its detail page opens.
+    let nodeTx = blockOps.source === "node"
+    if (grouped.transactions.some((tx) => !tx.trxId)) {
+      nodeTx = true
+      await Promise.all(
+        grouped.transactions.map(async (tx) => {
+          if (tx.trxId) return
+          const id = await computeTxId(block.transactions[tx.index])
+          if (!id) return
+          rememberTxLocation(id, { blockNum: block.num, trxInBlock: tx.index })
+          tx.trxId = id
+          for (const op of tx.ops) {
+            op.trxId = id
+            op.nodeTx = true
+          }
+        }),
+      )
+    }
+    if (nodeTx) {
+      for (const tx of grouped.transactions) for (const op of tx.ops) op.nodeTx = true
+      for (const op of grouped.virtuals) op.nodeTx = true
+    }
     const participants = await blockParticipants(grouped.transactions, block.feeCore)
-    return { block, dgp, esOps, grouped, participants }
+    return { block, dgp, esOps, grouped, participants, nodeTx }
   }, [blockNum])
 
   const data = query.data
@@ -155,7 +180,7 @@ export default function BlockDetail() {
                   { label: "Witness signature", value: <MonoCopy value={block.signature} /> },
                   { label: "Transactions", value: formatInt(block.txCount) },
                   { label: "Total fees", value: blockFeeText(block), hint: t("Sum of the fees of every operation in the block. An operation paid in another asset counts the standard BTS fee for its type (marked ≈).") },
-                  { label: "Indexed operations", value: formatInt(data.esOps.length) },
+                  { label: data.nodeTx ? "Operations" : "Indexed operations", value: formatInt(data.esOps.length) },
                   {
                     label: "Transaction Actions",
                     hint: "Visual overview of operations in this block",
@@ -174,7 +199,7 @@ export default function BlockDetail() {
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-sm">
                           <span className="text-muted">#{tx.index}</span>
-                          <TxLink id={tx.trxId} />
+                          <TxLink id={tx.trxId} to={txPath(tx.trxId, { blockNum: block.num, trxInBlock: tx.index }, data.nodeTx)} />
                         </div>
                         <span className="text-xs text-muted">{t("Expires {time}", { time: formatTime(tx.expiration) })}</span>
                       </div>

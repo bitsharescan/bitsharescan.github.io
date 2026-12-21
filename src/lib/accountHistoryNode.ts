@@ -6,6 +6,7 @@ import type { OpView, SignedOp } from "./ops.ts"
 import { db, hist } from "./node.ts"
 import type { OpPage } from "./history.ts"
 import { locKey, resolveTxIdsForLocations } from "./txid.ts"
+import { rememberOpBlocks } from "./oploc.ts"
 
 /**
  * Account activity straight from the node's history API, for when the operation index (Elasticsearch)
@@ -88,8 +89,11 @@ async function toViews(rows: HistoryRow[]): Promise<OpView[]> {
       fee: asAmount(body.fee) ?? undefined,
       body,
       result: row.result ? { which: row.result[0], data: row.result[1] } : undefined,
+      // Read from the node's history API: links to #/op carry the block for the no-index fallback.
+      nodeTx: true,
     }
   })
+  rememberOpBlocks(views)
   // Compute each transaction id from the node (get_transaction_hex_without_sig + SHA-256). Virtual operations
   // such as fills usually point at the signed transaction that caused them; block-level virtual operations
   // point past the block's transactions and stay without an id.
