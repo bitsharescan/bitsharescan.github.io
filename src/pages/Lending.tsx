@@ -13,7 +13,7 @@ import { fetchLendingExposure } from "../lib/lendingExposure.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 25
 const SOON_MS = 7 * 86400_000
 const ACTIVITY_PAGE_SIZE = 25
 

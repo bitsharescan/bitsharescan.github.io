@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { PageTools } from "../components/PageTools.tsx"
 import { CardValue, Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
-import { estimatePoolTvls, fetchAllPools, fetchPoolFeeWindows, fetchPoolVolumes, fetchRecentOps, poolFeeYield, POOL_LIST_YIELD_DAYS, type Pool, type PoolVolumes } from "../lib/defi.ts"
+import { estimatePoolTvls, fetchAllPools, fetchPoolFeeWindows, fetchPoolVolumes, fetchRecentOpsPage, poolFeeYield, POOL_LIST_YIELD_DAYS, type Pool, type PoolVolumes } from "../lib/defi.ts"
 import { assetSymbol, peekAsset, resolveAssets } from "../lib/directory.ts"
 import { compactNumber, compactUsd, formatCount, formatRaw, protocolPercent } from "../lib/format.ts"
 import { localeTag } from "../lib/locale.ts"
@@ -13,7 +13,9 @@ import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 25
+const RECENT_OPS_PAGE_SIZE = 25
+const POOL_OP_TYPES = [59, 60, 61, 62, 63, 75]
 
 type Yield = { feeBts: number; apr: number }
 
@@ -31,7 +33,12 @@ export default function Pools() {
   const volumesQ = useQuery(() => fetchPoolVolumes().catch(() => null), [])
   const feeQ = useQuery(() => fetchPoolFeeWindows().catch(() => null), [])
   const quoteQ = useQuery(() => fetchBtsUsd().catch(() => ({ price: null as number | null, source: "", anchor: null })), [])
-  const recentQ = useQuery(() => fetchRecentOps([59, 60, 61, 62, 63, 75], 8).catch(() => []), [])
+  // Recent pool operations page separately from the pool list: their own URL keys (rp, rps) so neither list moves the other.
+  const { page: recentPage, pageSize: recentPageSize, setPage: setRecentPage, setPageSize: setRecentPageSize } = useUrlPaging(RECENT_OPS_PAGE_SIZE, {
+    pageKey: "rp",
+    sizeKey: "rps",
+  })
+  const recentQ = useQuery(() => fetchRecentOpsPage(POOL_OP_TYPES, recentPage, recentPageSize), [recentPage, recentPageSize])
   const all = poolsQ.data
   const tvls = tvlQ.data
   const volumes = volumesQ.data ?? null
@@ -178,7 +185,19 @@ export default function Pools() {
       </Panel>
       <p className="mb-4 text-xs text-muted">{t("24h volume adds both directions of every pool swap in the last 24 hours.")} {t("Fee APY (7d) is fee income over the last {n} days ÷ current TVL, annualized with a simple rate, not compounded, and not net of impermanent loss. Pools without a BTS pricing route have no APY.", { n: POOL_LIST_YIELD_DAYS })}</p>
       <Panel title={t("Recent pool operations")}>
-        {recentQ.loading && !recentQ.data ? <LoadingBlock lines={3} onRetry={recentQ.reload} /> : <OpTable rows={recentQ.data ?? []} />}
+        {recentQ.loading && !recentQ.data ? <LoadingBlock lines={3} onRetry={recentQ.reload} /> : null}
+        {recentQ.error ? <div className="p-4"><ErrorBox message={recentQ.error} onRetry={recentQ.reload} /></div> : null}
+        {recentQ.data ? <OpTable rows={recentQ.data.rows} /> : null}
+        {recentQ.data ? (
+          <Pagination
+            page={recentPage}
+            pageSize={recentPageSize}
+            onPageChange={setRecentPage}
+            onPageSizeChange={setRecentPageSize}
+            total={recentQ.data.total}
+            unit={t("operations")}
+          />
+        ) : null}
       </Panel>
     </div>
   )

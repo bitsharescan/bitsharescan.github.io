@@ -14,12 +14,13 @@ import { linkClass } from "../lib/utils.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 
 const TOP_OPTIONS = [10, 25, 50]
+const DEFAULT_TOP = 10
 
 export default function Accounts() {
   const { t } = useI18n()
   useTitle("Accounts")
   const [params, setParams] = useSearchParams()
-  const topN = TOP_OPTIONS.includes(Number(params.get("n"))) ? Number(params.get("n")) : 25
+  const topN = TOP_OPTIONS.includes(Number(params.get("n"))) ? Number(params.get("n")) : DEFAULT_TOP
   const [search, setSearch] = useUrlState<string>("q", "")
   const query = useQuery(() => fetchAccountsOverview(topN), [topN])
   const needle = search.trim().toLowerCase()
@@ -61,7 +62,9 @@ export default function Accounts() {
               aria-label={t("Top {n}", { n: topN })}
               onChange={(event) => {
                 const copy = new URLSearchParams(params)
-                copy.set("n", event.target.value)
+                // The default is left out of the URL, like the other list defaults.
+                if (Number(event.target.value) === DEFAULT_TOP) copy.delete("n")
+                else copy.set("n", event.target.value)
                 setParams(copy)
               }}
               className="h-9 rounded-lg border border-line bg-card px-2 text-sm text-ink"

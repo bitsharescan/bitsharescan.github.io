@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { ChevronDown } from "lucide-react"
 import { Link } from "react-router-dom"
 import { FormatTime } from "../components/Now.tsx"
 import { AccountLink, Crumbs, ErrorBox, LoadingBlock, Panel, TxLink } from "../components/widgets.tsx"
@@ -22,7 +23,7 @@ export default function Flows() {
   const { t } = useI18n()
   useTitle("Exchange flows")
   // Window, table view and chart scope live in the URL: #/flows?range=7d&view=account&scope=Gate
-  const [win, setWin] = useUrlState<FlowWindow>("range", "30d", FLOW_WINDOWS)
+  const [win, setWin] = useUrlState<FlowWindow>("range", "24h", FLOW_WINDOWS)
   const [view, setView] = useUrlState<"venue" | "account">("view", "venue", VIEWS)
   const [scope, setScope] = useUrlState<string>("scope", "")
   const missingIndex = !networkHasEs()
@@ -100,7 +101,7 @@ export default function Flows() {
               </div>
             }
           >
-            <FlowTable rows={rows} view={view} />
+            <FlowTable rows={rows} view={view} collapseIdle />
             <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
               {view === "venue"
                 ? t("Transfers between two wallets of the same exchange are internal and left out of that exchange's inflow and outflow.")
@@ -207,9 +208,21 @@ function Stat({ label, value, hint, valueClass }: { label: string; value: string
   )
 }
 
-function FlowTable({ rows, view, balances }: { rows: FlowRow[]; view: "venue" | "account"; balances?: Map<string, number> }) {
+/** No inflow, no outflow and no net in the selected window: the row shows only dashes. */
+const isIdle = (row: FlowRow) => !row.inflow && !row.outflow && !row.net
+
+function FlowTable({ rows, view, balances, collapseIdle = false }: { rows: FlowRow[]; view: "venue" | "account"; balances?: Map<string, number>; /** Fold rows without inflow, outflow and net into a collapsed group (exchange tables). */ collapseIdle?: boolean }) {
   const { t } = useI18n()
+  // Kept per view, so "By exchange" and "By account" each remember whether their idle group is open.
+  const [idleOpen, setIdleOpen] = useState<Record<"venue" | "account", boolean>>({ venue: false, account: false })
   if (!rows.length) return <p className="px-4 py-8 text-center text-sm text-muted">{t("No transfers in this window.")}</p>
+  const active = collapseIdle ? rows.filter((row) => !isIdle(row)) : rows
+  const idle = collapseIdle ? rows.filter(isIdle) : []
+  const open = idleOpen[view]
+  const columns = balances ? 6 : 5
+  const idleLabel = view === "venue"
+    ? (open ? t("Hide {n} exchanges with no inflow, outflow or net", { n: String(idle.length) }) : t("Show {n} exchanges with no inflow, outflow or net", { n: String(idle.length) }))
+    : (open ? t("Hide {n} exchange wallets with no inflow, outflow or net", { n: String(idle.length) }) : t("Show {n} exchange wallets with no inflow, outflow or net", { n: String(idle.length) }))
   return (
     <TableScroll>
       <table className="w-full min-w-[560px] text-start text-sm">
@@ -224,28 +237,50 @@ function FlowTable({ rows, view, balances }: { rows: FlowRow[]; view: "venue" | 
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.map((row) => (
-            <tr key={row.key} className="hover:bg-row">
-              <td className="px-4 py-2.5">
-                {view === "venue" ? (
-                  <span title={row.accounts.join(", ")} className="font-medium">
-                    {row.label}
-                    <span className="ms-1.5 text-xs font-normal text-muted">{t("{n} wallets", { n: String(row.accounts.length) })}</span>
-                  </span>
-                ) : (
-                  <AccountLink id={row.key} className="max-w-full" />
-                )}
+          {active.map((row) => <FlowTableRow key={row.key} row={row} view={view} balances={balances} />)}
+          {idle.length ? (
+            <tr className="bg-canvas">
+              <td colSpan={columns} className="px-4 py-2">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setIdleOpen((state) => ({ ...state, [view]: !state[view] }))}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-link"
+                  data-flows-idle-toggle={view}
+                >
+                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+                  {idleLabel}
+                </button>
               </td>
-              {balances ? <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{compactNumber(balances.get(row.key) ?? 0)}</td> : null}
-              <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{row.inflow > 0 ? compactNumber(row.inflow) : "—"}</td>
-              <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{row.outflow > 0 ? compactNumber(row.outflow) : "—"}</td>
-              <td className={`px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap font-medium ${netClass(row.net)}`}>{row.inflow || row.outflow ? signed(row.net) : "—"}</td>
-              <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap text-muted">{formatCount(row.inCount)} / {formatCount(row.outCount)}</td>
             </tr>
-          ))}
+          ) : null}
+          {open ? idle.map((row) => <FlowTableRow key={row.key} row={row} view={view} balances={balances} idle />) : null}
         </tbody>
       </table>
     </TableScroll>
+  )
+}
+
+function FlowTableRow({ row, view, balances, idle = false }: { row: FlowRow; view: "venue" | "account"; balances?: Map<string, number>; idle?: boolean }) {
+  const { t } = useI18n()
+  return (
+    <tr className={`hover:bg-row ${idle ? "text-muted" : ""}`}>
+      <td className="px-4 py-2.5">
+        {view === "venue" ? (
+          <span title={row.accounts.join(", ")} className="font-medium">
+            {row.label}
+            <span className="ms-1.5 text-xs font-normal text-muted">{t("{n} wallets", { n: String(row.accounts.length) })}</span>
+          </span>
+        ) : (
+          <AccountLink id={row.key} className="max-w-full" />
+        )}
+      </td>
+      {balances ? <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{compactNumber(balances.get(row.key) ?? 0)}</td> : null}
+      <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{row.inflow > 0 ? compactNumber(row.inflow) : "—"}</td>
+      <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap">{row.outflow > 0 ? compactNumber(row.outflow) : "—"}</td>
+      <td className={`px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap font-medium ${netClass(row.net)}`}>{row.inflow || row.outflow ? signed(row.net) : "—"}</td>
+      <td className="px-4 py-2.5 text-end font-mono tabular-nums whitespace-nowrap text-muted">{formatCount(row.inCount)} / {formatCount(row.outCount)}</td>
+    </tr>
   )
 }
 

@@ -504,6 +504,45 @@ export async function fetchPoolHistoryPage(id: string, page: number, pageSize: n
   return fetchPoolHistoryFromNode(id, page, pageSize, kind)
 }
 
+export type RecentOpsPage = {
+  rows: OpView[]
+  /** Distinct operations of these types over the full indexed history. */
+  total: number
+}
+
+/**
+ * One page of the newest operations of the given types (for example the pool operations listed on the pools page),
+ * newest first, over the whole operation index. Rows are collapsed per operation id, like fetchRecentOps.
+ */
+export async function fetchRecentOpsPage(types: number[], page: number, pageSize: number): Promise<RecentOpsPage> {
+  if (!networkHasEs()) return { rows: [], total: 0 }
+  const query = { terms: { operation_type: types } }
+  const offset = (Math.max(1, page) - 1) * pageSize
+  const [count, data] = await Promise.all([
+    esSearch<unknown>(allOpIndexes(), {
+      size: 0,
+      track_total_hits: false,
+      query,
+      aggs: { ops: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } },
+    }),
+    searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
+      {
+        size: pageSize,
+        track_total_hits: false,
+        query,
+        _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
+      },
+      offset,
+    ),
+  ])
+  const rows = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
+  await hydrateOps(rows)
+  const distinct = Number((count.aggregations as { ops?: { value?: number } } | undefined)?.ops?.value ?? 0)
+  // Cardinality is approximate for very large sets; never report fewer rows than this page already shows.
+  const total = Math.max(distinct, offset + rows.length)
+  return { rows, total }
+}
+
 export type RecentOpFilter = {
   /** Object id such as 1.3.0. */
   assetId?: string

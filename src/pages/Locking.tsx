@@ -11,7 +11,7 @@ import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 25
 
 export default function Locking() {
   const { t } = useI18n()
