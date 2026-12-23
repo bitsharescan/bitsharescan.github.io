@@ -916,6 +916,8 @@ export const th: Record<string, string> = {
   "No feeds published.": "ไม่มีฟีดที่เผยแพร่",
   "No margin positions.": "ไม่มีสถานะมาร์จิ้น",
   "Collateral ratio": "อัตราส่วนหลักประกัน",
+  "Pledge ratio": "อัตราส่วนหลักประกัน",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "อัตราส่วนหลักประกัน = collateral ÷ (debt × median feed)",
   "Call price": "ราคาคอล",
   "Global settlement": "การชำระส่วนกลาง",
   "Globally settled": "ชำระส่วนกลางแล้ว",

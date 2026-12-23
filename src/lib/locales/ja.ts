@@ -915,6 +915,8 @@ export const ja: Record<string, string> = {
   "No feeds published.": "公開されたフィードはありません。",
   "No margin positions.": "証拠金ポジションはありません。",
   "Collateral ratio": "担保比率",
+  "Pledge ratio": "担保比率",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "担保比率 = collateral ÷ (debt × median feed)",
   "Call price": "コール価格",
   "Global settlement": "グローバル清算",
   "Globally settled": "グローバル清算済み",

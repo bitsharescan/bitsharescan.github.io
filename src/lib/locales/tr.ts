@@ -916,6 +916,8 @@ export const tr: Record<string, string> = {
   "No feeds published.": "Yayımlanmış besleme yok.",
   "No margin positions.": "Teminat pozisyonu yok.",
   "Collateral ratio": "Teminat oranı",
+  "Pledge ratio": "Teminat oranı",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Teminat oranı = collateral ÷ (debt × median feed)",
   "Call price": "Call fiyatı",
   "Global settlement": "Küresel tasfiye",
   "Globally settled": "Küresel olarak tasfiye edildi",

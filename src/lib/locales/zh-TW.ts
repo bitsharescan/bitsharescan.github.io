@@ -1018,6 +1018,8 @@ export const zhTW: Record<string, string> = {
   "No feeds published.": "還沒有餵價。",
   "No margin positions.": "沒有債倉。",
   "Collateral ratio": "抵押率",
+  "Pledge ratio": "質押率",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "質押率 = 按中位餵價計算的抵押物價值 ÷ 債務價值。",
   "Call price": "強平觸發價",
   "Global settlement": "全域清算",
   "Globally settled": "已全域清算",

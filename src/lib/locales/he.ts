@@ -916,6 +916,8 @@ export const he: Record<string, string> = {
   "No feeds published.": "לא פורסמו פידים.",
   "No margin positions.": "אין פוזיציות מרווח.",
   "Collateral ratio": "יחס בטוחה",
+  "Pledge ratio": "יחס בטוחה",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "יחס בטוחה = collateral ÷ (debt × median feed)",
   "Call price": "מחיר קריאה",
   "Global settlement": "סליקה גלובלית",
   "Globally settled": "נסלק גלובלית",

@@ -916,6 +916,8 @@ export const ur: Record<string, string> = {
   "No feeds published.": "کوئی فیڈ شائع نہیں ہوئی۔",
   "No margin positions.": "کوئی مارجن پوزیشن نہیں۔",
   "Collateral ratio": "ضمانت تناسب",
+  "Pledge ratio": "ضمانت تناسب",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "ضمانت تناسب = collateral ÷ (debt × median feed)",
   "Call price": "کال قیمت",
   "Global settlement": "عالمی تصفیہ",
   "Globally settled": "عالمی طور پر تصفیہ شدہ",

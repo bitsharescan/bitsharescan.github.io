@@ -916,6 +916,8 @@ export const ar: Record<string, string> = {
   "No feeds published.": "لم تُنشر أي تغذيات.",
   "No margin positions.": "لا توجد مراكز هامش.",
   "Collateral ratio": "نسبة الضمان",
+  "Pledge ratio": "نسبة الضمان",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "نسبة الضمان = collateral ÷ (debt × median feed)",
   "Call price": "سعر النداء",
   "Global settlement": "التسوية العامة",
   "Globally settled": "سُوّي عمومًا",

@@ -916,6 +916,8 @@ export const fa: Record<string, string> = {
   "No feeds published.": "خوراکی منتشر نشده است.",
   "No margin positions.": "موقعیت مارجینی نیست.",
   "Collateral ratio": "نسبت وثیقه",
+  "Pledge ratio": "نسبت وثیقه",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "نسبت وثیقه = collateral ÷ (debt × median feed)",
   "Call price": "قیمت کال",
   "Global settlement": "تسویه سراسری",
   "Globally settled": "تسویه سراسری شده",

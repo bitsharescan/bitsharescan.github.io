@@ -915,6 +915,8 @@ export const ru: Record<string, string> = {
   "No feeds published.": "Фиды не опубликованы.",
   "No margin positions.": "Нет маржинальных позиций.",
   "Collateral ratio": "Коэффициент обеспечения",
+  "Pledge ratio": "Коэффициент обеспечения",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Коэффициент обеспечения = collateral ÷ (debt × median feed)",
   "Call price": "Цена колла",
   "Global settlement": "Глобальный сеттлмент",
   "Globally settled": "Глобальный сеттлмент выполнен",

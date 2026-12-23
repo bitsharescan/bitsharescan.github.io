@@ -916,6 +916,8 @@ export const bn: Record<string, string> = {
   "No feeds published.": "কোনো ফিড প্রকাশিত হয়নি।",
   "No margin positions.": "কোনো মার্জিন পজিশন নেই।",
   "Collateral ratio": "জামানত অনুপাত",
+  "Pledge ratio": "জামানত অনুপাত",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "জামানত অনুপাত = collateral ÷ (debt × median feed)",
   "Call price": "কল মূল্য",
   "Global settlement": "বৈশ্বিক নিষ্পত্তি",
   "Globally settled": "বৈশ্বিকভাবে নিষ্পত্তি করা",

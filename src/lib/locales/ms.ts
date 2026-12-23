@@ -916,6 +916,8 @@ export const ms: Record<string, string> = {
   "No feeds published.": "Tiada feed yang diterbitkan.",
   "No margin positions.": "Tiada posisi margin.",
   "Collateral ratio": "Rasio jaminan",
+  "Pledge ratio": "Rasio jaminan",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Rasio jaminan = collateral ÷ (debt × median feed)",
   "Call price": "Harga call",
   "Global settlement": "Penyelesaian global",
   "Globally settled": "Diselesaikan secara global",

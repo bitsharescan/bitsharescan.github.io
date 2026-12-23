@@ -915,6 +915,8 @@ export const ko: Record<string, string> = {
   "No feeds published.": "게시된 피드가 없습니다.",
   "No margin positions.": "마진 포지션이 없습니다.",
   "Collateral ratio": "담보 비율",
+  "Pledge ratio": "담보 비율",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "담보 비율 = collateral ÷ (debt × median feed)",
   "Call price": "콜 가격",
   "Global settlement": "글로벌 청산",
   "Globally settled": "글로벌 청산됨",

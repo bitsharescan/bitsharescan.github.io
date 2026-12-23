@@ -916,6 +916,8 @@ export const hi: Record<string, string> = {
   "No feeds published.": "कोई फीड प्रकाशित नहीं।",
   "No margin positions.": "कोई मार्जिन पोज़िशन नहीं।",
   "Collateral ratio": "संपार्श्विक अनुपात",
+  "Pledge ratio": "संपार्श्विक अनुपात",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "संपार्श्विक अनुपात = collateral ÷ (debt × median feed)",
   "Call price": "कॉल मूल्य",
   "Global settlement": "वैश्विक निपटान",
   "Globally settled": "वैश्विक रूप से निपटाया गया",

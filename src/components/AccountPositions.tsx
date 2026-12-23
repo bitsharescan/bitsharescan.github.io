@@ -23,6 +23,8 @@ import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { vestingClaimable, vestingPolicyLabel, vestingTypeLabel, type VestingObject } from "./VestingDetail.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { formatCollateralRatio } from "../lib/assetPage.ts"
+import { fetchPositionRatios, positionRatioKey, type PositionRatio } from "../lib/positionRatio.ts"
 
 type Vesting = VestingObject
 
@@ -70,14 +72,15 @@ export function AccountPositions({
       fetchAccountWithdrawPermissions(accountId),
       fetchAccountCustomAuthorities(accountId).catch(() => []),
     ])
-    await Promise.all([
+    const [ratios] = await Promise.all([
+      callOrders.length ? fetchPositionRatios(callOrders) : Promise.resolve(new Map<string, PositionRatio>()),
       resolveAssets([
         ...callOrders.flatMap((row) => [row.call_price?.base?.asset_id, row.call_price?.quote?.asset_id]),
         ...settleOrders.map((row) => row.balance?.asset_id),
         ...vesting.map((row) => row.balance?.asset_id),
       ]),
     ])
-    return { pools, offers, deals, funds, tickets, htlcs, permissions, authorities }
+    return { pools, offers, deals, funds, tickets, htlcs, permissions, authorities, ratios }
   }, [accountId, callOrders.map((row) => row.id).join(","), settleOrders.map((row) => row.id).join(",")])
   const data = query.data
 
@@ -216,23 +219,73 @@ export function AccountPositions({
             />
           </Section>
           <Section title={t("Margin positions")} empty={!callOrders.length} emptyText={t("No call orders. The chain does not publish a global margin index.")}>
-            <SimpleTable
-              headers={[t("Position"), t("Collateral"), t("Debt")]}
-              rows={callOrders.map((row) => {
-                const collateral = callAmount(row.collateral, row.call_price?.base?.asset_id)
-                const debt = callAmount(row.debt, row.call_price?.quote?.asset_id)
-                return [
-                  <span key="id" className="font-mono text-xs">{row.id ?? "—"}</span>,
-                  collateral ? `${formatRaw(collateral.amount, peekAsset(collateral.asset_id)?.precision ?? 5)} ${assetSymbol(collateral.asset_id)}` : "—",
-                  debt ? `${formatRaw(debt.amount, peekAsset(debt.asset_id)?.precision ?? 5)} ${assetSymbol(debt.asset_id)}` : "—",
-                ]
-              })}
-            />
+            <MarginPositions orders={callOrders} ratios={data.ratios} />
           </Section>
         </>
       ) : null}
     </div>
   )
+}
+
+function MarginPositions({ orders, ratios }: { orders: CallOrder[]; ratios: Map<string, PositionRatio> }) {
+  const { t } = useI18n()
+  const headers = [t("Position"), t("Collateral"), t("Debt"), t("Pledge ratio")]
+  const rows: ReactNode[][] = orders.map((row, index) => {
+    const collateral = callAmount(row.collateral, row.call_price?.base?.asset_id)
+    const debt = callAmount(row.debt, row.call_price?.quote?.asset_id)
+    const info = ratios.get(positionRatioKey(row, index))
+    return [
+      <span key="id" className="font-mono text-xs">{row.id ?? "—"}</span>,
+      collateral ? `${formatRaw(collateral.amount, peekAsset(collateral.asset_id)?.precision ?? 5)} ${assetSymbol(collateral.asset_id)}` : "—",
+      debt ? `${formatRaw(debt.amount, peekAsset(debt.asset_id)?.precision ?? 5)} ${assetSymbol(debt.asset_id)}` : "—",
+      <span
+        key="ratio"
+        dir="ltr"
+        className={`whitespace-nowrap font-mono tabular-nums ${ratioTone(info)}`}
+        title={ratioTitle(info, t)}
+      >
+        {formatCollateralRatio(info?.ratio ?? null)}
+      </span>,
+    ]
+  })
+  return (
+    <>
+      {/* Tablet and desktop: table. */}
+      <div className="hidden sm:block">
+        <SimpleTable headers={headers} rows={rows} />
+      </div>
+      {/* Phones: one card per position so the ratio is visible without swiping sideways. */}
+      <ul className="space-y-2 sm:hidden">
+        {rows.map((cells, index) => (
+          <li key={index} className="rounded-lg border border-line px-3 py-2 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+              {cells.map((cell, cellIndex) => (
+                <div key={cellIndex} className="contents">
+                  <dt className="self-center text-xs uppercase tracking-wide text-muted">{headers[cellIndex]}</dt>
+                  <dd className="text-end">{cell}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** Same colouring as the collateral-risk page: red below MSSR, amber at or below MCR. */
+function ratioTone(info: PositionRatio | undefined): string {
+  const ratio = info?.ratio
+  if (ratio == null) return ""
+  if (info?.mssr != null && ratio < info.mssr) return "text-danger"
+  if (info?.mcr != null && ratio <= info.mcr) return "text-amber-700"
+  return ""
+}
+
+function ratioTitle(info: PositionRatio | undefined, t: (text: string) => string): string {
+  const base = t("Pledge ratio = collateral value ÷ debt value at the median feed price.")
+  if (info?.mcr == null || info.ratio == null) return base
+  return `${base} MCR ${formatCollateralRatio(info.mcr)}`
 }
 
 const HASH_NAMES: Record<number, string> = { 0: "RIPEMD160", 1: "SHA1", 2: "SHA256", 3: "HASH160" }

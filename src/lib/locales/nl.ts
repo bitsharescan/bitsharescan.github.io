@@ -916,6 +916,8 @@ export const nl: Record<string, string> = {
   "No feeds published.": "Geen feeds gepubliceerd.",
   "No margin positions.": "Geen marginposities.",
   "Collateral ratio": "Onderpandsratio",
+  "Pledge ratio": "Onderpandsratio",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Onderpandsratio = collateral ÷ (debt × median feed)",
   "Call price": "Callprijs",
   "Global settlement": "Globale afwikkeling",
   "Globally settled": "Globaal afgewikkeld",

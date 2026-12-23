@@ -1016,6 +1016,8 @@ export const zh: Record<string, string> = {
   "No feeds published.": "还没有喂价。",
   "No margin positions.": "没有债仓。",
   "Collateral ratio": "抵押率",
+  "Pledge ratio": "质押率",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "质押率 = 按中位喂价计算的抵押物价值 ÷ 债务价值。",
   "Call price": "强平触发价",
   "Global settlement": "全局清算",
   "Globally settled": "已全局清算",

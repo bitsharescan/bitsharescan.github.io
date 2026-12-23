@@ -916,6 +916,8 @@ export const uk: Record<string, string> = {
   "No feeds published.": "Каналів не опубліковано.",
   "No margin positions.": "Немає маржинальних позицій.",
   "Collateral ratio": "Коефіцієнт застави",
+  "Pledge ratio": "Коефіцієнт застави",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Коефіцієнт застави = collateral ÷ (debt × median feed)",
   "Call price": "Ціна виклику",
   "Global settlement": "Глобальна ліквідація",
   "Globally settled": "Глобально ліквідовано",

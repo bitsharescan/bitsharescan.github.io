@@ -916,6 +916,8 @@ export const it: Record<string, string> = {
   "No feeds published.": "Nessun feed pubblicato.",
   "No margin positions.": "Nessuna posizione in margine.",
   "Collateral ratio": "Rapporto di garanzia",
+  "Pledge ratio": "Rapporto di garanzia",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Rapporto di garanzia = collateral ÷ (debt × median feed)",
   "Call price": "Prezzo call",
   "Global settlement": "Liquidazione globale",
   "Globally settled": "Liquidato globalmente",

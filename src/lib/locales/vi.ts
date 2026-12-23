@@ -916,6 +916,8 @@ export const vi: Record<string, string> = {
   "No feeds published.": "Chưa có nguồn giá được công bố.",
   "No margin positions.": "Không có vị thế ký quỹ.",
   "Collateral ratio": "Tỷ lệ thế chấp",
+  "Pledge ratio": "Tỷ lệ thế chấp",
+  "Pledge ratio = collateral value ÷ debt value at the median feed price.": "Tỷ lệ thế chấp = collateral ÷ (debt × median feed)",
   "Call price": "Giá gọi",
   "Global settlement": "Thanh lý toàn cục",
   "Globally settled": "Đã thanh lý toàn cục",
