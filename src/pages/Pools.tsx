@@ -16,6 +16,8 @@ import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 const PAGE_SIZE = 25
 const RECENT_OPS_PAGE_SIZE = 25
 const POOL_OP_TYPES = [59, 60, 61, 62, 63, 75]
+/** The 7-day fee scan pages a week of pool swaps; a slow custom Elasticsearch can take well over the default 45 s query wait. */
+const POOL_FEE_APY_TIMEOUT_MS = 180_000
 
 type Yield = { feeBts: number; apr: number }
 
@@ -31,7 +33,7 @@ export default function Pools() {
   const poolsQ = useQuery(() => fetchAllPools(), [])
   const tvlQ = useQuery(async () => estimatePoolTvls(await fetchAllPools()), [])
   const volumesQ = useQuery(() => fetchPoolVolumes().catch(() => null), [])
-  const feeQ = useQuery(() => fetchPoolFeeWindows().catch(() => null), [])
+  const feeQ = useQuery(() => fetchPoolFeeWindows().catch(() => null), [], { timeoutMs: POOL_FEE_APY_TIMEOUT_MS })
   const quoteQ = useQuery(() => fetchBtsUsd().catch(() => ({ price: null as number | null, source: "", anchor: null })), [])
   // Recent pool operations page separately from the pool list: their own URL keys (rp, rps) so neither list moves the other.
   const { page: recentPage, pageSize: recentPageSize, setPage: setRecentPage, setPageSize: setRecentPageSize } = useUrlPaging(RECENT_OPS_PAGE_SIZE, {
