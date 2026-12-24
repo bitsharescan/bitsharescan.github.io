@@ -91,6 +91,29 @@ export function sumGroupFees(ops: OpView[]): Amount | null {
   return sumFees(real.length ? real : ops)
 }
 
+/**
+ * Nonzero fees of the virtual operations in a group that also has real operations, summed per asset.
+ * These are market fees charged in the asset received by the fill, so they are listed beside the
+ * transaction fee instead of being added to it. Empty when the group has no real operation.
+ */
+export function groupVirtualFees(ops: OpView[]): Amount[] {
+  const isVirtual = (op: OpView) => op.virtual || isVirtualType(op.type)
+  if (!ops.some((op) => !isVirtual(op))) return []
+  const byAsset = new Map<string, bigint>()
+  for (const op of ops) {
+    if (!isVirtual(op) || !op.fee) continue
+    let value: bigint
+    try {
+      value = BigInt(String(op.fee.amount))
+    } catch {
+      continue
+    }
+    if (value <= 0n) continue
+    byAsset.set(op.fee.asset_id, (byAsset.get(op.fee.asset_id) ?? 0n) + value)
+  }
+  return [...byAsset].map(([asset_id, amount]) => ({ amount: amount.toString(), asset_id }))
+}
+
 function sumFees(ops: OpView[]): Amount | null {
   let asset: string | null = null
   let total = 0n

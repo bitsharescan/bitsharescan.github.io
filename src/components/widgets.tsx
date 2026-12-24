@@ -19,7 +19,7 @@ import { cn, linkClass, routeForObject } from "../lib/utils.ts"
 import { AccountTags } from "./AccountTags.tsx"
 import { HoverLabel, TimeAgo, TimeHead, useTimeMode } from "./Now.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
-import { groupOpsByTx, sumGroupFees } from "../lib/txGroups.ts"
+import { groupOpsByTx, groupVirtualFees, sumGroupFees } from "../lib/txGroups.ts"
 
 export function CopyButton({ value, label }: { value: string; label?: string }) {
   const { t } = useI18n()
@@ -513,6 +513,7 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
   }
   const payers = [...new Set(ops.map((op) => op.feePayer).filter(Boolean))]
   const fee = sumGroupFees(ops)
+  const assetFees = groupVirtualFees(ops)
   const label = open ? t("Hide the operations of this transaction") : t("Show the operations of this transaction")
   function onRowClick(event: MouseEvent<HTMLTableRowElement>) {
     const target = event.target as HTMLElement
@@ -589,9 +590,14 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
               <AmountView value={fee} />
               <div className="text-xs text-muted">{t("total")}</div>
             </>
-          ) : (
+          ) : assetFees.length ? null : (
             <span className="text-muted">—</span>
           )}
+          {assetFees.map((item) => (
+            <div key={item.asset_id} className="text-xs text-muted" data-asset-fee="">
+              +<AmountView value={item} />
+            </div>
+          ))}
         </td>
       </tr>
       {open
