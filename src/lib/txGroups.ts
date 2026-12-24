@@ -1,5 +1,5 @@
 import type { Amount } from "./directory.ts"
-import type { OpView } from "./ops.ts"
+import { isVirtualType, type OpView } from "./ops.ts"
 
 export type OpGroup = { key: string; ops: OpView[] }
 
@@ -84,6 +84,14 @@ export function groupOpsByTx(rows: OpView[]): OpGroup[] {
  * A zero fee does not decide the asset: virtual fills can record a zero fee in the asset that paid it.
  */
 export function sumGroupFees(ops: OpView[]): Amount | null {
+  // Virtual operations inside a transaction (order fills, cancellations) record the market fee in the
+  // asset received, not the transaction fee. Counting them made the assets differ, so the merged row
+  // showed "—". Sum only the real operations' fees; a group of only virtual operations keeps its own fees.
+  const real = ops.filter((op) => !(op.virtual || isVirtualType(op.type)))
+  return sumFees(real.length ? real : ops)
+}
+
+function sumFees(ops: OpView[]): Amount | null {
   let asset: string | null = null
   let total = 0n
   let seen = false
