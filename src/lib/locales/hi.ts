@@ -958,6 +958,8 @@ export const hi: Record<string, string> = {
   "Call Order Update": "कॉल ऑर्डर अद्यतन करें",
   "Fill Order": "ऑर्डर निष्पादित करें",
   "Margin Call Fill": "मार्जिन कॉल निष्पादित करें",
+  "Force Settlement Fill": "अनिवार्य निपटान निष्पादन",
+  "Settled Margin Fill": "निपटाया गया मार्जिन निष्पादन",
   "Account Create": "खाता बनाएँ",
   "Account Update": "खाता अद्यतन करें",
   "Account Whitelist": "खाता श्वेतसूची",

@@ -132,9 +132,21 @@ export function isMarginCallOrderId(orderId: unknown): boolean {
   return typeof orderId === "string" && orderId.startsWith("1.8.")
 }
 
-export function opLabel(type: number, orderId?: unknown): string {
-  if (OPERATIONS[type]?.slug === "fill_order" && isMarginCallOrderId(orderId)) {
-    return translate("Margin Call Fill")
+/** Force-settlement orders are object type 1.4.x. */
+export function isForceSettlementOrderId(orderId: unknown): boolean {
+  return typeof orderId === "string" && orderId.startsWith("1.4.")
+}
+
+/**
+ * Label of an operation. For fill_order, `fillKind` (from lib/fillKind.ts) tells a call order (1.8.x)
+ * filled by a force settlement apart from one filled by a margin call; without it a 1.8.x fill is a margin call.
+ */
+export function opLabel(type: number, orderId?: unknown, fillKind?: "force-settlement" | "settled-margin" | "margin-call"): string {
+  if (OPERATIONS[type]?.slug === "fill_order") {
+    if (fillKind === "force-settlement" || isForceSettlementOrderId(orderId)) return translate("Force Settlement Fill")
+    if (isMarginCallOrderId(orderId)) {
+      return fillKind === "settled-margin" ? translate("Settled Margin Fill") : translate("Margin Call Fill")
+    }
   }
   const op = OPERATIONS[type]
   if (!op) return translate("Operation {n}", { n: type })

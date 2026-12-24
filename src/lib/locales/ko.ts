@@ -957,6 +957,8 @@ export const ko: Record<string, string> = {
   "Call Order Update": "마진 주문 업데이트",
   "Fill Order": "주문 체결",
   "Margin Call Fill": "마진콜 체결",
+  "Force Settlement Fill": "청산 체결",
+  "Settled Margin Fill": "피청산 체결",
   "Account Create": "계정 생성",
   "Account Update": "계정 업데이트",
   "Account Whitelist": "계정 화이트리스트",

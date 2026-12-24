@@ -958,6 +958,8 @@ export const tr: Record<string, string> = {
   "Call Order Update": "Call emrini güncelle",
   "Fill Order": "Emri gerçekleştir",
   "Margin Call Fill": "Margin call gerçekleştir",
+  "Force Settlement Fill": "Zorunlu tasfiye gerçekleşmesi",
+  "Settled Margin Fill": "Tasfiye edilen marjin gerçekleşmesi",
   "Account Create": "Hesap oluştur",
   "Account Update": "Hesabı güncelle",
   "Account Whitelist": "Hesap beyaz listesi",

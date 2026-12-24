@@ -1060,6 +1060,8 @@ export const zhTW: Record<string, string> = {
   "Call Order Update": "更新債倉",
   "Fill Order": "訂單成交",
   "Margin Call Fill": "強平成交",
+  "Force Settlement Fill": "清算成交",
+  "Settled Margin Fill": "被清算成交",
   "Account Create": "建立帳戶",
   "Account Update": "更新帳戶",
   "Account Whitelist": "帳戶白名單",

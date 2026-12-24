@@ -957,6 +957,8 @@ export const ja: Record<string, string> = {
   "Call Order Update": "証拠金の調整",
   "Fill Order": "注文約定",
   "Margin Call Fill": "マージンコール約定",
+  "Force Settlement Fill": "清算約定",
+  "Settled Margin Fill": "被清算約定",
   "Account Create": "アカウント作成",
   "Account Update": "アカウント更新",
   "Account Whitelist": "アカウントホワイトリスト",

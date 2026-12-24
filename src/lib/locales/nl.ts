@@ -958,6 +958,8 @@ export const nl: Record<string, string> = {
   "Call Order Update": "Call-order bijwerken",
   "Fill Order": "Order uitvoeren",
   "Margin Call Fill": "Margin call uitvoeren",
+  "Force Settlement Fill": "Gedwongen afwikkeling uitgevoerd",
+  "Settled Margin Fill": "Afgewikkelde marge uitgevoerd",
   "Account Create": "Account aanmaken",
   "Account Update": "Account bijwerken",
   "Account Whitelist": "Account-whitelist",

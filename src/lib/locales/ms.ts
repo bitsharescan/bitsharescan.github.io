@@ -958,6 +958,8 @@ export const ms: Record<string, string> = {
   "Call Order Update": "Kemas kini call order",
   "Fill Order": "Fill order",
   "Margin Call Fill": "Margin call fill",
+  "Force Settlement Fill": "Fill penyelesaian paksa",
+  "Settled Margin Fill": "Fill margin yang diselesaikan",
   "Account Create": "Buat akaun",
   "Account Update": "Kemas kini akaun",
   "Account Whitelist": "Senarai putih akaun",

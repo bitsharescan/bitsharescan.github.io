@@ -207,7 +207,7 @@ export default function BlockDetail() {
                         {tx.ops.map((op) => (
                           <li key={op.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-canvas px-3 py-2">
                             <div className="min-w-0">
-                              <TypeBadge type={op.type} orderId={op.body.order_id} />
+                              <TypeBadge type={op.type} orderId={op.body.order_id} op={op} />
                               <p className="mt-1 text-sm"><OpAction op={op} /></p>
                               <p className="text-xs text-muted">
                                 {t("From")} <AccountLink id={op.feePayer} />

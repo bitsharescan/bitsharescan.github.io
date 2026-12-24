@@ -958,6 +958,8 @@ export const ur: Record<string, string> = {
   "Call Order Update": "کال آرڈر تازہ کاری",
   "Fill Order": "آرڈر تکمیل",
   "Margin Call Fill": "مارجن کال تکمیل",
+  "Force Settlement Fill": "جبری تصفیہ تکمیل",
+  "Settled Margin Fill": "تصفیہ شدہ مارجن تکمیل",
   "Account Create": "اکاؤنٹ تخلیق",
   "Account Update": "اکاؤنٹ تازہ کاری",
   "Account Whitelist": "اکاؤنٹ وائٹ لسٹ",

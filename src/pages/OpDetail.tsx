@@ -103,7 +103,7 @@ export default function OpDetail() {
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Transactions", to: "/txs?view=ops" }, { label: opId }]} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold text-ink">{t("Operation")}</h1>
-        {op ? <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} /> : null}
+        {op ? <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} /> : null}
         {op ? <StatusBadge irreversible={irreversible} confirming={!irreversible} /> : null}
       </div>
       {query.loading ? <LoadingBlock /> : null}

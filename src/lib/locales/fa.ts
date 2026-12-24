@@ -958,6 +958,8 @@ export const fa: Record<string, string> = {
   "Call Order Update": "به‌روزرسانی سفارش کال",
   "Fill Order": "پر شدن سفارش",
   "Margin Call Fill": "اجرای مارجین کال",
+  "Force Settlement Fill": "اجرای تسویه اجباری",
+  "Settled Margin Fill": "اجرای موقعیت تسویه‌شده",
   "Account Create": "ایجاد حساب",
   "Account Update": "به‌روزرسانی حساب",
   "Account Whitelist": "فهرست سفید حساب",

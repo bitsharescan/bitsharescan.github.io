@@ -957,6 +957,8 @@ export const ru: Record<string, string> = {
   "Call Order Update": "Обновление колл-ордера",
   "Fill Order": "Исполнение ордера",
   "Margin Call Fill": "Исполнение маржин-колл",
+  "Force Settlement Fill": "Исполнение принудительного сеттлмента",
+  "Settled Margin Fill": "Исполнение сеттлмента позиции",
   "Account Create": "Создание аккаунта",
   "Account Update": "Обновление аккаунта",
   "Account Whitelist": "Белый список аккаунта",

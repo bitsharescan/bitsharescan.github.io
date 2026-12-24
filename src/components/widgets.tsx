@@ -7,6 +7,7 @@ import type { Amount } from "../lib/directory.ts"
 import { formatInt, formatRaw, formatTime, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { opActionBits } from "../lib/actions.ts"
 import { isVirtualType, opLabel, opSummaryBits } from "../lib/ops.ts"
+import { fillKindOf, rememberFillOps, useFillKinds } from "../lib/fillKind.ts"
 import type { SummaryBit } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
 import { useDeadline } from "../hooks/useQuery.ts"
@@ -127,11 +128,13 @@ export function TxLink({ id, to }: { id?: string; to?: string }) {
   )
 }
 
-export function TypeBadge({ type, virtual, orderId }: { type: number; virtual?: boolean; orderId?: unknown }) {
+export function TypeBadge({ type, virtual, orderId, op }: { type: number; virtual?: boolean; orderId?: unknown; /** The operation itself, so a 1.8.x fill can be told apart as a margin call or a force settlement. */ op?: OpView }) {
   const { t } = useI18n()
+  useFillKinds()
+  if (op) rememberFillOps([op])
   return (
     <span className="inline-flex max-w-[18rem] shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-chip px-2 py-0.5 text-xs font-medium text-link">
-      {opLabel(type, orderId)}
+      {opLabel(type, orderId ?? op?.body.order_id, fillKindOf(op))}
       {virtual || isVirtualType(type) ? <span className="text-[10px] text-violet-600">{t("virtual")}</span> : null}
     </span>
   )
@@ -399,6 +402,9 @@ export function OpTable({ rows, groupByTx = false }: { rows: OpView[]; /** Histo
   const { t } = useI18n()
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const groups = useMemo(() => (groupByTx ? groupOpsByTx(rows) : rows.map((op) => ({ key: op.key, ops: [op] }))), [rows, groupByTx])
+  // Pair call-order fills with settlement fills of the same block before the rows render their badges.
+  rememberFillOps(rows)
+  useFillKinds()
   if (!rows.length) {
     if (!networkHasEs()) {
       return (
@@ -462,6 +468,7 @@ function BlockCell({ blockNum }: { blockNum: number }) {
 
 function OpRow({ op, sub = false }: { op: OpView; sub?: boolean }) {
   const { t } = useI18n()
+  rememberFillOps([op])
   return (
     <tr key={op.key} className={cn("align-top hover:bg-row", sub && "bg-canvas/60")} data-op-sub={sub ? "" : undefined}>
       <td className={cn("px-3 py-3", sub && "ps-8")}>
@@ -476,7 +483,7 @@ function OpRow({ op, sub = false }: { op: OpView; sub?: boolean }) {
         )}
       </td>
       <td className="px-3 py-3">
-        <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
+        <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
         {!sub && op.trxOpCount && op.trxOpCount > 1 ? (
           <div className="mt-1 text-xs text-muted">{t("{n} operations in this transaction", { n: op.trxOpCount })}</div>
         ) : null}
@@ -504,12 +511,14 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
   const { t } = useI18n()
   const head = ops[0]!
   const detailId = `txops-${groupKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`
-  const types: { type: number; virtual: boolean; orderId?: unknown; count: number }[] = []
+  rememberFillOps(ops)
+  const types: { type: number; virtual: boolean; orderId?: unknown; count: number; op: OpView; kind: string }[] = []
   for (const op of ops) {
     const virtual = op.virtual || isVirtualType(op.type)
-    const hit = types.find((item) => item.type === op.type && item.virtual === virtual)
+    const kind = fillKindOf(op) ?? ""
+    const hit = types.find((item) => item.type === op.type && item.virtual === virtual && item.kind === kind)
     if (hit) hit.count += 1
-    else types.push({ type: op.type, virtual, orderId: op.body.order_id, count: 1 })
+    else types.push({ type: op.type, virtual, orderId: op.body.order_id, count: 1, op, kind })
   }
   const payers = [...new Set(ops.map((op) => op.feePayer).filter(Boolean))]
   const fee = sumGroupFees(ops)
@@ -556,8 +565,8 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
         <td className="px-3 py-3">
           <div className="flex max-w-[20rem] flex-wrap gap-1">
             {types.map((item) => (
-              <span key={`${item.type}-${item.virtual}`} className="inline-flex items-center gap-1">
-                <TypeBadge type={item.type} virtual={item.virtual} orderId={item.orderId} />
+              <span key={`${item.type}-${item.virtual}-${item.kind}`} className="inline-flex items-center gap-1">
+                <TypeBadge type={item.type} virtual={item.virtual} orderId={item.orderId} op={item.op} />
                 {item.count > 1 ? <span className="text-xs text-muted">×{item.count}</span> : null}
               </span>
             ))}

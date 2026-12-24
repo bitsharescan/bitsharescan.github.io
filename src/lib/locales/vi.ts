@@ -958,6 +958,8 @@ export const vi: Record<string, string> = {
   "Call Order Update": "Cập nhật lệnh gọi",
   "Fill Order": "Khớp lệnh",
   "Margin Call Fill": "Khớp lệnh margin call",
+  "Force Settlement Fill": "Khớp lệnh thanh toán bắt buộc",
+  "Settled Margin Fill": "Khớp lệnh ký quỹ bị thanh toán",
   "Account Create": "Tạo tài khoản",
   "Account Update": "Cập nhật tài khoản",
   "Account Whitelist": "Danh sách trắng tài khoản",

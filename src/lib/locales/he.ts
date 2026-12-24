@@ -958,6 +958,8 @@ export const he: Record<string, string> = {
   "Call Order Update": "עדכון פקודת קריאה",
   "Fill Order": "מילוי פקודה",
   "Margin Call Fill": "מילוי מרג'ין קול",
+  "Force Settlement Fill": "מילוי סליקה כפויה",
+  "Settled Margin Fill": "מילוי מרג׳ין שסולק",
   "Account Create": "יצירת חשבון",
   "Account Update": "עדכון חשבון",
   "Account Whitelist": "רשימה לבנה של חשבון",

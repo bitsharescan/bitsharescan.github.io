@@ -187,7 +187,7 @@ export default function TxDetail() {
               <ul className="divide-y divide-line" data-tx-action-overview="">
                 {data.ops.map((op, index) => (
                   <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
+                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
                     <span className="min-w-0 flex-1 break-words">
                       <OpAction op={op} btsUsd={btsUsd} usdHint={usdHint} />
                     </span>
@@ -277,7 +277,7 @@ export default function TxDetail() {
               <ul className="divide-y divide-line">
                 {data.ops.map((op, index) => (
                   <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
+                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
                     <span className="min-w-0 flex-1 break-words"><OpAction op={op} compact /></span>
                     {data.ops.length > 1 ? <span className="text-xs text-muted">#{index}</span> : null}
                   </li>
@@ -292,7 +292,7 @@ export default function TxDetail() {
                 title={
                   <span className="inline-flex items-center gap-2">
                     {t("Operation {n}", { n: index })}
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
+                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
                   </span>
                 }
                 extra={op.opId ? <Link to={opPath(op.opId, op.blockNum, op.nodeTx)} className={linkClass}>{op.opId}</Link> : null}

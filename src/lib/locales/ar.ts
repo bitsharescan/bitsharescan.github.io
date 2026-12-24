@@ -958,6 +958,8 @@ export const ar: Record<string, string> = {
   "Call Order Update": "تحديث أمر النداء",
   "Fill Order": "تنفيذ أمر",
   "Margin Call Fill": "تنفيذ نداء الهامش",
+  "Force Settlement Fill": "تنفيذ تسوية إجبارية",
+  "Settled Margin Fill": "تنفيذ مركز هامش تمت تسويته",
   "Account Create": "إنشاء حساب",
   "Account Update": "تحديث حساب",
   "Account Whitelist": "القائمة البيضاء للحساب",

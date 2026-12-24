@@ -958,6 +958,8 @@ export const uk: Record<string, string> = {
   "Call Order Update": "Оновлення call-ордера",
   "Fill Order": "Виконання ордера",
   "Margin Call Fill": "Виконання маржин-колу",
+  "Force Settlement Fill": "Виконання примусового сеттлменту",
+  "Settled Margin Fill": "Виконання сеттлменту позиції",
   "Account Create": "Створення рахунку",
   "Account Update": "Оновлення рахунку",
   "Account Whitelist": "Білий список рахунку",

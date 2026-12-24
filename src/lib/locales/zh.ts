@@ -1058,6 +1058,8 @@ export const zh: Record<string, string> = {
   "Call Order Update": "更新债仓",
   "Fill Order": "订单成交",
   "Margin Call Fill": "强平成交",
+  "Force Settlement Fill": "清算成交",
+  "Settled Margin Fill": "被清算成交",
   "Account Create": "创建账户",
   "Account Update": "更新账户",
   "Account Whitelist": "账户白名单",

@@ -110,7 +110,7 @@ export default function Pending() {
                 <ul className="space-y-1">
                   {row.ops.slice(0, 6).map((op) => (
                     <li key={op.key} className="flex min-w-0 flex-wrap items-center gap-2">
-                      <TypeBadge type={op.type} orderId={op.body.order_id} />
+                      <TypeBadge type={op.type} orderId={op.body.order_id} op={op} />
                       <span className="min-w-0 break-words">
                         <OpSummary op={op} />
                       </span>

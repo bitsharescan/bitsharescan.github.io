@@ -958,6 +958,8 @@ export const fr: Record<string, string> = {
   "Call Order Update": "Mise à jour d’ordre d’appel",
   "Fill Order": "Exécution d’ordre",
   "Margin Call Fill": "Exécution d’appel de marge",
+  "Force Settlement Fill": "Exécution de règlement forcé",
+  "Settled Margin Fill": "Exécution de marge réglée",
   "Account Create": "Création de compte",
   "Account Update": "Mise à jour de compte",
   "Account Whitelist": "Liste blanche de compte",

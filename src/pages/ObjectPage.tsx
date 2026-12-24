@@ -401,7 +401,7 @@ function OrderLifecycle({ orderId, live }: { orderId: string; live: Record<strin
                 {ops.map((op) => (
                   <tr key={op.key} className="align-top">
                     <td className="whitespace-nowrap px-4 py-2.5 text-muted"><TimeAgo time={op.time} /></td>
-                    <td className="px-4 py-2.5"><TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} /></td>
+                    <td className="px-4 py-2.5"><TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} /></td>
                     <td className="px-4 py-2.5"><Link className={linkClass} to={`/block/${op.blockNum}`}>{formatInt(op.blockNum)}</Link></td>
                     <td className="px-4 py-2.5">{op.trxId ? <TxLink id={op.trxId} /> : op.opId ? <IdLink id={op.opId} /> : "—"}</td>
                     <td className="px-4 py-2.5"><OpSummary op={op} /></td>

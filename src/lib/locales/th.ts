@@ -958,6 +958,8 @@ export const th: Record<string, string> = {
   "Call Order Update": "อัปเดตคำสั่งคอล",
   "Fill Order": "จับคู่คำสั่ง",
   "Margin Call Fill": "จับคู่คำสั่งมาร์จินคอล",
+  "Force Settlement Fill": "จับคู่การชำระบัญชีบังคับ",
+  "Settled Margin Fill": "จับคู่สถานะที่ถูกชำระบัญชี",
   "Account Create": "สร้างบัญชี",
   "Account Update": "อัปเดตบัญชี",
   "Account Whitelist": "รายการขาวของบัญชี",

@@ -958,6 +958,8 @@ export const bn: Record<string, string> = {
   "Call Order Update": "কল অর্ডার আপডেট",
   "Fill Order": "অর্ডার পূরণ",
   "Margin Call Fill": "মার্জিন কল পূরণ",
+  "Force Settlement Fill": "বাধ্যতামূলক নিষ্পত্তি পূরণ",
+  "Settled Margin Fill": "নিষ্পত্তি হওয়া মার্জিন পূরণ",
   "Account Create": "অ্যাকাউন্ট তৈরি",
   "Account Update": "অ্যাকাউন্ট আপডেট",
   "Account Whitelist": "অ্যাকাউন্ট হোয়াইটলিস্ট",
