@@ -2001,5 +2001,7 @@ export const ar: Record<string, string> = {
   "{n} ops": "{n} عمليات",
   "+{n} more": "+{n} أخرى",
   "Show the operations of this transaction": "عرض عمليات هذه المعاملة",
-  "Hide the operations of this transaction": "إخفاء عمليات هذه المعاملة"
+  "Hide the operations of this transaction": "إخفاء عمليات هذه المعاملة",
+  "Real operations": "عمليات حقيقية",
+  "Operation kind": "نوع العملية"
 }

@@ -2001,5 +2001,7 @@ export const uk: Record<string, string> = {
   "{n} ops": "Операцій: {n}",
   "+{n} more": "ще {n}",
   "Show the operations of this transaction": "Показати операції цієї транзакції",
-  "Hide the operations of this transaction": "Сховати операції цієї транзакції"
+  "Hide the operations of this transaction": "Сховати операції цієї транзакції",
+  "Real operations": "Реальні операції",
+  "Operation kind": "Вид операцій"
 }

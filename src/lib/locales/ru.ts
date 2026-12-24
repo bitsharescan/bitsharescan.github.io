@@ -2374,5 +2374,7 @@ export const ru: Record<string, string> = {
   "{n} ops": "Операций: {n}",
   "+{n} more": "ещё {n}",
   "Show the operations of this transaction": "Показать операции этой транзакции",
-  "Hide the operations of this transaction": "Скрыть операции этой транзакции"
+  "Hide the operations of this transaction": "Скрыть операции этой транзакции",
+  "Real operations": "Реальные операции",
+  "Operation kind": "Вид операций"
 }

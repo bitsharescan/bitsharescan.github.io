@@ -2374,5 +2374,7 @@ export const ko: Record<string, string> = {
   "{n} ops": "작업 {n}건",
   "+{n} more": "외 {n}건",
   "Show the operations of this transaction": "이 트랜잭션의 작업 표시",
-  "Hide the operations of this transaction": "이 트랜잭션의 작업 숨기기"
+  "Hide the operations of this transaction": "이 트랜잭션의 작업 숨기기",
+  "Real operations": "실제 작업",
+  "Operation kind": "작업 구분"
 }

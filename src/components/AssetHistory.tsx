@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Link } from "react-router-dom"
 import { AccountLink, AmountView, Empty, ErrorBox, LoadingBlock, OpTable, TxLink } from "./widgets.tsx"
 import { FormatTime } from "./Now.tsx"
@@ -6,7 +7,8 @@ import { fetchAssetOps, fetchSettlementHistory } from "../lib/history.ts"
 import { priceText } from "../lib/assetPage.ts"
 import type { Amount } from "../lib/directory.ts"
 import { formatInt } from "../lib/format.ts"
-import { asAmount, type OpView } from "../lib/ops.ts"
+import { asAmount, parseOpKind, type OpView } from "../lib/ops.ts"
+import { OpKindToggle } from "./OpKindToggle.tsx"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -23,13 +25,27 @@ export function AssetOps({ assetId }: { assetId: string }) {
   const [pageSize, setPageSize] = useState(ASSET_OPS_PAGE)
   const page = cursors.length
   const before = cursors[cursors.length - 1] ?? null
-  const query = useQuery(() => fetchAssetOps(assetId, pageSize, before), [assetId, before, pageSize])
+  const [search, setSearch] = useSearchParams()
+  const kind = parseOpKind(search.get("kind"))
+  const query = useQuery(() => fetchAssetOps(assetId, pageSize, before, kind), [assetId, before, pageSize, kind])
   const data = query.data
   return (
     <div data-asset-ops="">
-      <p className="border-b border-line px-4 py-3 text-xs text-muted">
-        {t("All indexed operations that move or change this asset, newest first, {n} per page. Includes transfers, orders and fills, issue and reserve, feeds, force settlement, global settlement, collateral bids and their execution, fee claims, pool, flash-loan and credit operations.", { n: pageSize })}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <p className="min-w-0 flex-1 basis-64 text-xs text-muted">
+          {t("All indexed operations that move or change this asset, newest first, {n} per page. Includes transfers, orders and fills, issue and reserve, feeds, force settlement, global settlement, collateral bids and their execution, fee claims, pool, flash-loan and credit operations.", { n: pageSize })}
+        </p>
+        <OpKindToggle
+          value={kind}
+          onChange={(next) => {
+            const copy = new URLSearchParams(search)
+            if (next === "all") copy.delete("kind")
+            else copy.set("kind", next)
+            setSearch(copy)
+            setCursors([null])
+          }}
+        />
+      </div>
       {query.loading && !data ? <LoadingBlock lines={6} /> : null}
       {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
       {data ? <OpTable rows={data.rows} groupByTx /> : null}

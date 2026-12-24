@@ -2374,5 +2374,7 @@ export const ja: Record<string, string> = {
   "{n} ops": "{n} 件のオペレーション",
   "+{n} more": "他 {n} 件",
   "Show the operations of this transaction": "このトランザクションのオペレーションを表示",
-  "Hide the operations of this transaction": "このトランザクションのオペレーションを隠す"
+  "Hide the operations of this transaction": "このトランザクションのオペレーションを隠す",
+  "Real operations": "実際のオペレーション",
+  "Operation kind": "オペレーションの種類"
 }

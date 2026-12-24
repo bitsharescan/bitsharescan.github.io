@@ -2001,5 +2001,7 @@ export const ms: Record<string, string> = {
   "{n} ops": "{n} operasi",
   "+{n} more": "+{n} lagi",
   "Show the operations of this transaction": "Tunjukkan operasi transaksi ini",
-  "Hide the operations of this transaction": "Sembunyikan operasi transaksi ini"
+  "Hide the operations of this transaction": "Sembunyikan operasi transaksi ini",
+  "Real operations": "Operasi sebenar",
+  "Operation kind": "Jenis operasi"
 }

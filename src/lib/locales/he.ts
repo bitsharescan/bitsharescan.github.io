@@ -2001,5 +2001,7 @@ export const he: Record<string, string> = {
   "{n} ops": "{n} פעולות",
   "+{n} more": "+{n} נוספות",
   "Show the operations of this transaction": "הצג את הפעולות של עסקה זו",
-  "Hide the operations of this transaction": "הסתר את הפעולות של עסקה זו"
+  "Hide the operations of this transaction": "הסתר את הפעולות של עסקה זו",
+  "Real operations": "פעולות אמיתיות",
+  "Operation kind": "סוג הפעולה"
 }

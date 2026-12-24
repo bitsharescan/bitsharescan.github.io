@@ -4,12 +4,12 @@ import type { Amount } from "./directory.ts"
 import { allOpIndexes, esSearch, esSearchDeep, esTotal, isIndexUnavailable, MAX_RESULT_WINDOW, monthIndex, monthIndexes, objectIndex } from "./es.ts"
 import type { EsResponse } from "./es.ts"
 import { parseChainTime, toFloat } from "./format.ts"
-import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
-import type { OpView } from "./ops.ts"
+import { dedupeOps, esVirtualClauses, hydrateOps, toOpView } from "./ops.ts"
+import type { OpKind, OpView } from "./ops.ts"
 import { fetchAccountOpsFromNode } from "./accountHistoryNode.ts"
 import { db, hist } from "./node.ts"
 import { feePayerOf } from "./feePayer.ts"
-import { asAmount, fromSignedOp, isVirtualType } from "./ops.ts"
+import { asAmount, fromSignedOp, isVirtualNodeOp } from "./ops.ts"
 import type { SignedOp } from "./ops.ts"
 import { computeTxId, locKey, lookupTxLocation, rememberTxLocation, resolveTxIdsForLocations, type TxLocation, type UnsignedTxLike } from "./txid.ts"
 import { lookupOpBlock, rememberOpBlock, rememberOpBlocks } from "./oploc.ts"
@@ -167,6 +167,16 @@ export async function fetchOperationTotal(): Promise<number | null> {
   return value
 }
 
+/**
+ * Elasticsearch filter for the real/virtual toggle. Virtual operations are those marked by `is_virtual`,
+ * `virtual_op` > 0, an always-virtual operation type, or an empty transaction id (see isVirtualEsOp in ops.ts).
+ */
+function operationKindClauses(kind: OpKind): { filter: Record<string, unknown>[]; mustNot: Record<string, unknown>[] } {
+  if (kind === "virtual") return { filter: [{ bool: { should: esVirtualClauses(), minimum_should_match: 1 } }], mustNot: [] }
+  if (kind === "real") return { filter: [], mustNot: esVirtualClauses() }
+  return { filter: [], mustNot: [] }
+}
+
 function operationTypeFilter(types: number[]): Record<string, unknown> | null {
   const unique = [...new Set(types.filter((type) => Number.isInteger(type) && type >= 0))]
   if (!unique.length) return null
@@ -204,35 +214,39 @@ async function fetchLatestTransactionsFromIndex(limit: number, page = 1, types: 
   return { rows, total: count, relation: "eq", approx: count > 40000 }
 }
 
-async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
+async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: number[] = [], kind: OpKind = "all"): Promise<OpPage> {
   const end = new Date()
   const start = new Date(end.getTime() - 3 * 86400000)
   const startIso = start.toISOString().slice(0, 19)
   const typeFilter = operationTypeFilter(types)
   const index = monthIndexes(start, end)
+  const kindClauses = operationKindClauses(kind)
   const baseFilter: Record<string, unknown>[] = [
     { range: { "block_data.block_time": { gte: startIso } } },
     ...(typeFilter ? [typeFilter] : []),
+    ...kindClauses.filter,
   ]
+  const kindQuery = (filter: Record<string, unknown>[]) =>
+    kindClauses.mustNot.length ? { bool: { filter, must_not: kindClauses.mustNot } } : { bool: { filter } }
   const fetchChunk = async (cursor: number | null, size: number) => {
     const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
     const data = await esSearch<EsOp>(index, {
       size,
       track_total_hits: false,
       sort: [{ operation_id_num: "desc" }],
-      query: { bool: { filter } },
+      query: kindQuery(filter),
       collapse: { field: "operation_id_num" },
       _source: SOURCE,
     })
     const hits = data.hits?.hits ?? []
     return { rows: dedupeOps(rowsFrom(data)), done: hits.length < size }
   }
-  const cacheKey = `${currentNetwork()}|latest-ops|${types.join(",") || "all"}|${limit}`
+  const cacheKey = `${currentNetwork()}|latest-ops|${types.join(",") || "all"}|${kind}|${limit}`
   const [countRes, grouped] = await Promise.all([
     esSearch<never>(index, {
       size: 0,
       track_total_hits: false,
-      query: { bool: { filter: baseFilter } },
+      query: kindQuery(baseFilter),
       aggs: { op_count: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } },
     }),
     collectGroupedPageAt({
@@ -249,7 +263,7 @@ async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: nu
           size: rawSize,
           track_total_hits: false,
           sort: [{ operation_id_num: "desc" }],
-          query: { bool: { filter: baseFilter } },
+          query: kindQuery(baseFilter),
           collapse: { field: "operation_id_num" },
           _source: SOURCE,
         })
@@ -280,12 +294,12 @@ async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: nu
  * transaction id is computed (see scanRecentFromNode).
  */
 export async function fetchLatestTransactions(limit: number, page = 1, types: number[] = [], withTotal = true): Promise<OpPage> {
-  return latestWithNodeFallback("tx", limit, page, types, () => fetchLatestTransactionsFromIndex(limit, page, types, withTotal))
+  return latestWithNodeFallback("tx", limit, page, types, () => fetchLatestTransactionsFromIndex(limit, page, types, withTotal), "all")
 }
 
 /** Newest operations, including virtual ones. Same node fallback as fetchLatestTransactions. */
-export async function fetchLatestOperations(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
-  return latestWithNodeFallback("ops", limit, page, types, () => fetchLatestOperationsFromIndex(limit, page, types))
+export async function fetchLatestOperations(limit: number, page = 1, types: number[] = [], kind: OpKind = "all"): Promise<OpPage> {
+  return latestWithNodeFallback("ops", limit, page, types, () => fetchLatestOperationsFromIndex(limit, page, types, kind), kind)
 }
 
 async function latestWithNodeFallback(
@@ -294,8 +308,9 @@ async function latestWithNodeFallback(
   page: number,
   types: number[],
   fromIndex: () => Promise<OpPage>,
+  kind: OpKind,
 ): Promise<OpPage> {
-  const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await scanRecentFromNode(view, limit, page, types)), fallback: reason })
+  const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await scanRecentFromNode(view, limit, page, types, kind)), fallback: reason })
   if (!networkHasEs()) return fallback("no-index")
   if (Date.now() < indexDownUntil) return fallback("error")
   try {
@@ -340,13 +355,14 @@ export async function fetchAccountOps(
   pageSize: number,
   type: number | null,
   source: "auto" | "node" = "auto",
+  kind: OpKind = "all",
 ): Promise<OpPage> {
-  const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await fetchAccountOpsFromNode(accountId, page, pageSize, type)), fallback: reason })
+  const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await fetchAccountOpsFromNode(accountId, page, pageSize, type, kind)), fallback: reason })
   if (source === "node") return fallback("forced")
   if (!networkHasEs()) return fallback("no-index")
   if (Date.now() < indexDownUntil) return fallback("error")
   try {
-    return await withTimeout(fetchAccountOpsFromIndex(accountId, page, pageSize, type), INDEX_TIMEOUT_MS)
+    return await withTimeout(fetchAccountOpsFromIndex(accountId, page, pageSize, type, kind), INDEX_TIMEOUT_MS)
   } catch (error) {
     indexDownUntil = Date.now() + 60000
     try {
@@ -362,9 +378,13 @@ async function fetchAccountOpsFromIndex(
   page: number,
   pageSize: number,
   type: number | null,
+  kind: OpKind,
 ): Promise<OpPage> {
-  const baseFilter: Record<string, unknown>[] = [{ term: { "account_history.account": accountId } }]
+  const kindClauses = operationKindClauses(kind)
+  const baseFilter: Record<string, unknown>[] = [{ term: { "account_history.account": accountId } }, ...kindClauses.filter]
   if (type != null) baseFilter.push({ term: { operation_type: type } })
+  const kindQuery = (filter: Record<string, unknown>[]) =>
+    kindClauses.mustNot.length ? { bool: { filter, must_not: kindClauses.mustNot } } : { bool: { filter } }
   let total: { value: number; relation: "eq" | "gte" } | null = null
   const fetchChunk = async (cursor: number | null, size: number) => {
     const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
@@ -372,17 +392,17 @@ async function fetchAccountOpsFromIndex(
       size,
       track_total_hits: cursor == null,
       sort: [{ operation_id_num: "desc" }],
-      query: { bool: { filter } },
+      query: kindQuery(filter),
       _source: SOURCE,
     })
     if (cursor == null && !total) total = esTotal(data)
     const hits = data.hits?.hits ?? []
     return { rows: rowsFrom(data), done: hits.length < size }
   }
-  const cacheKey = `${currentNetwork()}|acct|${accountId}|${type ?? "all"}|${pageSize}`
+  const cacheKey = `${currentNetwork()}|acct|${accountId}|${type ?? "all"}|${kind}|${pageSize}`
   const countPromise =
     page > 1
-      ? esSearch<never>(allOpIndexes(), { size: 0, track_total_hits: true, query: { bool: { filter: baseFilter } } }).then((d) => esTotal(d))
+      ? esSearch<never>(allOpIndexes(), { size: 0, track_total_hits: true, query: kindQuery(baseFilter) }).then((d) => esTotal(d))
       : null
   const grouped = await collectGroupedPageAt({
     cacheKey,
@@ -395,14 +415,14 @@ async function fetchAccountOpsFromIndex(
       const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
       const data =
         fetchFrom + rawSize > MAX_RESULT_WINDOW && type == null
-          ? await accountOpsBySequence(baseFilter, fetchFrom, rawSize)
+          ? await accountOpsBySequence(baseFilter, fetchFrom, rawSize, kind)
           : await esSearchDeep<EsOp>(
               allOpIndexes(),
               {
                 size: rawSize,
                 track_total_hits: true,
                 sort: [{ operation_id_num: "desc" }],
-                query: { bool: { filter: baseFilter } },
+                query: kindQuery(baseFilter),
                 _source: SOURCE,
               },
               fetchFrom,
@@ -438,11 +458,15 @@ async function accountOpsBySequence(
   filter: Record<string, unknown>[],
   offset: number,
   pageSize: number,
+  kind: OpKind = "all",
 ): Promise<EsResponse<EsOp>> {
+  const kindClauses = operationKindClauses(kind)
+  const kindQuery = (clauses: Record<string, unknown>[]) =>
+    kindClauses.mustNot.length ? { bool: { filter: clauses, must_not: kindClauses.mustNot } } : { bool: { filter: clauses } }
   const top = await esSearch<{ account_history?: { sequence?: number } }>(allOpIndexes(), {
     size: 1,
     sort: [{ "account_history.sequence": "desc" }],
-    query: { bool: { filter } },
+    query: kindQuery(filter),
     _source: ["account_history.sequence"],
   })
   const newest = Number(top.hits?.hits?.[0]?._source?.account_history?.sequence)
@@ -451,12 +475,10 @@ async function accountOpsBySequence(
     esSearch<EsOp>(allOpIndexes(), {
       size: pageSize,
       sort: [{ "account_history.sequence": "desc" }],
-      query: {
-        bool: { filter: [...filter, { range: { "account_history.sequence": { lte: upper, gt: upper - pageSize } } }] },
-      },
+      query: kindQuery([...filter, { range: { "account_history.sequence": { lte: upper, gt: upper - pageSize } } }]),
       _source: SOURCE,
     }),
-    esSearch<EsOp>(allOpIndexes(), { size: 0, track_total_hits: true, query: { bool: { filter } } }),
+    esSearch<EsOp>(allOpIndexes(), { size: 0, track_total_hits: true, query: kindQuery(filter) }),
   ])
   if (data.hits) data.hits.total = count.hits?.total
   return data
@@ -524,6 +546,7 @@ type BlockOpRow = {
   trx_in_block?: number
   op_in_trx?: number
   virtual_op?: number
+  is_virtual?: boolean
 }
 
 /** Blocks fetched per parallel batch while scanning back from the head. */
@@ -571,9 +594,13 @@ function feeSum(ops: OpView[]): Amount | undefined {
  * history API for each block's operations (get_block_operation_history) so virtual operations are included;
  * if that call is unavailable, only the signed operations in the blocks are listed.
  */
-async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: number, types: number[]): Promise<OpPage> {
+async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: number, types: number[], kind: OpKind = "all"): Promise<OpPage> {
   const wanted = page * limit
   const typeSet = new Set(types.filter((type) => Number.isInteger(type) && type >= 0))
+  const kindOf = (row: BlockOpRow, blockTxCount: number) =>
+    isVirtualNodeOp(row, row.op?.[0] ?? -1) || (row.trx_in_block ?? 0) >= blockTxCount
+  const kindOk = (row: BlockOpRow, blockTxCount: number) =>
+    kind === "all" || (kind === "virtual") === kindOf(row, blockTxCount)
   const dgp = await db<{ head_block_number: number }>("get_dynamic_global_properties", [])
   const head = dgp.head_block_number
   const maxBlocks = view === "ops" ? SCAN_MAX_BLOCKS_OPS : SCAN_MAX_BLOCKS
@@ -620,6 +647,7 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
         for (let k = blockOps.length - 1; k >= 0; k--) {
           const row = blockOps[k]!
           if (typeSet.size && !typeSet.has(row.op?.[0] ?? -1)) continue
+          if (!kindOk(row, list.length)) continue
           const tib = row.trx_in_block ?? -1
           const groupKey = tib >= 0 && tib < list.length ? `${n}:${tib}` : null
           pushOp({ blockNum: n, time: block.timestamp, row, groupKey })
@@ -631,6 +659,8 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
           for (let k = tx.operations.length - 1; k >= 0; k--) {
             const op = tx.operations[k]!
             if (typeSet.size && !typeSet.has(op?.[0] ?? -1)) continue
+            // Without the history API only signed operations are listed.
+            if (kind === "virtual") continue
             pushOp({
               blockNum: n,
               time: block.timestamp,
@@ -689,7 +719,8 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
         opId,
         opNum: opId ? Number(opId.slice(5)) : 0,
         type,
-        virtual: Boolean(row.virtual_op) || isVirtualType(type),
+        // Block-level virtual operations (expired orders and the like) sit past the block's signed transactions.
+        virtual: isVirtualNodeOp(row, type) || item.groupKey == null,
         blockNum: item.blockNum,
         time: item.time,
         trxId: id,
@@ -848,7 +879,7 @@ export async function fetchTransactionOps(trxId: string): Promise<OpView[]> {
   return rows
 }
 
-type HistoryObject = BlockOpRow & { virtual_op?: number }
+type HistoryObject = BlockOpRow
 
 function viewFromHistoryRow(row: HistoryObject, blockNum: number, time: string): OpView {
   const type = row.op?.[0] ?? -1
@@ -859,7 +890,7 @@ function viewFromHistoryRow(row: HistoryObject, blockNum: number, time: string):
     opId,
     opNum: opId ? Number(opId.slice(5)) : 0,
     type,
-    virtual: Boolean(row.virtual_op) || isVirtualType(type),
+    virtual: isVirtualNodeOp(row, type),
     blockNum,
     time,
     trxId: "",
@@ -1173,7 +1204,8 @@ export type AssetOpPage = {
  * limited by the 10,000-hit window and reaches the first indexed operation. The recent monthly
  * indexes are searched first and older ones only when the page is still short.
  */
-export async function fetchAssetOps(assetId: string, limit = 25, before: number | null = null): Promise<AssetOpPage> {
+export async function fetchAssetOps(assetId: string, limit = 25, before: number | null = null, kind: OpKind = "all"): Promise<AssetOpPage> {
+  const kindClauses = operationKindClauses(kind)
   const now = new Date()
   const monthsAgo = (n: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - n, 1))
   const tiers = [
@@ -1188,13 +1220,13 @@ export async function fetchAssetOps(assetId: string, limit = 25, before: number 
     async (cursor, size) => {
       while (tier < tiers.length) {
         const index = tiers[tier]!
-        const filter: unknown[] = [{ bool: { should, minimum_should_match: 1 } }]
+        const filter: unknown[] = [{ bool: { should, minimum_should_match: 1 } }, ...kindClauses.filter]
         if (cursor != null) filter.push({ range: { operation_id_num: { lt: cursor } } })
         const data = await esSearch<EsOp>(index, {
           size,
           track_total_hits: false,
           sort: [{ operation_id_num: "desc" }],
-          query: { bool: { filter } },
+          query: kindClauses.mustNot.length ? { bool: { filter, must_not: kindClauses.mustNot } } : { bool: { filter } },
           collapse: { field: "operation_id_num" },
           _source: SOURCE,
         })

@@ -2001,5 +2001,7 @@ export const ur: Record<string, string> = {
   "{n} ops": "{n} آپریشنز",
   "+{n} more": "+{n} مزید",
   "Show the operations of this transaction": "اس ٹرانزیکشن کے آپریشنز دکھائیں",
-  "Hide the operations of this transaction": "اس ٹرانزیکشن کے آپریشنز چھپائیں"
+  "Hide the operations of this transaction": "اس ٹرانزیکشن کے آپریشنز چھپائیں",
+  "Real operations": "حقیقی آپریشنز",
+  "Operation kind": "آپریشن کی قسم"
 }

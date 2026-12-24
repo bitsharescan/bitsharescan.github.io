@@ -2454,5 +2454,7 @@ export const zhTW: Record<string, string> = {
   "{n} ops": "{n} 筆操作",
   "+{n} more": "還有 {n} 筆",
   "Show the operations of this transaction": "展開這筆交易的操作",
-  "Hide the operations of this transaction": "收合這筆交易的操作"
+  "Hide the operations of this transaction": "收合這筆交易的操作",
+  "Real operations": "真實操作",
+  "Operation kind": "操作類別"
 }

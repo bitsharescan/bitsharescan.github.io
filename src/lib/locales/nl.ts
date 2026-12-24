@@ -2001,5 +2001,7 @@ export const nl: Record<string, string> = {
   "{n} ops": "{n} operaties",
   "+{n} more": "+{n} meer",
   "Show the operations of this transaction": "Operaties van deze transactie tonen",
-  "Hide the operations of this transaction": "Operaties van deze transactie verbergen"
+  "Hide the operations of this transaction": "Operaties van deze transactie verbergen",
+  "Real operations": "Echte bewerkingen",
+  "Operation kind": "Soort bewerking"
 }

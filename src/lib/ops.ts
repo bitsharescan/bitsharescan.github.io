@@ -145,6 +145,45 @@ export function isVirtualType(type: number): boolean {
   return Boolean(OPERATIONS[type]?.virtual)
 }
 
+/** History filter: every operation, only signed (real) operations, or only virtual operations. */
+export type OpKind = "all" | "real" | "virtual"
+
+export function parseOpKind(value: string | null | undefined): OpKind {
+  return value === "real" || value === "virtual" ? value : "all"
+}
+
+/** Operation types that only ever appear as virtual operations. */
+export const VIRTUAL_OP_TYPES: number[] = OPERATIONS.flatMap((op, index) => (op.virtual ? [index] : []))
+
+/**
+ * Whether an operation is virtual, matching the "virtual" badge in history tables.
+ *
+ * The operation index does not carry one reliable flag for the whole chain: `is_virtual` is only indexed from
+ * about September 2023, `virtual_op` counts virtual operations inside their transaction or block sequence (so the
+ * first virtual operation of a block-level sequence has virtual_op 0), and a few always-virtual types are stored
+ * without either flag. Operations the chain applied outside any signed transaction (expired orders, proposal
+ * executions, committee actions) are stored with an empty transaction id. An operation is virtual when any of
+ * these marks it.
+ */
+export function isVirtualEsOp(hist: { is_virtual?: boolean; virtual_op?: number }, type: number, trxId: string | undefined): boolean {
+  return Boolean(hist.is_virtual) || Number(hist.virtual_op ?? 0) > 0 || isVirtualType(type) || trxId === ""
+}
+
+/** Same rule for rows read from a node's history API, which returns `is_virtual`. */
+export function isVirtualNodeOp(row: { is_virtual?: boolean; virtual_op?: number }, type: number): boolean {
+  return Boolean(row.is_virtual) || Number(row.virtual_op ?? 0) > 0 || isVirtualType(type)
+}
+
+/** Elasticsearch clauses that select virtual operations (see isVirtualEsOp). */
+export function esVirtualClauses(): Record<string, unknown>[] {
+  return [
+    { term: { "operation_history.is_virtual": true } },
+    { range: { "operation_history.virtual_op": { gt: 0 } } },
+    { terms: { operation_type: VIRTUAL_OP_TYPES } },
+    { term: { "block_data.trx_id.keyword": "" } },
+  ]
+}
+
 export function asAmount(value: unknown): Amount | null {
   if (!value || typeof value !== "object") return null
   if (!("amount" in value) || !("asset_id" in value)) return null
@@ -653,6 +692,7 @@ type EsSource = {
     trx_in_block?: number
     op_in_trx?: number
     is_virtual?: boolean
+    virtual_op?: number
     fee_payer?: string
     op?: string
     op_object?: Record<string, unknown>
@@ -697,7 +737,7 @@ export function toOpView(src: EsSource, index = 0): OpView {
     opId,
     opNum,
     type: src.operation_type ?? -1,
-    virtual: Boolean(hist.is_virtual) || isVirtualType(src.operation_type ?? -1),
+    virtual: isVirtualEsOp(hist, src.operation_type ?? -1, trxId),
     blockNum: src.block_data?.block_num ?? 0,
     time: src.block_data?.block_time ?? "",
     trxId,

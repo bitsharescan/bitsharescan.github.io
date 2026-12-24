@@ -5,7 +5,8 @@ import { esWindowMaxPage, Pagination, useUrlPaging } from "../components/Paginat
 import { formatInt } from "../lib/format.ts"
 import type { OpPage } from "../lib/history.ts"
 import { fetchLatestOperations, fetchLatestTransactions } from "../lib/history.ts"
-import { OPERATIONS, opLabel } from "../lib/ops.ts"
+import { OPERATIONS, opLabel, parseOpKind } from "../lib/ops.ts"
+import { OpKindToggle } from "../components/OpKindToggle.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
@@ -42,9 +43,10 @@ export default function Transactions() {
   const view = params.get("view") === "ops" ? "ops" : "tx"
   const op = params.get("op") || ""
   const types = selectedTypes(op)
+  const kind = view === "ops" ? parseOpKind(params.get("kind")) : "all"
   const query = useQuery(
-    () => (view === "ops" ? fetchLatestOperations(pageSize, page, types) : fetchLatestTransactions(pageSize, page, types)),
-    [view, page, pageSize, op],
+    () => (view === "ops" ? fetchLatestOperations(pageSize, page, types, kind) : fetchLatestTransactions(pageSize, page, types)),
+    [view, page, pageSize, op, kind],
   )
 
   function setView(next: string) {
@@ -95,6 +97,18 @@ export default function Transactions() {
                   </optgroup>
                 </select>
               </label>
+              {view === "ops" ? (
+                <OpKindToggle
+                  value={kind}
+                  onChange={(next) => {
+                    const copy = new URLSearchParams(params)
+                    if (next === "all") copy.delete("kind")
+                    else copy.set("kind", next)
+                    copy.set("page", "1")
+                    setParams(copy)
+                  }}
+                />
+              ) : null}
             </div>
             {query.data?.source === "node" ? <NodeScanNotice page={query.data} view={view} /> : null}
             {query.loading && !query.data ? <LoadingBlock /> : null}

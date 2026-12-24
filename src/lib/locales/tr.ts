@@ -2001,5 +2001,7 @@ export const tr: Record<string, string> = {
   "{n} ops": "{n} işlem",
   "+{n} more": "+{n} daha",
   "Show the operations of this transaction": "Bu işlemin operasyonlarını göster",
-  "Hide the operations of this transaction": "Bu işlemin operasyonlarını gizle"
+  "Hide the operations of this transaction": "Bu işlemin operasyonlarını gizle",
+  "Real operations": "Gerçek işlemler",
+  "Operation kind": "İşlem türü"
 }

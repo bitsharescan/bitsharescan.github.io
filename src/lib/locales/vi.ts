@@ -2001,5 +2001,7 @@ export const vi: Record<string, string> = {
   "{n} ops": "{n} thao tác",
   "+{n} more": "+{n} nữa",
   "Show the operations of this transaction": "Hiện các thao tác của giao dịch này",
-  "Hide the operations of this transaction": "Ẩn các thao tác của giao dịch này"
+  "Hide the operations of this transaction": "Ẩn các thao tác của giao dịch này",
+  "Real operations": "Thao tác thực",
+  "Operation kind": "Loại thao tác"
 }

@@ -2454,5 +2454,7 @@ export const zh: Record<string, string> = {
   "{n} ops": "{n} 条操作",
   "+{n} more": "还有 {n} 条",
   "Show the operations of this transaction": "展开这笔交易的操作",
-  "Hide the operations of this transaction": "收起这笔交易的操作"
+  "Hide the operations of this transaction": "收起这笔交易的操作",
+  "Real operations": "真实操作",
+  "Operation kind": "操作类别"
 }

@@ -2001,5 +2001,7 @@ export const th: Record<string, string> = {
   "{n} ops": "{n} รายการ",
   "+{n} more": "อีก {n} รายการ",
   "Show the operations of this transaction": "แสดงรายการของธุรกรรมนี้",
-  "Hide the operations of this transaction": "ซ่อนรายการของธุรกรรมนี้"
+  "Hide the operations of this transaction": "ซ่อนรายการของธุรกรรมนี้",
+  "Real operations": "ปฏิบัติการจริง",
+  "Operation kind": "ประเภทปฏิบัติการ"
 }

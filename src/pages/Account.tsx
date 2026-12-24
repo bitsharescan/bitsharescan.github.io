@@ -33,6 +33,8 @@ import { assetTitle, peekAsset, resolveAssets } from "../lib/directory.ts"
 import type { AssetInfo } from "../lib/directory.ts"
 import { asBig, compactUsd, formatFeePercent, formatInt, formatRaw, membershipExpirationDisplay, membershipOf, toFloat } from "../lib/format.ts"
 import { fetchAccountOps, type OpPage } from "../lib/history.ts"
+import { OpKindToggle } from "../components/OpKindToggle.tsx"
+import { parseOpKind } from "../lib/ops.ts"
 import { opLabel, OPERATIONS } from "../lib/ops.ts"
 import { linkClass, pool } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -68,9 +70,10 @@ export default function AccountPage() {
   const account = useQuery(() => fetchFullAccount(id), [id])
   const accountId = account.data?.account.id ?? ""
   const forceNode = search.get("source") === "node"
+  const kind = parseOpKind(search.get("kind"))
   const ops = useQuery(
-    () => (accountId ? fetchAccountOps(accountId, page, pageSize, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto") : Promise.resolve(null)),
-    [accountId, page, pageSize, type, forceNode],
+    () => (accountId ? fetchAccountOps(accountId, page, pageSize, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto", kind) : Promise.resolve(null)),
+    [accountId, page, pageSize, type, forceNode, kind],
   )
   const [orders, setOrders] = useState<LimitOrder[] | null>(null)
   const [balances, setBalances] = useState<PricedBalance[] | null>(null)
@@ -360,6 +363,18 @@ export default function AccountPage() {
                   <p className="text-sm text-muted">
                     {ops.data ? t("{n} operations", { n: `${formatInt(ops.data.total)}${ops.data.relation === "gte" ? "+" : ""}` }) : t("History from Elasticsearch")}
                   </p>
+                  <div className="flex max-w-full flex-wrap items-center gap-2 sm:ms-auto">
+                  <OpKindToggle
+                    value={kind}
+                    onChange={(next) => {
+                      const copy = new URLSearchParams(search)
+                      if (next === "all") copy.delete("kind")
+                      else copy.set("kind", next)
+                      copy.set("page", "1")
+                      copy.set("tab", "operations")
+                      setSearch(copy)
+                    }}
+                  />
                   <select
                     value={type == null || !Number.isFinite(type) ? "" : String(type)}
                     onChange={(event) => {
@@ -378,6 +393,7 @@ export default function AccountPage() {
                       <option key={op.slug} value={index}>{opLabel(index)}</option>
                     ))}
                   </select>
+                  </div>
                 </div>
                 {ops.loading && !ops.data ? <LoadingBlock /> : null}
                 {ops.error ? <div className="p-4"><ErrorBox message={ops.error} onRetry={ops.reload} /></div> : null}

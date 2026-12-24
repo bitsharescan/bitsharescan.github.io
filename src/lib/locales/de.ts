@@ -2001,5 +2001,7 @@ export const de: Record<string, string> = {
   "{n} ops": "{n} Operationen",
   "+{n} more": "+{n} weitere",
   "Show the operations of this transaction": "Operationen dieser Transaktion anzeigen",
-  "Hide the operations of this transaction": "Operationen dieser Transaktion ausblenden"
+  "Hide the operations of this transaction": "Operationen dieser Transaktion ausblenden",
+  "Real operations": "Echte Operationen",
+  "Operation kind": "Art der Operation"
 }

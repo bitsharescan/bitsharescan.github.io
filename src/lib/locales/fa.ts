@@ -2001,5 +2001,7 @@ export const fa: Record<string, string> = {
   "{n} ops": "{n} عملیات",
   "+{n} more": "+{n} مورد دیگر",
   "Show the operations of this transaction": "نمایش عملیات این تراکنش",
-  "Hide the operations of this transaction": "پنهان کردن عملیات این تراکنش"
+  "Hide the operations of this transaction": "پنهان کردن عملیات این تراکنش",
+  "Real operations": "عملیات واقعی",
+  "Operation kind": "نوع عملیات"
 }
