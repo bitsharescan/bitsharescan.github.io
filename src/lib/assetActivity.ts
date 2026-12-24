@@ -5,6 +5,7 @@ import { toFloat } from "./format.ts"
 import { networkHasEs } from "./network.ts"
 import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
 import type { OpView } from "./ops.ts"
+import { collectGroupedOps } from "./txGroups.ts"
 
 /** Window sizes offered on the asset Activity tab, in days. */
 export const ACTIVITY_RANGES = [30, 90, 365] as const
@@ -378,19 +379,26 @@ export async function fetchActivityOps(assetId: string, kind: ActivityListKind, 
           { bool: { filter: [{ term: { operation_type: 47 } }, { term: { [`${OP}.asset_id.keyword`]: assetId } }] } },
           { bool: { filter: [{ term: { operation_type: 43 } }, { term: { [`${OP}.amount_to_claim.asset_id.keyword`]: assetId } }] } },
         ]
-  let rows: OpView[] = []
-  for (const index of groups) {
-    const data = await esSearch<Parameters<typeof toOpView>[0]>(index, {
-      size: limit,
-      track_total_hits: false,
-      sort: [{ operation_id_num: "desc" }],
-      query: { bool: { filter: [PAYER, { bool: { should, minimum_should_match: 1 } }] } },
-      _source: SOURCE,
-    })
-    rows = dedupeOps((data.hits?.hits ?? []).map((hit, i) => toOpView(hit._source ?? {}, i)))
-    if (rows.length >= limit) break
-  }
-  rows = rows.slice(0, limit)
-  await hydrateOps(rows)
-  return rows
+  let tier = 0
+  const baseFilter: Record<string, unknown>[] = [PAYER, { bool: { should, minimum_should_match: 1 } }]
+  const res = await collectGroupedOps(limit, async (cursor, size) => {
+    while (tier < groups.length) {
+      const index = groups[tier]!
+      const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
+      const data = await esSearch<Parameters<typeof toOpView>[0]>(index, {
+        size,
+        track_total_hits: false,
+        sort: [{ operation_id_num: "desc" }],
+        query: { bool: { filter } },
+        _source: SOURCE,
+      })
+      const hits = data.hits?.hits ?? []
+      const rows = dedupeOps(hits.map((hit, i) => toOpView(hit._source ?? {}, i)))
+      if (hits.length < size) tier += 1
+      if (rows.length) return { rows, done: tier >= groups.length }
+    }
+    return { rows: [], done: true }
+  })
+  await hydrateOps(res.rows)
+  return res.rows
 }

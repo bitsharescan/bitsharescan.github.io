@@ -160,7 +160,8 @@ export default function Lending() {
             pageSize={pageSize}
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
-            total={activityQuery.data.total}
+            total={activityQuery.data.hasNext === false ? (page - 1) * pageSize + (activityQuery.data.groupCount ?? 0) : activityQuery.data.total}
+            hasNext={activityQuery.data.hasNext}
             unit={t("operations")}
           />
         ) : null}

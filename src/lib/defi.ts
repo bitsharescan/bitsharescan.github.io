@@ -7,6 +7,7 @@ import { asBig, parseChainTime, toFloat } from "./format.ts"
 import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
 import type { OpView } from "./ops.ts"
 import { db, hist } from "./node.ts"
+import { collectGroupedOps, collectGroupedPageAt, skipLeadingPartialTx } from "./txGroups.ts"
 
 export type Pool = {
   id: string
@@ -506,41 +507,71 @@ export async function fetchPoolHistoryPage(id: string, page: number, pageSize: n
 
 export type RecentOpsPage = {
   rows: OpView[]
-  /** Distinct operations of these types over the full indexed history. */
   total: number
+  hasNext?: boolean
+  groupCount?: number
 }
 
 /**
  * One page of the newest operations of the given types (for example the pool operations listed on the pools page),
- * newest first, over the whole operation index. Rows are collapsed per operation id, like fetchRecentOps.
+ * newest first, over the whole operation index. Grouped by transaction so each page shows `pageSize` visible rows.
  */
 export async function fetchRecentOpsPage(types: number[], page: number, pageSize: number): Promise<RecentOpsPage> {
-  if (!networkHasEs()) return { rows: [], total: 0 }
+  if (!networkHasEs()) return { rows: [], total: 0, hasNext: false, groupCount: 0 }
   const query = { terms: { operation_type: types } }
-  const offset = (Math.max(1, page) - 1) * pageSize
-  const [count, data] = await Promise.all([
+  const src = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
+  const fetchChunk = async (cursor: number | null, size: number) => {
+    const q = cursor != null ? { bool: { filter: [query, { range: { operation_id_num: { lt: cursor } } }] } } : query
+    const data = await esSearch<Parameters<typeof toOpView>[0]>(allOpIndexes(), {
+      size,
+      track_total_hits: false,
+      sort: [{ operation_id_num: "desc" }],
+      query: q,
+      collapse: { field: "operation_id_num" },
+      _source: src,
+    })
+    const hits = data.hits?.hits ?? []
+    return {
+      rows: dedupeOps(hits.map((hit, index) => toOpView(hit._source ?? {}, index))),
+      done: hits.length < size,
+    }
+  }
+  const cacheKey = `${currentNetwork()}|recent-ops|${types.join(",")}|p${pageSize}`
+  const [count, grouped] = await Promise.all([
     esSearch<unknown>(allOpIndexes(), {
       size: 0,
       track_total_hits: false,
       query,
       aggs: { ops: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } },
     }),
-    searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
-      {
-        size: pageSize,
-        track_total_hits: false,
-        query,
-        _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
+    collectGroupedPageAt({
+      cacheKey,
+      page,
+      pageSize,
+      fetchChunk,
+      deepJump: async (targetPage, limit) => {
+        const offset = (targetPage - 1) * limit
+        const fetchFrom = Math.max(0, offset - 1)
+        const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
+        const data = await searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
+          { size: rawSize, track_total_hits: false, query, _source: src },
+          fetchFrom,
+        )
+        const raw = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
+        const prev = offset > 0 ? raw[0] : undefined
+        const seed = skipLeadingPartialTx(offset > 0 ? raw.slice(1) : raw, prev)
+        const lastRaw = raw[raw.length - 1]
+        const res = await collectGroupedOps(limit, fetchChunk, lastRaw && lastRaw.opNum > 0 ? lastRaw.opNum : null, seed)
+        return { rows: res.rows, groupCount: res.groupCount, hasNext: res.hasNext, nextCursor: res.nextCursor }
       },
-      offset,
-    ),
+    }),
   ])
-  const rows = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
-  await hydrateOps(rows)
+  await hydrateOps(grouped.rows)
   const distinct = Number((count.aggregations as { ops?: { value?: number } } | undefined)?.ops?.value ?? 0)
+  const offset = (Math.max(1, page) - 1) * pageSize
   // Cardinality is approximate for very large sets; never report fewer rows than this page already shows.
-  const total = Math.max(distinct, offset + rows.length)
-  return { rows, total }
+  const total = Math.max(distinct, offset + grouped.groupCount)
+  return { rows: grouped.rows, total, hasNext: grouped.hasNext, groupCount: grouped.groupCount }
 }
 
 export type RecentOpFilter = {
@@ -565,22 +596,31 @@ export async function fetchRecentOps(types: number[], limit = 12, filter?: Recen
       assetClauses.push({ terms: { "operation_history.op_object.fund_id.keyword": filter.fundIds } })
     }
   }
-  const body = {
-    size: limit,
-    sort: [{ "block_data.block_time": "desc" }, { operation_id_num: "desc" }],
-    query: assetClauses.length
-      ? { bool: { filter: [{ terms: { operation_type: types } }, { bool: { should: assetClauses, minimum_should_match: 1 } }] } }
-      : { terms: { operation_type: types } },
-    collapse: { field: "operation_id_num" },
-    _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
-  }
-  let data = await esSearch<Parameters<typeof toOpView>[0]>(monthIndexes(start, end), body)
-  if (!data.hits?.hits?.length) {
-    data = await esSearch(allOpIndexes(), body)
-  }
-  const rows = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
-  await hydrateOps(rows)
-  return rows
+  const baseFilter: Record<string, unknown>[] = [{ terms: { operation_type: types } }]
+  if (assetClauses.length) baseFilter.push({ bool: { should: assetClauses, minimum_should_match: 1 } })
+  const tiers = [monthIndexes(start, end), allOpIndexes()]
+  let tier = 0
+  const res = await collectGroupedOps(limit, async (cursor, size) => {
+    while (tier < tiers.length) {
+      const index = tiers[tier]!
+      const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
+      const data = await esSearch<Parameters<typeof toOpView>[0]>(index, {
+        size,
+        track_total_hits: false,
+        sort: [{ operation_id_num: "desc" }],
+        query: { bool: { filter } },
+        collapse: { field: "operation_id_num" },
+        _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
+      })
+      const hits = data.hits?.hits ?? []
+      const rows = dedupeOps(hits.map((hit, index) => toOpView(hit._source ?? {}, index)))
+      if (hits.length < size) tier += 1
+      if (rows.length) return { rows, done: tier >= tiers.length }
+    }
+    return { rows: [], done: true }
+  })
+  await hydrateOps(res.rows)
+  return res.rows
 }
 
 export const SAMET_OP_TYPES = [64, 65, 66, 67, 68]
@@ -591,6 +631,8 @@ export type SametOpsPage = {
   total: number
   /** Distinct operations per operation type for the asset filter alone. */
   byType: Record<number, number>
+  hasNext?: boolean
+  groupCount?: number
 }
 
 /**
@@ -638,28 +680,63 @@ export async function fetchSametOpsPage(
   }
   const base = { terms: { operation_type: SAMET_OP_TYPES } }
   const scope = clauses.length ? { bool: { filter: [base, { bool: { should: clauses, minimum_should_match: 1 } }] } } : base
-  // The type filter is a post_filter so the aggregation below still counts every type for the asset filter.
   const subset = types.length !== SAMET_OP_TYPES.length
-  const body = {
-    size: pageSize,
-    track_total_hits: false,
-    sort: [{ "block_data.block_time": "desc" }, { operation_id_num: "desc" }],
-    query: scope,
-    ...(subset ? { post_filter: { terms: { operation_type: types } } } : {}),
-    collapse: { field: "operation_id_num" },
-    _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
-    aggs: {
-      kinds: { terms: { field: "operation_type", size: 10 }, aggs: { ops: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } } },
-    },
+  const srcFields = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
+  const rowFilter: Record<string, unknown>[] = [scope, ...(subset ? [{ terms: { operation_type: types } }] : [])]
+  const fetchChunk = async (cursor: number | null, size: number) => {
+    const filter = cursor != null ? [...rowFilter, { range: { operation_id_num: { lt: cursor } } }] : rowFilter
+    const data = await esSearch<Parameters<typeof toOpView>[0]>(allOpIndexes(), {
+      size,
+      track_total_hits: false,
+      sort: [{ operation_id_num: "desc" }],
+      query: { bool: { filter } },
+      collapse: { field: "operation_id_num" },
+      _source: srcFields,
+    })
+    const hits = data.hits?.hits ?? []
+    return {
+      rows: dedupeOps(hits.map((hit, index) => toOpView(hit._source ?? {}, index))),
+      done: hits.length < size,
+    }
   }
-  const data = await esSearchDeep<Parameters<typeof toOpView>[0]>(allOpIndexes(), body, (Math.max(1, page) - 1) * pageSize)
-  const aggs = data.aggregations as { kinds?: { buckets?: Array<{ key: number; ops?: { value?: number } }> } } | undefined
+  const cacheKey = `${currentNetwork()}|samet|${options.assetId ?? "all"}|${types.join(",")}|p${pageSize}`
+  const [aggRes, grouped] = await Promise.all([
+    esSearch<never>(allOpIndexes(), {
+      size: 0,
+      track_total_hits: false,
+      query: scope,
+      aggs: {
+        kinds: { terms: { field: "operation_type", size: 10 }, aggs: { ops: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } } },
+      },
+    }),
+    collectGroupedPageAt({
+      cacheKey,
+      page,
+      pageSize,
+      fetchChunk,
+      deepJump: async (targetPage, limit) => {
+        const offset = (targetPage - 1) * limit
+        const fetchFrom = Math.max(0, offset - 1)
+        const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
+        const data = await searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
+          { size: rawSize, track_total_hits: false, query: { bool: { filter: rowFilter } }, _source: srcFields },
+          fetchFrom,
+        )
+        const raw = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
+        const prev = offset > 0 ? raw[0] : undefined
+        const seed = skipLeadingPartialTx(offset > 0 ? raw.slice(1) : raw, prev)
+        const lastRaw = raw[raw.length - 1]
+        const res = await collectGroupedOps(limit, fetchChunk, lastRaw && lastRaw.opNum > 0 ? lastRaw.opNum : null, seed)
+        return { rows: res.rows, groupCount: res.groupCount, hasNext: res.hasNext, nextCursor: res.nextCursor }
+      },
+    }),
+  ])
+  const aggs = aggRes.aggregations as { kinds?: { buckets?: Array<{ key: number; ops?: { value?: number } }> } } | undefined
   const byType: Record<number, number> = {}
   for (const bucket of aggs?.kinds?.buckets ?? []) byType[Number(bucket.key)] = bucket.ops?.value ?? 0
-  const rows = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
-  await hydrateOps(rows)
+  await hydrateOps(grouped.rows)
   const total = types.reduce((sum, type) => sum + (byType[type] ?? 0), 0)
-  return { rows, total, byType }
+  return { rows: grouped.rows, total, byType, hasNext: grouped.hasNext, groupCount: grouped.groupCount }
 }
 
 export const LENDING_OP_TYPES = [69, 70, 71, 72, 73, 74]
@@ -670,6 +747,8 @@ export type LendingOpsPage = {
   total: number
   /** Distinct operations per operation type, over the full indexed history. */
   byType: Record<number, number>
+  hasNext?: boolean
+  groupCount?: number
 }
 
 const LENDING_COUNT_TTL_MS = 60_000
@@ -767,23 +846,52 @@ async function searchCollapsedByIdDeep<T>(
 export async function fetchLendingOpsPage(page: number, pageSize: number, options: { types?: number[] } = {}): Promise<LendingOpsPage> {
   const types = options.types?.length ? options.types.filter((type) => LENDING_OP_TYPES.includes(type)) : LENDING_OP_TYPES
   const selected = types.length ? types : LENDING_OP_TYPES
-  const offset = (Math.max(1, page) - 1) * pageSize
-  const [byType, data] = await Promise.all([
+  const query = { terms: { operation_type: selected } }
+  const srcFields = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
+  const fetchChunk = async (cursor: number | null, size: number) => {
+    const q = cursor != null ? { bool: { filter: [query, { range: { operation_id_num: { lt: cursor } } }] } } : query
+    const data = await esSearch<Parameters<typeof toOpView>[0]>(allOpIndexes(), {
+      size,
+      track_total_hits: false,
+      sort: [{ operation_id_num: "desc" }],
+      query: q,
+      collapse: { field: "operation_id_num" },
+      _source: srcFields,
+    })
+    const hits = data.hits?.hits ?? []
+    return {
+      rows: dedupeOps(hits.map((hit, index) => toOpView(hit._source ?? {}, index))),
+      done: hits.length < size,
+    }
+  }
+  const cacheKey = `${currentNetwork()}|lending|${selected.join(",")}|p${pageSize}`
+  const [byType, grouped] = await Promise.all([
     countLendingOpsByType(),
-    searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
-      {
-        size: pageSize,
-        track_total_hits: false,
-        query: { terms: { operation_type: selected } },
-        _source: ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"],
+    collectGroupedPageAt({
+      cacheKey,
+      page,
+      pageSize,
+      fetchChunk,
+      deepJump: async (targetPage, limit) => {
+        const offset = (targetPage - 1) * limit
+        const fetchFrom = Math.max(0, offset - 1)
+        const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
+        const data = await searchCollapsedByIdDeep<Parameters<typeof toOpView>[0]>(
+          { size: rawSize, track_total_hits: false, query, _source: srcFields },
+          fetchFrom,
+        )
+        const raw = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
+        const prev = offset > 0 ? raw[0] : undefined
+        const seed = skipLeadingPartialTx(offset > 0 ? raw.slice(1) : raw, prev)
+        const lastRaw = raw[raw.length - 1]
+        const res = await collectGroupedOps(limit, fetchChunk, lastRaw && lastRaw.opNum > 0 ? lastRaw.opNum : null, seed)
+        return { rows: res.rows, groupCount: res.groupCount, hasNext: res.hasNext, nextCursor: res.nextCursor }
       },
-      offset,
-    ),
+    }),
   ])
-  const rows = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
-  await hydrateOps(rows)
+  await hydrateOps(grouped.rows)
   const total = selected.reduce((sum, type) => sum + (byType[type] ?? 0), 0)
-  return { rows, total, byType }
+  return { rows: grouped.rows, total, byType, hasNext: grouped.hasNext, groupCount: grouped.groupCount }
 }
 
 export async function countPoolSwaps(poolId: string): Promise<number | null> {

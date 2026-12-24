@@ -174,7 +174,8 @@ export default function FlashLoans() {
             pageSize={pageSize}
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
-            total={opsQuery.data.total}
+            total={opsQuery.data.hasNext === false ? (page - 1) * pageSize + (opsQuery.data.groupCount ?? 0) : opsQuery.data.total}
+            hasNext={opsQuery.data.hasNext}
             unit={t("operations")}
           />
         ) : null}

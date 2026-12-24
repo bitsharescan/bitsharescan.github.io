@@ -7,13 +7,15 @@ import { db, hist } from "./node.ts"
 import type { OpPage } from "./history.ts"
 import { locKey, resolveTxIdsForLocations } from "./txid.ts"
 import { rememberOpBlocks } from "./oploc.ts"
+import { groupOpsByTx } from "./txGroups.ts"
 
 /**
  * Account activity straight from the node's history API, for when the operation index (Elasticsearch)
  * is missing, as on a testnet, or down.
  *
  * - Newest-first browsing uses get_relative_account_history. Its numbers are the account's own operation
- *   sequence (1 = first ever), so page k starts at `total_ops - (k - 1) * size`.
+ *   sequence (1 = first ever), walked in windows so each page shows a full `pageSize` of transaction groups
+ *   without splitting a transaction across page boundaries.
  * - A type filter uses get_account_history_by_operations. That call filters inside a window of
  *   sequence numbers (window = [start, start + limit - 1] on current nodes) and its `total_count` is the
  *   window size, not the number of matches, so matches are collected window by window over the newest
@@ -37,15 +39,25 @@ type HistoryRow = {
 type Detail = { total_count?: number; operation_history_objs?: HistoryRow[] }
 type Stats = { total_ops?: number | string; removed_ops?: number | string }
 
-/** Sequence numbers covered by one get_account_history_by_operations call (the node allows 100). */
+/** Sequence numbers covered by one node history call (the node allows 100). */
 const WINDOW = 100
-/** Windows scanned for one type-filtered view: the newest 4,000 operations. */
+/** Windows scanned for one view: up to the newest 4,000 operations. */
 const MAX_WINDOWS = 40
-const PARALLEL = 4
+const PARALLEL = 3
 
 export type NodeScan = { total: number; retained: number; scanned: number; partial: boolean }
 
-const scans = new Map<string, { matches: HistoryRow[]; seen: Set<string>; nextTop: number; windows: number; done: boolean; lowest: number; stamp: number }>()
+type CachedScan = {
+  views: OpView[]
+  seen: Set<string>
+  nextTop: number
+  windows: number
+  done: boolean
+  lowest: number
+  stamp: number
+}
+
+const scans = new Map<string, CachedScan>()
 
 function statsId(accountId: string) {
   return `2.6.${accountId.split(".")[2] ?? ""}`
@@ -61,6 +73,7 @@ async function accountStats(accountId: string) {
 }
 
 async function toViews(rows: HistoryRow[]): Promise<OpView[]> {
+  if (!rows.length) return []
   const missing = [...new Set(rows.filter((row) => !row.block_time).map((row) => row.block_num))]
   const times = new Map<number, string>()
   if (missing.length) {
@@ -113,31 +126,76 @@ async function toViews(rows: HistoryRow[]): Promise<OpView[]> {
   return views
 }
 
-async function relativePage(accountId: string, page: number, size: number) {
-  const stats = await accountStats(accountId)
-  const retained = Math.max(0, stats.total - stats.removed)
-  const start = stats.total - (page - 1) * size
-  let rows: HistoryRow[] = []
-  if (start >= stats.lowest && retained > 0) {
-    rows = await hist<HistoryRow[]>("get_relative_account_history", [accountId, 0, size, start])
-    // The node may return rows from before its retention floor on some builds; keep what it gave.
-  }
-  const out = await toViews(rows ?? [])
-  return { rows: out, stats, retained }
-}
-
-async function filteredPage(accountId: string, type: number, page: number, size: number) {
-  const stats = await accountStats(accountId)
-  const retained = Math.max(0, stats.total - stats.removed)
-  const key = `${accountId}|${type}`
+function getOrCreateScan(key: string, stats: { total: number; lowest: number }, retained: number): CachedScan {
   let scan = scans.get(key)
   // A new operation moves "newest", so drop a scan made before it.
   if (!scan || scan.stamp !== stats.total) {
-    scan = { matches: [], seen: new Set(), nextTop: stats.total, windows: 0, done: retained === 0, lowest: stats.lowest, stamp: stats.total }
+    scan = { views: [], seen: new Set(), nextTop: stats.total, windows: 0, done: retained === 0, lowest: stats.lowest, stamp: stats.total }
     scans.set(key, scan)
   }
-  const wanted = page * size
-  while (!scan.done && scan.matches.length < wanted && scan.windows < MAX_WINDOWS) {
+  return scan
+}
+
+async function relativePage(accountId: string, page: number, pageSize: number) {
+  const stats = await accountStats(accountId)
+  const retained = Math.max(0, stats.total - stats.removed)
+  const scan = getOrCreateScan(`${accountId}|all`, stats, retained)
+  const wantedGroups = page * pageSize
+
+  while (!scan.done && scan.windows < MAX_WINDOWS) {
+    if (groupOpsByTx(scan.views).length > wantedGroups) break
+    const calls: Array<[number, number]> = []
+    let top = scan.nextTop
+    while (calls.length < PARALLEL && scan.windows + calls.length < MAX_WINDOWS && top >= scan.lowest) {
+      const limit = Math.min(WINDOW, top - scan.lowest + 1)
+      calls.push([limit, top])
+      top -= limit
+      if (top < scan.lowest) {
+        scan.done = true
+        break
+      }
+    }
+    if (!calls.length) {
+      scan.done = true
+      break
+    }
+    const batches = await Promise.all(
+      calls.map(([limit, start]) => hist<HistoryRow[]>("get_relative_account_history", [accountId, 0, limit, start])),
+    )
+    const fresh: HistoryRow[] = []
+    let emptyBatch = false
+    for (let i = 0; i < batches.length; i++) {
+      const rows = batches[i] ?? []
+      if (!rows.length) emptyBatch = true
+      for (const row of rows) {
+        if (scan.seen.has(row.id)) continue
+        scan.seen.add(row.id)
+        fresh.push(row)
+      }
+    }
+    scan.windows += calls.length
+    scan.nextTop = top
+    if (fresh.length) {
+      scan.views.push(...(await toViews(fresh)))
+    } else if (emptyBatch) {
+      scan.done = true
+    }
+  }
+
+  const groups = groupOpsByTx(scan.views)
+  const slice = groups.slice((page - 1) * pageSize, page * pageSize)
+  const hasNext = groups.length > wantedGroups || !scan.done
+  return { rows: slice.flatMap((group) => group.ops), groupCount: slice.length, hasNext, stats, retained }
+}
+
+async function filteredPage(accountId: string, type: number, page: number, pageSize: number) {
+  const stats = await accountStats(accountId)
+  const retained = Math.max(0, stats.total - stats.removed)
+  const scan = getOrCreateScan(`${accountId}|${type}`, stats, retained)
+  const wantedGroups = page * pageSize
+
+  while (!scan.done && scan.windows < MAX_WINDOWS) {
+    if (groupOpsByTx(scan.views).length > wantedGroups) break
     // Windows overlap by one sequence number so a node that counts the window edge differently still leaves no gap.
     const calls: Array<[number, number]> = []
     let top = scan.nextTop
@@ -151,40 +209,60 @@ async function filteredPage(accountId: string, type: number, page: number, size:
       top = lower
     }
     const details = await Promise.all(calls.map(([lower, limit]) => hist<Detail>("get_account_history_by_operations", [accountId, [type], lower, limit])))
+    const fresh: HistoryRow[] = []
     for (const detail of details) {
       for (const row of detail.operation_history_objs ?? []) {
         if (scan.seen.has(row.id)) continue
         scan.seen.add(row.id)
-        scan.matches.push(row)
+        fresh.push(row)
       }
     }
     scan.windows += calls.length
     scan.nextTop = top
+    if (fresh.length) {
+      scan.views.push(...(await toViews(fresh)))
+    }
   }
+
+  const groups = groupOpsByTx(scan.views)
+  const slice = groups.slice((page - 1) * pageSize, page * pageSize)
+  const hasNext = groups.length > wantedGroups || !scan.done
   const partial = !scan.done
-  const slice = scan.matches.slice((page - 1) * size, page * size)
-  return { rows: await toViews(slice), stats, retained, matches: scan.matches.length, windows: scan.windows, done: scan.done, partial }
+  return {
+    rows: slice.flatMap((group) => group.ops),
+    groupCount: slice.length,
+    hasNext,
+    stats,
+    retained,
+    matches: scan.views.length,
+    windows: scan.windows,
+    done: scan.done,
+    partial,
+  }
 }
 
 /** Fallback for fetchAccountOps. `page` is 1-based. */
 export async function fetchAccountOpsFromNode(accountId: string, page: number, pageSize: number, type: number | null): Promise<OpPage> {
-  const size = Math.min(pageSize, WINDOW)
   if (type == null) {
-    const { rows, stats, retained } = await relativePage(accountId, page, size)
+    const { rows, groupCount, hasNext, stats, retained } = await relativePage(accountId, page, pageSize)
     return {
       rows,
       total: retained,
       relation: "eq",
       source: "node",
+      hasNext,
+      groupCount,
       node: { total: stats.total, retained, scanned: retained, partial: retained < stats.total },
     }
   }
-  const result = await filteredPage(accountId, type, page, size)
+  const result = await filteredPage(accountId, type, page, pageSize)
   return {
     rows: result.rows,
     total: result.matches,
     relation: result.done ? "eq" : "gte",
     source: "node",
+    hasNext: result.hasNext,
+    groupCount: result.groupCount,
     node: { total: result.stats.total, retained: result.retained, scanned: Math.min(result.retained, result.windows * (WINDOW - 1)), partial: result.partial || result.retained < result.stats.total },
   }
 }

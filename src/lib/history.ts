@@ -13,6 +13,7 @@ import { asAmount, fromSignedOp, isVirtualType } from "./ops.ts"
 import type { SignedOp } from "./ops.ts"
 import { computeTxId, locKey, lookupTxLocation, rememberTxLocation, resolveTxIdsForLocations, type TxLocation, type UnsignedTxLike } from "./txid.ts"
 import { lookupOpBlock, rememberOpBlock, rememberOpBlocks } from "./oploc.ts"
+import { collectGroupedOps, collectGroupedPageAt, skipLeadingPartialTx } from "./txGroups.ts"
 
 const SOURCE = ["block_data", "operation_type", "operation_id_num", "operation_history", "account_history"]
 
@@ -29,6 +30,10 @@ export type OpPage = {
   scan?: { fromBlock: number; toBlock: number; blocks: number; limited: boolean }
   /** Why the fallback was used. */
   fallback?: "no-index" | "error" | "forced"
+  /** Whether another page of grouped rows follows this one. */
+  hasNext?: boolean
+  /** Number of visible rows on this page after folding operations by transaction. */
+  groupCount?: number
 }
 
 const PAYER_ONCE = {
@@ -202,28 +207,71 @@ async function fetchLatestTransactionsFromIndex(limit: number, page = 1, types: 
 async function fetchLatestOperationsFromIndex(limit: number, page = 1, types: number[] = []): Promise<OpPage> {
   const end = new Date()
   const start = new Date(end.getTime() - 3 * 86400000)
+  const startIso = start.toISOString().slice(0, 19)
   const typeFilter = operationTypeFilter(types)
-  const data = await esSearch<EsOp>(monthIndexes(start, end), {
-    from: (page - 1) * limit,
-    size: limit,
-    track_total_hits: false,
-    sort: [{ "block_data.block_time": "desc" }, { operation_id_num: "desc" }],
-    query: {
-      bool: {
-        filter: [
-          { range: { "block_data.block_time": { gte: start.toISOString().slice(0, 19) } } },
-          ...(typeFilter ? [typeFilter] : []),
-        ],
+  const index = monthIndexes(start, end)
+  const baseFilter: Record<string, unknown>[] = [
+    { range: { "block_data.block_time": { gte: startIso } } },
+    ...(typeFilter ? [typeFilter] : []),
+  ]
+  const fetchChunk = async (cursor: number | null, size: number) => {
+    const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
+    const data = await esSearch<EsOp>(index, {
+      size,
+      track_total_hits: false,
+      sort: [{ operation_id_num: "desc" }],
+      query: { bool: { filter } },
+      collapse: { field: "operation_id_num" },
+      _source: SOURCE,
+    })
+    const hits = data.hits?.hits ?? []
+    return { rows: dedupeOps(rowsFrom(data)), done: hits.length < size }
+  }
+  const cacheKey = `${currentNetwork()}|latest-ops|${types.join(",") || "all"}|${limit}`
+  const [countRes, grouped] = await Promise.all([
+    esSearch<never>(index, {
+      size: 0,
+      track_total_hits: false,
+      query: { bool: { filter: baseFilter } },
+      aggs: { op_count: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } },
+    }),
+    collectGroupedPageAt({
+      cacheKey,
+      page,
+      pageSize: limit,
+      fetchChunk,
+      deepJump: async (targetPage, pageSize) => {
+        const offset = (targetPage - 1) * pageSize
+        const fetchFrom = Math.max(0, offset - 1)
+        const rawSize = Math.min(500, Math.max(pageSize * 4, 150)) + (offset > 0 ? 1 : 0)
+        const data = await esSearch<EsOp>(index, {
+          from: fetchFrom,
+          size: rawSize,
+          track_total_hits: false,
+          sort: [{ operation_id_num: "desc" }],
+          query: { bool: { filter: baseFilter } },
+          collapse: { field: "operation_id_num" },
+          _source: SOURCE,
+        })
+        const raw = dedupeOps(rowsFrom(data))
+        const prev = offset > 0 ? raw[0] : undefined
+        const seed = skipLeadingPartialTx(offset > 0 ? raw.slice(1) : raw, prev)
+        const lastRaw = raw[raw.length - 1]
+        const res = await collectGroupedOps(pageSize, fetchChunk, lastRaw && lastRaw.opNum > 0 ? lastRaw.opNum : null, seed)
+        return { rows: res.rows, groupCount: res.groupCount, hasNext: res.hasNext, nextCursor: res.nextCursor }
       },
-    },
-    collapse: { field: "operation_id_num" },
-    aggs: { op_count: { cardinality: { field: "operation_id_num", precision_threshold: 40000 } } },
-    _source: SOURCE,
-  })
-  const rows = dedupeOps(rowsFrom(data))
-  await hydrateOps(rows)
-  const count = Number((data.aggregations as { op_count?: { value?: number } } | undefined)?.op_count?.value ?? 0)
-  return { rows, total: count, relation: "eq", approx: count > 40000 }
+    }),
+  ])
+  await hydrateOps(grouped.rows)
+  const count = Number((countRes.aggregations as { op_count?: { value?: number } } | undefined)?.op_count?.value ?? 0)
+  return {
+    rows: grouped.rows,
+    total: count,
+    relation: "eq",
+    approx: count > 40000,
+    hasNext: grouped.hasNext,
+    groupCount: grouped.groupCount,
+  }
 }
 
 /**
@@ -315,29 +363,71 @@ async function fetchAccountOpsFromIndex(
   pageSize: number,
   type: number | null,
 ): Promise<OpPage> {
-  const filter: Record<string, unknown>[] = [{ term: { "account_history.account": accountId } }]
-  if (type != null) filter.push({ term: { operation_type: type } })
-  const offset = (page - 1) * pageSize
-  let data: EsResponse<EsOp>
-  if (offset + pageSize > MAX_RESULT_WINDOW && type == null) {
-    data = await accountOpsBySequence(filter, offset, pageSize)
-  } else {
-    data = await esSearchDeep<EsOp>(
-      allOpIndexes(),
-      {
-        size: pageSize,
-        track_total_hits: true,
-        sort: [{ "block_data.block_time": "desc" }, { operation_id_num: "desc" }],
-        query: { bool: { filter } },
-        _source: SOURCE,
-      },
-      offset,
-    )
+  const baseFilter: Record<string, unknown>[] = [{ term: { "account_history.account": accountId } }]
+  if (type != null) baseFilter.push({ term: { operation_type: type } })
+  let total: { value: number; relation: "eq" | "gte" } | null = null
+  const fetchChunk = async (cursor: number | null, size: number) => {
+    const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
+    const data = await esSearch<EsOp>(allOpIndexes(), {
+      size,
+      track_total_hits: cursor == null,
+      sort: [{ operation_id_num: "desc" }],
+      query: { bool: { filter } },
+      _source: SOURCE,
+    })
+    if (cursor == null && !total) total = esTotal(data)
+    const hits = data.hits?.hits ?? []
+    return { rows: rowsFrom(data), done: hits.length < size }
   }
-  const rows = rowsFrom(data)
-  await hydrateOps(rows)
-  const total = esTotal(data)
-  return { rows, total: total.value, relation: total.relation }
+  const cacheKey = `${currentNetwork()}|acct|${accountId}|${type ?? "all"}|${pageSize}`
+  const countPromise =
+    page > 1
+      ? esSearch<never>(allOpIndexes(), { size: 0, track_total_hits: true, query: { bool: { filter: baseFilter } } }).then((d) => esTotal(d))
+      : null
+  const grouped = await collectGroupedPageAt({
+    cacheKey,
+    page,
+    pageSize,
+    fetchChunk,
+    deepJump: async (targetPage, limit) => {
+      const offset = (targetPage - 1) * limit
+      const fetchFrom = Math.max(0, offset - 1)
+      const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
+      const data =
+        fetchFrom + rawSize > MAX_RESULT_WINDOW && type == null
+          ? await accountOpsBySequence(baseFilter, fetchFrom, rawSize)
+          : await esSearchDeep<EsOp>(
+              allOpIndexes(),
+              {
+                size: rawSize,
+                track_total_hits: true,
+                sort: [{ operation_id_num: "desc" }],
+                query: { bool: { filter: baseFilter } },
+                _source: SOURCE,
+              },
+              fetchFrom,
+            )
+      if (!total) total = esTotal(data)
+      const raw = rowsFrom(data)
+      const prev = offset > 0 ? raw[0] : undefined
+      const seed = skipLeadingPartialTx(offset > 0 ? raw.slice(1) : raw, prev)
+      const lastRaw = raw[raw.length - 1]
+      const res = await collectGroupedOps(limit, fetchChunk, lastRaw && lastRaw.opNum > 0 ? lastRaw.opNum : null, seed)
+      return { rows: res.rows, groupCount: res.groupCount, hasNext: res.hasNext, nextCursor: res.nextCursor }
+    },
+  })
+  const [resolvedTotal] = await Promise.all([
+    countPromise ?? Promise.resolve(total ?? { value: grouped.rows.length, relation: "eq" as const }),
+    hydrateOps(grouped.rows),
+  ])
+  const finalTotal = total ?? resolvedTotal
+  return {
+    rows: grouped.rows,
+    total: finalTotal.value,
+    relation: finalTotal.relation,
+    hasNext: grouped.hasNext,
+    groupCount: grouped.groupCount,
+  }
 }
 
 /**
@@ -444,7 +534,7 @@ const SCAN_MAX_BLOCKS = 3000
 const SCAN_MAX_BLOCKS_OPS = 1500
 
 type ScanTx = { blockNum: number; trxInBlock: number; time: string; tx: NodeTx; id: string }
-type ScanOp = { blockNum: number; time: string; row: BlockOpRow }
+type ScanOp = { blockNum: number; time: string; row: BlockOpRow; groupKey: string | null }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length)
@@ -489,11 +579,20 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
   const maxBlocks = view === "ops" ? SCAN_MAX_BLOCKS_OPS : SCAN_MAX_BLOCKS
   const floor = Math.max(1, head - maxBlocks + 1)
   const txs: ScanTx[] = []
-  const ops: ScanOp[] = []
+  const opGroups: ScanOp[][] = []
+  let lastOpGroupKey: string | null = null
+  const pushOp = (item: ScanOp) => {
+    if (opGroups.length && item.groupKey != null && item.groupKey === lastOpGroupKey) {
+      opGroups[opGroups.length - 1]!.push(item)
+    } else {
+      opGroups.push([item])
+      lastOpGroupKey = item.groupKey
+    }
+  }
   let historyOk = true
   let next = head
   let scanned = 0
-  const count = () => (view === "tx" ? txs.length : ops.length)
+  const count = () => (view === "tx" ? txs.length : opGroups.length)
 
   while (next >= floor && count() < wanted + 1) {
     const nums: number[] = []
@@ -521,7 +620,9 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
         for (let k = blockOps.length - 1; k >= 0; k--) {
           const row = blockOps[k]!
           if (typeSet.size && !typeSet.has(row.op?.[0] ?? -1)) continue
-          ops.push({ blockNum: n, time: block.timestamp, row })
+          const tib = row.trx_in_block ?? -1
+          const groupKey = tib >= 0 && tib < list.length ? `${n}:${tib}` : null
+          pushOp({ blockNum: n, time: block.timestamp, row, groupKey })
         }
       } else {
         historyOk = false
@@ -530,10 +631,11 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
           for (let k = tx.operations.length - 1; k >= 0; k--) {
             const op = tx.operations[k]!
             if (typeSet.size && !typeSet.has(op?.[0] ?? -1)) continue
-            ops.push({
+            pushOp({
               blockNum: n,
               time: block.timestamp,
               row: { id: `${n}-${i}-${k}`, op, block_num: n, trx_in_block: i, op_in_trx: k },
+              groupKey: `${n}:${i}`,
             })
           }
         }
@@ -572,7 +674,8 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
       rows.push(row)
     }
   } else {
-    const slice = ops.slice(start, start + limit)
+    const sliceGroups = opGroups.slice(start, start + limit)
+    const slice = sliceGroups.flat()
     const ids = await resolveTxIdsForLocations(slice.map((item) => ({ blockNum: item.blockNum, trxInBlock: item.row.trx_in_block ?? 0 })))
     for (const item of slice) {
       const row = item.row
@@ -604,11 +707,14 @@ async function scanRecentFromNode(view: "tx" | "ops", limit: number, page: numbe
   }
   await hydrateOps(rows)
   const limited = next < floor && count() < wanted + 1
+  const groupCount = view === "tx" ? rows.length : opGroups.slice(start, start + limit).length
   return {
     rows,
     total: count(),
     relation: limited || count() > wanted ? "gte" : "eq",
     source: "node",
+    hasNext: count() > wanted,
+    groupCount,
     scan: { fromBlock: head, toBlock: next + 1, blocks: scanned, limited },
   }
 }
@@ -1002,22 +1108,24 @@ export async function fetchAuthorityAssets(accountId: string): Promise<Authority
 }
 
 export async function fetchWhitelistOps(accountId: string): Promise<OpView[]> {
-  const data = await esSearch<EsOp>(allOpIndexes(), {
-    size: 40,
-    sort: [{ "block_data.block_time": "desc" }, { operation_id_num: "desc" }],
-    query: {
-      bool: {
-        filter: [
-          { term: { operation_type: 7 } },
-          { term: { "account_history.account": accountId } },
-        ],
-      },
-    },
-    _source: SOURCE,
+  const baseFilter: Record<string, unknown>[] = [
+    { term: { operation_type: 7 } },
+    { term: { "account_history.account": accountId } },
+  ]
+  const res = await collectGroupedOps(40, async (cursor, size) => {
+    const filter = cursor != null ? [...baseFilter, { range: { operation_id_num: { lt: cursor } } }] : baseFilter
+    const data = await esSearch<EsOp>(allOpIndexes(), {
+      size,
+      track_total_hits: false,
+      sort: [{ operation_id_num: "desc" }],
+      query: { bool: { filter } },
+      _source: SOURCE,
+    })
+    const hits = data.hits?.hits ?? []
+    return { rows: dedupeOps(rowsFrom(data)), done: hits.length < size }
   })
-  const rows = dedupeOps(rowsFrom(data))
-  await hydrateOps(rows)
-  return rows
+  await hydrateOps(res.rows)
+  return res.rows
 }
 
 /**
@@ -1068,35 +1176,39 @@ export type AssetOpPage = {
 export async function fetchAssetOps(assetId: string, limit = 25, before: number | null = null): Promise<AssetOpPage> {
   const now = new Date()
   const monthsAgo = (n: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - n, 1))
-  const groups = [
+  const tiers = [
     monthIndexes(monthsAgo(1), now),
     monthIndexes(monthsAgo(13), monthsAgo(2)),
     allOpIndexes(),
   ]
   const should = ASSET_OP_FIELDS.map((field) => ({ term: { [field]: assetId } }))
-  const found: OpView[] = []
-  let cursor = before
-  for (const index of groups) {
-    const want = limit + 1 - found.length
-    if (want <= 0) break
-    const filter: unknown[] = [{ bool: { should, minimum_should_match: 1 } }]
-    if (cursor != null) filter.push({ range: { operation_id_num: { lt: cursor } } })
-    const data = await esSearch<EsOp>(index, {
-      size: want,
-      track_total_hits: false,
-      sort: [{ operation_id_num: "desc" }],
-      query: { bool: { filter } },
-      collapse: { field: "operation_id_num" },
-      _source: SOURCE,
-    })
-    const rows = rowsFrom(data)
-    found.push(...rows)
-    if (rows.length) cursor = rows[rows.length - 1]!.opNum
-  }
-  const unique = dedupeOps(found)
-  const rows = unique.slice(0, limit)
-  await hydrateOps(rows)
-  return { rows, next: unique.length > limit && rows.length ? rows[rows.length - 1]!.opNum : null }
+  let tier = 0
+  const res = await collectGroupedOps(
+    limit,
+    async (cursor, size) => {
+      while (tier < tiers.length) {
+        const index = tiers[tier]!
+        const filter: unknown[] = [{ bool: { should, minimum_should_match: 1 } }]
+        if (cursor != null) filter.push({ range: { operation_id_num: { lt: cursor } } })
+        const data = await esSearch<EsOp>(index, {
+          size,
+          track_total_hits: false,
+          sort: [{ operation_id_num: "desc" }],
+          query: { bool: { filter } },
+          collapse: { field: "operation_id_num" },
+          _source: SOURCE,
+        })
+        const hits = data.hits?.hits ?? []
+        const rows = dedupeOps(rowsFrom(data))
+        if (hits.length < size) tier += 1
+        if (rows.length) return { rows, done: tier >= tiers.length }
+      }
+      return { rows: [], done: true }
+    },
+    before,
+  )
+  await hydrateOps(res.rows)
+  return { rows: res.rows, next: res.hasNext ? res.nextCursor : null }
 }
 
 /** Global settlement (18), collateral bid (45) and bid execution that revives the asset (46). */

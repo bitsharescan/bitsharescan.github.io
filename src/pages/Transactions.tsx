@@ -106,9 +106,9 @@ export default function Transactions() {
                 pageSize={pageSize}
                 onPageChange={setPage}
                 onPageSizeChange={setPageSize}
-                total={query.data ? query.data.total : null}
-                totalIsLowerBound={Boolean(query.data && (query.data.relation === "gte" || query.data.approx))}
-                hasNext={query.data ? query.data.rows.length === pageSize && (query.data.total > page * pageSize || query.data.relation === "gte" || Boolean(query.data.approx)) : false}
+                total={query.data ? (query.data.hasNext === false ? (page - 1) * pageSize + (query.data.groupCount ?? 0) : query.data.total) : null}
+                totalIsLowerBound={query.data?.hasNext === false ? false : Boolean(query.data && (query.data.relation === "gte" || query.data.approx))}
+                hasNext={query.data ? (query.data.hasNext ?? (query.data.rows.length === pageSize && (query.data.total > page * pageSize || query.data.relation === "gte" || Boolean(query.data.approx)))) : false}
                 maxPage={query.data?.source === "node" ? undefined : esWindowMaxPage(pageSize)}
                 windowRows={esWindowMaxPage(pageSize) * pageSize}
                 unit={

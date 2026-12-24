@@ -196,7 +196,8 @@ export default function Pools() {
             pageSize={recentPageSize}
             onPageChange={setRecentPage}
             onPageSizeChange={setRecentPageSize}
-            total={recentQ.data.total}
+            total={recentQ.data.hasNext === false ? (recentPage - 1) * recentPageSize + (recentQ.data.groupCount ?? 0) : recentQ.data.total}
+            hasNext={recentQ.data.hasNext}
             unit={t("operations")}
           />
         ) : null}

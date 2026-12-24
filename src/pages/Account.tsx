@@ -395,9 +395,9 @@ export default function AccountPage() {
                   pageSize={pageSize}
                   onPageChange={setPage}
                   onPageSizeChange={setPageSize}
-                  total={ops.data ? ops.data.total : null}
-                  totalIsLowerBound={ops.data?.relation === "gte"}
-                  hasNext={Boolean(ops.data && (page * pageSize < ops.data.total || (ops.data.relation === "gte" && ops.data.rows.length === pageSize)))}
+                  total={ops.data ? (ops.data.hasNext === false ? (page - 1) * pageSize + (ops.data.groupCount ?? 0) : ops.data.total) : null}
+                  totalIsLowerBound={ops.data?.hasNext === false ? false : ops.data?.relation === "gte"}
+                  hasNext={Boolean(ops.data && (ops.data.hasNext ?? (page * pageSize < ops.data.total || (ops.data.relation === "gte" && ops.data.rows.length === pageSize))))}
                   unit={t("operations")}
                 />
               </TabsContent>
