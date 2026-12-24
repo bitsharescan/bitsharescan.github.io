@@ -2451,4 +2451,8 @@ export const zh: Record<string, string> = {
   "The node has no history record for this operation (history may be disabled or pruned); showing the operation as read from the node.": "节点没有这条操作的历史记录（历史记录可能已禁用或被裁剪）；以下显示从节点读取的操作内容。",
   "Label": "标签",
   "Labels are a curated list of known exchange wallets; deposit addresses created per user are not visible.": "标签来自人工整理的已知交易所钱包列表；交易所为每个用户生成的充值地址无法看到。",
+  "{n} ops": "{n} 条操作",
+  "+{n} more": "还有 {n} 条",
+  "Show the operations of this transaction": "展开这笔交易的操作",
+  "Hide the operations of this transaction": "收起这笔交易的操作"
 }

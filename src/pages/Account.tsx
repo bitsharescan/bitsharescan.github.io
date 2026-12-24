@@ -382,7 +382,7 @@ export default function AccountPage() {
                 {ops.loading && !ops.data ? <LoadingBlock /> : null}
                 {ops.error ? <div className="p-4"><ErrorBox message={ops.error} onRetry={ops.reload} /></div> : null}
                 {ops.data?.source === "node" ? <NodeHistoryNotice page={ops.data} filtered={type != null && Number.isFinite(type)} /> : null}
-                {ops.data ? <OpTable rows={ops.data.rows} /> : null}
+                {ops.data ? <OpTable rows={ops.data.rows} groupByTx /> : null}
                 {ops.data?.source === "node" ? null : (
                   <div className="border-t border-line px-4 py-3 text-start">
                     <Link className="text-sm text-link hover:underline" to={`/export?type=operations&a=${encodeURIComponent(full.account.name)}`}>

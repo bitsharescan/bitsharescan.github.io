@@ -2451,4 +2451,8 @@ export const zhTW: Record<string, string> = {
   "Name tag": "名稱標籤",
   "Label": "標籤",
   "Labels are a curated list of known exchange wallets; deposit addresses created per user are not visible.": "標籤來自人工整理的已知交易所錢包列表；交易所為每個用戶生成的充值地址無法看到。",
+  "{n} ops": "{n} 筆操作",
+  "+{n} more": "還有 {n} 筆",
+  "Show the operations of this transaction": "展開這筆交易的操作",
+  "Hide the operations of this transaction": "收合這筆交易的操作"
 }

@@ -1998,4 +1998,8 @@ export const he: Record<string, string> = {
   "{n} positions below MSSR": "{n} פוזיציות מתחת ל-MSSR",
   "{n} positions in margin call": "{n} פוזיציות במרג'ין קול",
   "{n} settled individually": "{n} סולקו פרטנית",
+  "{n} ops": "{n} פעולות",
+  "+{n} more": "+{n} נוספות",
+  "Show the operations of this transaction": "הצג את הפעולות של עסקה זו",
+  "Hide the operations of this transaction": "הסתר את הפעולות של עסקה זו"
 }

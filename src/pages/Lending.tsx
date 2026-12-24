@@ -151,7 +151,7 @@ export default function Lending() {
             </div>
             {activityQuery.error ? <div className="p-4"><ErrorBox message={activityQuery.error} onRetry={activityQuery.reload} /></div> : null}
             {activityQuery.loading && !activityQuery.data ? <LoadingBlock /> : null}
-            {activityQuery.data ? <OpTable rows={activityQuery.data.rows} /> : null}
+            {activityQuery.data ? <OpTable rows={activityQuery.data.rows} groupByTx /> : null}
           </>
         ) : null}
         {tab === "activity" && activityQuery.data && (activityQuery.data.total > ACTIVITY_PAGE_SIZE || pageSize !== ACTIVITY_PAGE_SIZE || page > 1) ? (

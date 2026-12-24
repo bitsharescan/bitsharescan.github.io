@@ -112,7 +112,7 @@ function OpList({ assetId, kind, title, intro, empty }: { assetId: string; kind:
       {query.loading && !query.data ? <LoadingBlock lines={3} /> : null}
       {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
       {query.data && !query.data.length ? <Empty title={t(empty)} /> : null}
-      {query.data?.length ? <OpTable rows={query.data} /> : null}
+      {query.data?.length ? <OpTable rows={query.data} groupByTx /> : null}
     </Panel>
   )
 }

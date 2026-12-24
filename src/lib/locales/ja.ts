@@ -2371,4 +2371,8 @@ export const ja: Record<string, string> = {
   "{n} positions below MSSR": "{n} 件が MSSR 未満",
   "{n} positions in margin call": "{n} 件がマージンコール中",
   "{n} settled individually": "{n} 件が個別決済",
+  "{n} ops": "{n} 件のオペレーション",
+  "+{n} more": "他 {n} 件",
+  "Show the operations of this transaction": "このトランザクションのオペレーションを表示",
+  "Hide the operations of this transaction": "このトランザクションのオペレーションを隠す"
 }

@@ -2371,4 +2371,8 @@ export const ko: Record<string, string> = {
   "{n} positions below MSSR": "{n}개 포지션 MSSR 미만",
   "{n} positions in margin call": "{n}개 포지션 마진콜 중",
   "{n} settled individually": "{n}개 개별 청산",
+  "{n} ops": "작업 {n}건",
+  "+{n} more": "외 {n}건",
+  "Show the operations of this transaction": "이 트랜잭션의 작업 표시",
+  "Hide the operations of this transaction": "이 트랜잭션의 작업 숨기기"
 }

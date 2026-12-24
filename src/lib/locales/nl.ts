@@ -1998,4 +1998,8 @@ export const nl: Record<string, string> = {
   "{n} positions below MSSR": "{n} posities onder MSSR",
   "{n} positions in margin call": "{n} posities in margin call",
   "{n} settled individually": "{n} individueel afgewikkeld",
+  "{n} ops": "{n} operaties",
+  "+{n} more": "+{n} meer",
+  "Show the operations of this transaction": "Operaties van deze transactie tonen",
+  "Hide the operations of this transaction": "Operaties van deze transactie verbergen"
 }

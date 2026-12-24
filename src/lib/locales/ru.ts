@@ -2371,4 +2371,8 @@ export const ru: Record<string, string> = {
   "{n} positions below MSSR": "{n} позиций ниже MSSR",
   "{n} positions in margin call": "{n} позиций в маржин-колле",
   "{n} settled individually": "{n} урегулировано индивидуально",
+  "{n} ops": "Операций: {n}",
+  "+{n} more": "ещё {n}",
+  "Show the operations of this transaction": "Показать операции этой транзакции",
+  "Hide the operations of this transaction": "Скрыть операции этой транзакции"
 }

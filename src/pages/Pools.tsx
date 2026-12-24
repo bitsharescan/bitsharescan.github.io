@@ -189,7 +189,7 @@ export default function Pools() {
       <Panel title={t("Recent pool operations")}>
         {recentQ.loading && !recentQ.data ? <LoadingBlock lines={3} onRetry={recentQ.reload} /> : null}
         {recentQ.error ? <div className="p-4"><ErrorBox message={recentQ.error} onRetry={recentQ.reload} /></div> : null}
-        {recentQ.data ? <OpTable rows={recentQ.data.rows} /> : null}
+        {recentQ.data ? <OpTable rows={recentQ.data.rows} groupByTx /> : null}
         {recentQ.data ? (
           <Pagination
             page={recentPage}

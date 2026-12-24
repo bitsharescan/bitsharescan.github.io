@@ -1998,4 +1998,8 @@ export const ms: Record<string, string> = {
   "{n} positions below MSSR": "{n} kedudukan di bawah MSSR",
   "{n} positions in margin call": "{n} kedudukan terkena margin call",
   "{n} settled individually": "{n} diselesaikan secara individu",
+  "{n} ops": "{n} operasi",
+  "+{n} more": "+{n} lagi",
+  "Show the operations of this transaction": "Tunjukkan operasi transaksi ini",
+  "Hide the operations of this transaction": "Sembunyikan operasi transaksi ini"
 }

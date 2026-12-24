@@ -19,6 +19,7 @@ import { cn, linkClass, routeForObject } from "../lib/utils.ts"
 import { AccountTags } from "./AccountTags.tsx"
 import { HoverLabel, TimeAgo, TimeHead, useTimeMode } from "./Now.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
+import { groupOpsByTx, sumGroupFees } from "../lib/txGroups.ts"
 
 export function CopyButton({ value, label }: { value: string; label?: string }) {
   const { t } = useI18n()
@@ -394,8 +395,10 @@ export function SummaryBits({ bits, usdHint }: { bits: SummaryBit[]; usdHint?: s
   )
 }
 
-export function OpTable({ rows }: { rows: OpView[] }) {
+export function OpTable({ rows, groupByTx = false }: { rows: OpView[]; /** History lists: fold the operations of one transaction into one expandable row. */ groupByTx?: boolean }) {
   const { t } = useI18n()
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const groups = useMemo(() => (groupByTx ? groupOpsByTx(rows) : rows.map((op) => ({ key: op.key, ops: [op] }))), [rows, groupByTx])
   if (!rows.length) {
     if (!networkHasEs()) {
       return (
@@ -406,9 +409,16 @@ export function OpTable({ rows }: { rows: OpView[] }) {
     }
     return <Empty title="No operations" body="Nothing matched this view yet." />
   }
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   return (
     <TableScroll>
-      <table className="w-full min-w-[820px] text-start text-sm">
+      <table className="w-full min-w-[820px] text-start text-sm" data-op-table="" data-grouped={groupByTx ? "" : undefined}>
         <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
           <tr>
             <th className="px-3 py-2.5 font-medium">{t("Txn")}</th>
@@ -421,42 +431,175 @@ export function OpTable({ rows }: { rows: OpView[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.map((op) => (
-            <tr key={op.key} className="align-top hover:bg-row">
-              <td className="px-3 py-3">
-                {op.trxId ? <TxLink id={op.trxId} to={txPath(op.trxId, { blockNum: op.blockNum, trxInBlock: op.trxInBlock }, op.nodeTx)} /> : op.opId ? <IdLink id={op.opId} to={opPath(op.opId, op.blockNum, op.nodeTx)} /> : <span className="text-muted">—</span>}
-              </td>
-              <td className="px-3 py-3">
-                <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
-                {op.trxOpCount && op.trxOpCount > 1 ? (
-                  <div className="mt-1 text-xs text-muted">{t("{n} operations in this transaction", { n: op.trxOpCount })}</div>
-                ) : null}
-              </td>
-              <td className="px-3 py-3">
-                {op.blockNum ? (
-                  <Link to={`/block/${op.blockNum}`} className={linkClass}>
-                    {formatInt(op.blockNum)}
-                  </Link>
-                ) : (
-                  "—"
-                )}
-              </td>
-              <td className="whitespace-nowrap px-3 py-3 text-muted">
-                <TimeAgo time={op.time} />
-              </td>
-              <td className={cn(accountCellClass, "px-3 py-3")}>
-                <AccountLink id={op.feePayer} />
-              </td>
-              <td className="min-w-[14rem] max-w-[22rem] break-words px-3 py-3 text-ink"><OpSummary op={op} /></td>
-              <td className="min-w-[8.5rem] whitespace-nowrap px-3 py-3">
-                <AmountView value={op.trxFee ?? op.fee} />
-                {op.trxFee ? <div className="text-xs text-muted">{t("total")}</div> : null}
-              </td>
-            </tr>
-          ))}
+          {groups.map((group) => {
+            if (group.ops.length < 2) return <OpRow key={group.ops[0]!.key} op={group.ops[0]!} />
+            const open = expanded.has(group.key)
+            return (
+              <OpGroupRows
+                key={group.key}
+                groupKey={group.key}
+                ops={group.ops}
+                open={open}
+                onToggle={() => toggle(group.key)}
+              />
+            )
+          })}
         </tbody>
       </table>
     </TableScroll>
+  )
+}
+
+function BlockCell({ blockNum }: { blockNum: number }) {
+  return blockNum ? (
+    <Link to={`/block/${blockNum}`} className={linkClass}>
+      {formatInt(blockNum)}
+    </Link>
+  ) : (
+    <>—</>
+  )
+}
+
+function OpRow({ op, sub = false }: { op: OpView; sub?: boolean }) {
+  const { t } = useI18n()
+  return (
+    <tr key={op.key} className={cn("align-top hover:bg-row", sub && "bg-canvas/60")} data-op-sub={sub ? "" : undefined}>
+      <td className={cn("px-3 py-3", sub && "ps-8")}>
+        {sub && op.opId ? (
+          <IdLink id={op.opId} to={opPath(op.opId, op.blockNum, op.nodeTx)} />
+        ) : op.trxId ? (
+          <TxLink id={op.trxId} to={txPath(op.trxId, { blockNum: op.blockNum, trxInBlock: op.trxInBlock }, op.nodeTx)} />
+        ) : op.opId ? (
+          <IdLink id={op.opId} to={opPath(op.opId, op.blockNum, op.nodeTx)} />
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </td>
+      <td className="px-3 py-3">
+        <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} />
+        {!sub && op.trxOpCount && op.trxOpCount > 1 ? (
+          <div className="mt-1 text-xs text-muted">{t("{n} operations in this transaction", { n: op.trxOpCount })}</div>
+        ) : null}
+      </td>
+      <td className="px-3 py-3">
+        <BlockCell blockNum={op.blockNum} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-muted">
+        <TimeAgo time={op.time} />
+      </td>
+      <td className={cn(accountCellClass, "px-3 py-3")}>
+        <AccountLink id={op.feePayer} />
+      </td>
+      <td className="min-w-[14rem] max-w-[22rem] break-words px-3 py-3 text-ink"><OpSummary op={op} /></td>
+      <td className="min-w-[8.5rem] whitespace-nowrap px-3 py-3">
+        <AmountView value={op.trxFee ?? op.fee} />
+        {op.trxFee ? <div className="text-xs text-muted">{t("total")}</div> : null}
+      </td>
+    </tr>
+  )
+}
+
+/** Collapsed summary row of one transaction plus, when expanded, one sub-row per operation. */
+function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops: OpView[]; open: boolean; onToggle: () => void }) {
+  const { t } = useI18n()
+  const head = ops[0]!
+  const detailId = `txops-${groupKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`
+  const types: { type: number; virtual: boolean; orderId?: unknown; count: number }[] = []
+  for (const op of ops) {
+    const virtual = op.virtual || isVirtualType(op.type)
+    const hit = types.find((item) => item.type === op.type && item.virtual === virtual)
+    if (hit) hit.count += 1
+    else types.push({ type: op.type, virtual, orderId: op.body.order_id, count: 1 })
+  }
+  const payers = [...new Set(ops.map((op) => op.feePayer).filter(Boolean))]
+  const fee = sumGroupFees(ops)
+  const label = open ? t("Hide the operations of this transaction") : t("Show the operations of this transaction")
+  function onRowClick(event: MouseEvent<HTMLTableRowElement>) {
+    const target = event.target as HTMLElement
+    if (target.closest("a, button, input, select, [role=button]")) return
+    if (window.getSelection()?.toString()) return
+    onToggle()
+  }
+  return (
+    <>
+      <tr
+        className={cn("cursor-pointer align-top hover:bg-row", open && "bg-row")}
+        onClick={onRowClick}
+        data-tx-group={groupKey}
+        data-tx-group-count={ops.length}
+        data-tx-group-open={open ? "" : undefined}
+      >
+        <td className="px-3 py-3">
+          <div className="flex items-start gap-1">
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={open}
+              aria-controls={open ? detailId : undefined}
+              aria-label={label}
+              title={label}
+              className="bx-tap -ms-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-chip hover:text-link"
+              data-tx-group-toggle=""
+            >
+              <ChevronRight className={cn("h-4 w-4 transition-transform rtl:rotate-180", open && "rotate-90 rtl:rotate-90")} aria-hidden="true" />
+            </button>
+            {head.trxId ? (
+              <TxLink id={head.trxId} to={txPath(head.trxId, { blockNum: head.blockNum, trxInBlock: head.trxInBlock }, head.nodeTx)} />
+            ) : (
+              <Link to={`/block/${head.blockNum}`} className={cn(linkClass, "font-mono text-xs")} dir="ltr">
+                {head.blockNum}:{head.trxInBlock}
+              </Link>
+            )}
+          </div>
+        </td>
+        <td className="px-3 py-3">
+          <div className="flex max-w-[20rem] flex-wrap gap-1">
+            {types.map((item) => (
+              <span key={`${item.type}-${item.virtual}`} className="inline-flex items-center gap-1">
+                <TypeBadge type={item.type} virtual={item.virtual} orderId={item.orderId} />
+                {item.count > 1 ? <span className="text-xs text-muted">×{item.count}</span> : null}
+              </span>
+            ))}
+          </div>
+          <div className="mt-1 text-xs text-muted">{t("{n} ops", { n: ops.length })}</div>
+        </td>
+        <td className="px-3 py-3">
+          <BlockCell blockNum={head.blockNum} />
+        </td>
+        <td className="whitespace-nowrap px-3 py-3 text-muted">
+          <TimeAgo time={head.time} />
+        </td>
+        <td className={cn(accountCellClass, "px-3 py-3")}>
+          {payers.length ? (
+            <div className="flex flex-col gap-0.5">
+              {payers.slice(0, 2).map((id) => <AccountLink key={id} id={id} />)}
+              {payers.length > 2 ? <span className="text-xs text-muted">+{payers.length - 2}</span> : null}
+            </div>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </td>
+        <td className="min-w-[14rem] max-w-[22rem] break-words px-3 py-3 text-ink">
+          <OpSummary op={head} />
+          {ops.length > 1 ? <span className="ms-1 whitespace-nowrap text-xs text-muted">{" "}{t("+{n} more", { n: ops.length - 1 })}</span> : null}
+        </td>
+        <td className="min-w-[8.5rem] whitespace-nowrap px-3 py-3">
+          {fee ? (
+            <>
+              <AmountView value={fee} />
+              <div className="text-xs text-muted">{t("total")}</div>
+            </>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </td>
+      </tr>
+      {open
+        ? ops.map((op, index) => (
+            <OpRow key={`${detailId}-${op.key}-${index}`} op={op} sub />
+          ))
+        : null}
+    </>
   )
 }
 

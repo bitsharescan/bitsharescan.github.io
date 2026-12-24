@@ -1998,4 +1998,8 @@ export const ur: Record<string, string> = {
   "{n} positions below MSSR": "{n} پوزیشنیں MSSR سے نیچے",
   "{n} positions in margin call": "{n} پوزیشنیں مارجن کال میں",
   "{n} settled individually": "{n} کا انفرادی تصفیہ",
+  "{n} ops": "{n} آپریشنز",
+  "+{n} more": "+{n} مزید",
+  "Show the operations of this transaction": "اس ٹرانزیکشن کے آپریشنز دکھائیں",
+  "Hide the operations of this transaction": "اس ٹرانزیکشن کے آپریشنز چھپائیں"
 }

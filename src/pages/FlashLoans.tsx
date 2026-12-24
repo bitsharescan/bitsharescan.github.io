@@ -166,7 +166,7 @@ export default function FlashLoans() {
               : t("No SameT operations were found in the operation index. The fund balances above are still live chain state.")}
           </p>
         ) : (
-          <OpTable rows={opsQuery.data?.rows ?? []} />
+          <OpTable rows={opsQuery.data?.rows ?? []} groupByTx />
         )}
         {opsQuery.data && (opsQuery.data.total > PAGE_SIZE || pageSize !== PAGE_SIZE || page > 1) ? (
           <Pagination

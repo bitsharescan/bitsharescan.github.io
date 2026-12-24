@@ -1998,4 +1998,8 @@ export const tr: Record<string, string> = {
   "{n} positions below MSSR": "MSSR altında {n} pozisyon",
   "{n} positions in margin call": "Margin call'da {n} pozisyon",
   "{n} settled individually": "{n} bireysel tasfiye",
+  "{n} ops": "{n} işlem",
+  "+{n} more": "+{n} daha",
+  "Show the operations of this transaction": "Bu işlemin operasyonlarını göster",
+  "Hide the operations of this transaction": "Bu işlemin operasyonlarını gizle"
 }

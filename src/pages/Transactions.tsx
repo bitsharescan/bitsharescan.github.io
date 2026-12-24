@@ -99,7 +99,7 @@ export default function Transactions() {
             {query.data?.source === "node" ? <NodeScanNotice page={query.data} view={view} /> : null}
             {query.loading && !query.data ? <LoadingBlock /> : null}
             {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
-            {query.data ? <OpTable rows={query.data.rows} /> : null}
+            {query.data ? <OpTable rows={query.data.rows} groupByTx={view === "ops"} /> : null}
             {query.data || page > 1 ? (
               <Pagination
                 page={page}

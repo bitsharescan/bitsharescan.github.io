@@ -1998,4 +1998,8 @@ export const th: Record<string, string> = {
   "{n} positions below MSSR": "{n} สถานะต่ำกว่า MSSR",
   "{n} positions in margin call": "{n} สถานะถูก margin call",
   "{n} settled individually": "{n} ชำระบัญชีรายตำแหน่ง",
+  "{n} ops": "{n} รายการ",
+  "+{n} more": "อีก {n} รายการ",
+  "Show the operations of this transaction": "แสดงรายการของธุรกรรมนี้",
+  "Hide the operations of this transaction": "ซ่อนรายการของธุรกรรมนี้"
 }

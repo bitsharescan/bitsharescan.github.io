@@ -1998,4 +1998,8 @@ export const fa: Record<string, string> = {
   "{n} positions below MSSR": "{n} موقعیت زیر MSSR",
   "{n} positions in margin call": "{n} موقعیت در مارجین کال",
   "{n} settled individually": "{n} تسویه فردی",
+  "{n} ops": "{n} عملیات",
+  "+{n} more": "+{n} مورد دیگر",
+  "Show the operations of this transaction": "نمایش عملیات این تراکنش",
+  "Hide the operations of this transaction": "پنهان کردن عملیات این تراکنش"
 }

@@ -1998,4 +1998,8 @@ export const bn: Record<string, string> = {
   "{n} positions below MSSR": "{n} পজিশন MSSR এর নিচে",
   "{n} positions in margin call": "{n} পজিশন মার্জিন কলে",
   "{n} settled individually": "{n} টির একক নিষ্পত্তি",
+  "{n} ops": "{n}টি অপারেশন",
+  "+{n} more": "আরও {n}টি",
+  "Show the operations of this transaction": "এই লেনদেনের অপারেশন দেখান",
+  "Hide the operations of this transaction": "এই লেনদেনের অপারেশন লুকান"
 }

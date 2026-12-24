@@ -58,7 +58,7 @@ export function AccountWhitelist({ account }: { account: FullAccount["account"] 
       <section>
         <h3 className="pb-2 text-sm font-semibold">{t("Whitelist operations")}</h3>
         {query.data && !query.data.ops.length ? <p className="text-sm text-muted">{t("No whitelist operations were indexed for this account.")}</p> : null}
-        {query.data?.ops.length ? <OpTable rows={query.data.ops} /> : null}
+        {query.data?.ops.length ? <OpTable rows={query.data.ops} groupByTx /> : null}
       </section>
     </div>
   )

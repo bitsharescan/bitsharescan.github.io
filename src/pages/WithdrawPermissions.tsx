@@ -78,7 +78,7 @@ export default function WithdrawPermissions() {
       <Panel title="Recent withdraw permission operations">
         {recent.loading ? <LoadingBlock lines={5} /> : null}
         {recent.error ? <div className="p-4"><ErrorBox message={recent.error} onRetry={recent.reload} /></div> : null}
-        {recent.data ? <OpTable rows={recent.data} /> : null}
+        {recent.data ? <OpTable rows={recent.data} groupByTx /> : null}
       </Panel>
     </div>
   )

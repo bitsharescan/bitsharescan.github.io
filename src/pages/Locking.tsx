@@ -114,7 +114,7 @@ export default function Locking() {
         />
       </Panel>
       <Panel title={t("Recent ticket and vesting operations")}>
-        <OpTable rows={data?.recent ?? []} />
+        <OpTable rows={data?.recent ?? []} groupByTx />
       </Panel>
     </div>
   )

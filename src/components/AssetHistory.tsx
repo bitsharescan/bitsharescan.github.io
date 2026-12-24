@@ -32,7 +32,7 @@ export function AssetOps({ assetId }: { assetId: string }) {
       </p>
       {query.loading && !data ? <LoadingBlock lines={6} /> : null}
       {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
-      {data ? <OpTable rows={data.rows} /> : null}
+      {data ? <OpTable rows={data.rows} groupByTx /> : null}
       {data && (page > 1 || data.next != null) ? (
         <Pagination
           page={page}

@@ -1998,4 +1998,8 @@ export const vi: Record<string, string> = {
   "{n} positions below MSSR": "{n} vị thế dưới MSSR",
   "{n} positions in margin call": "{n} vị thế bị margin call",
   "{n} settled individually": "{n} thanh lý riêng lẻ",
+  "{n} ops": "{n} thao tác",
+  "+{n} more": "+{n} nữa",
+  "Show the operations of this transaction": "Hiện các thao tác của giao dịch này",
+  "Hide the operations of this transaction": "Ẩn các thao tác của giao dịch này"
 }

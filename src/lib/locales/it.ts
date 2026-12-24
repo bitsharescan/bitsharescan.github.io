@@ -1998,4 +1998,8 @@ export const it: Record<string, string> = {
   "{n} positions below MSSR": "{n} posizioni sotto MSSR",
   "{n} positions in margin call": "{n} posizioni in margin call",
   "{n} settled individually": "{n} regolate individualmente",
+  "{n} ops": "{n} operazioni",
+  "+{n} more": "+{n} altre",
+  "Show the operations of this transaction": "Mostra le operazioni di questa transazione",
+  "Hide the operations of this transaction": "Nascondi le operazioni di questa transazione"
 }
