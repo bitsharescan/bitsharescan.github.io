@@ -47,7 +47,7 @@ import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { RawJsonButton } from "../components/RawJsonButton.tsx"
 import { db } from "../lib/node.ts"
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 25
 
 type PricedBalance = {
   asset: AssetInfo
