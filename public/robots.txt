@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bitsharescan.deed.page/sitemap.xml
+Sitemap: https://bitsharescan.github.io/sitemap.xml
