@@ -392,6 +392,7 @@ export function SummaryBits({ bits, usdHint }: { bits: SummaryBit[]; usdHint?: s
             </HoverLabel>
           )
         }
+        if (bit.kind === "mono") return ltrWrap(index, <span className="font-mono text-[13px]">{bit.text}</span>)
         return ltrWrap(index, <Link to={routeForObject(bit.id)} className={linkClass}>{bit.id}</Link>)
       })}
     </>

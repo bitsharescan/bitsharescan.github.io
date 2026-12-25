@@ -241,6 +241,9 @@ export function computeNetFlows(ops: OpView[]): NetFlowResult {
         receive(str(b.borrower), asAmount(b.borrow_amount))
         pay(str(b.borrower), asAmount(b.collateral))
         break
+      case 74: // credit_deal_expired: the deal's collateral is handed to the credit offer owner
+        receive(str(b.offer_owner), asAmount(b.collateral))
+        break
       case 73: // credit_deal_repay
         pay(str(b.account), asAmount(b.repay_amount))
         pay(str(b.account), asAmount(b.credit_fee))

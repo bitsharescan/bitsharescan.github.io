@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { RawDataViewer, RAW_TAB_PILL } from "../components/RawDataViewer.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { useUrlState } from "../hooks/useUrlState.ts"
@@ -8,14 +8,37 @@ import type { OpView } from "../lib/ops.ts"
 import { TimeDetail } from "../components/Now.tsx"
 import { AccountLink, AmountView, Crumbs, ErrorBox, JsonTree, KeyValue, LoadingBlock, OpSummary, Panel, StatusBadge, TypeBadge } from "../components/widgets.tsx"
 import { fetchDynamic } from "../lib/chain.ts"
-import { formatInt } from "../lib/format.ts"
+import { feeRatePercent, formatInt } from "../lib/format.ts"
 import { fetchOperation, OpLocationUnknown } from "../lib/history.ts"
 import { txPath } from "../lib/txid.ts"
-import { asPositiveAmount } from "../lib/ops.ts"
+import { asAmount, asPositiveAmount, isZeroFeeVirtualOp } from "../lib/ops.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 
+
+/** op 74 credit_deal_expired: the parties, unpaid debt, seized collateral, offer and fee rate, as labeled rows. */
+function creditDefaultRows(op: OpView) {
+  if (op.type !== 74) return []
+  const body = op.body
+  const deal = typeof body.deal_id === "string" ? body.deal_id : ""
+  const offer = typeof body.offer_id === "string" ? body.offer_id : ""
+  const rows: { label: string; hint?: string; value: ReactNode }[] = []
+  if (deal) {
+    rows.push({
+      label: "Credit deal",
+      hint: "The credit deal was deleted by the chain when it expired, so it no longer exists as an object.",
+      value: <span className="font-mono text-xs">{deal}</span>,
+    })
+  }
+  if (offer) rows.push({ label: "Credit offer", value: <Link className={`${linkClass} font-mono text-xs`} to={`/credit-offer/${offer}`}>{offer}</Link> })
+  if (typeof body.borrower === "string") rows.push({ label: "Borrower", value: <AccountLink id={body.borrower} /> })
+  if (typeof body.offer_owner === "string") rows.push({ label: "Lender", hint: "Owner of the credit offer, who received the collateral.", value: <AccountLink id={body.offer_owner} /> })
+  if (body.unpaid_amount) rows.push({ label: "Unpaid amount", value: <AmountView value={asAmount(body.unpaid_amount)} /> })
+  if (body.collateral) rows.push({ label: "Collateral transferred to lender", value: <AmountView value={asAmount(body.collateral)} /> })
+  if (body.fee_rate != null) rows.push({ label: "Fee rate", value: feeRatePercent(body.fee_rate as number) })
+  return rows
+}
 
 function loanFeeRows(body: Record<string, unknown>) {
   const fundFee = asPositiveAmount(body.fund_fee)
@@ -40,7 +63,7 @@ function historyFromView(op: OpView) {
     block_num: op.blockNum,
     trx_in_block: op.trxInBlock,
     op_in_trx: op.opInTrx,
-    virtual_op: op.virtual,
+    is_virtual: op.virtual,
   }
 }
 
@@ -123,9 +146,13 @@ export default function OpDetail() {
             rows={[
               { label: "Operation id", value: <span className="font-mono text-xs">{op.opId || "—"}</span> },
               { label: "Summary", value: <OpSummary op={op} /> },
-              { label: "Fee payer", value: <AccountLink id={op.feePayer} /> },
-              { label: "Fee", value: <AmountView value={op.fee} /> },
+              {
+                label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer",
+                value: <AccountLink id={op.feePayer} />,
+              },
+              { label: op.type === 4 ? "Market fee" : "Fee", value: <AmountView value={op.fee} /> },
               ...loanFeeRows(op.body),
+              ...creditDefaultRows(op),
               {
                 label: "Block",
                 value: <Link className={linkClass} to={`/block/${op.blockNum}`}>{formatInt(op.blockNum)}</Link>,

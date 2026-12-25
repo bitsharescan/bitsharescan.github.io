@@ -137,17 +137,67 @@ export function isForceSettlementOrderId(orderId: unknown): boolean {
   return typeof orderId === "string" && orderId.startsWith("1.4.")
 }
 
+/** STEALTH is the only asset with a buyback program; its buyback account is 1.2.107093 (stealth-buyback). */
+const BUYBACK_ACCOUNTS = new Set(["1.2.107093"])
+/** Furthest expiration bitshares-core allows (time_point_sec::maximum()), used by maintenance buyback orders. */
+const MAX_EXPIRATION = "2106-02-07T06:28:15"
+
+function feeIsZero(body: Record<string, unknown>): boolean {
+  const fee = asAmount(body.fee)
+  if (!fee) return true
+  try {
+    return BigInt(String(fee.amount)) === 0n
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Maintenance buyback orders: at each maintenance interval the chain places a limit order for the buyback
+ * account (fee 0, expiration at the maximum) and cancels it right away if it did not fill. Both operations are
+ * virtual and stored outside any transaction. Other virtual creates outside a transaction are orders placed by
+ * proposals that executed at their expiration; they carry a normal fee, so they are not buyback orders.
+ */
+export function isBuybackOrderCreate(op: OpView | undefined): boolean {
+  if (!op || op.type !== 1 || !opIsVirtual(op) || !outsideTransaction(op)) return false
+  return feeIsZero(op.body) && String(op.body.expiration ?? "").startsWith(MAX_EXPIRATION)
+}
+
+/** The cancel of a maintenance buyback order (see isBuybackOrderCreate). */
+export function isBuybackOrderCancel(op: OpView | undefined): boolean {
+  if (!op || op.type !== 2 || !opIsVirtual(op) || !outsideTransaction(op)) return false
+  return typeof op.body.fee_paying_account === "string" && BUYBACK_ACCOUNTS.has(op.body.fee_paying_account) && feeIsZero(op.body)
+}
+
+/** A virtual credit_deal_repay stored outside any transaction is the chain's automatic repayment at expiry. */
+export function isAutoRepayAtExpiry(op: OpView | undefined): boolean {
+  if (!op || op.type !== 73 || !opIsVirtual(op)) return false
+  return outsideTransaction(op)
+}
+
+/** Virtual operations never charge a network fee unless the chain generated a fee-paying operation (on_fill orders). */
+export function isZeroFeeVirtualOp(op: OpView | undefined): boolean {
+  if (!op) return false
+  if (!(op.virtual || isVirtualType(op.type) || op.trxId === "")) return false
+  return !op.fee || feeIsZero({ fee: op.fee })
+}
+
 /**
  * Label of an operation. For fill_order, `fillKind` (from lib/fillKind.ts) tells a call order (1.8.x)
  * filled by a force settlement apart from one filled by a margin call; without it a 1.8.x fill is a margin call.
  */
+
 export function opLabel(type: number, orderId?: unknown, fillKind?: "force-settlement" | "settled-margin" | "margin-call", view?: OpView): string {
   if (type === 2 && view) {
     const kind = cancelKindOf(view)
+    if (kind === "buyback") return translate("Buyback Order Cancelled")
     if (kind === "expired") return translate("Order Expired")
     if (kind === "remainder") return translate("Remainder Auto-Cancelled")
   }
-  if (type === 42) return translate("Settlement Expired")
+  if (type === 1 && isBuybackOrderCreate(view)) return translate("Buyback Order (Maintenance)")
+  if (type === 73 && isAutoRepayAtExpiry(view)) return translate("Auto-repaid at expiry")
+  if (type === 42) return translate("Settlement Cancelled")
+  if (type === 74) return translate("Credit Deal Default")
   if ((type === 1 || type === 77) && isAutoOnFillOrder(view)) {
     return translate(type === 1 ? "Auto Order (on_fill)" : "Auto Order Update (on_fill)")
   }
@@ -247,6 +297,8 @@ export type SummaryBit =
   | { kind: "account-name"; name: string }
   | { kind: "asset-symbol"; symbol: string }
   | { kind: "object"; id: string }
+  /** An object id shown as plain monospace text, for objects the chain has already deleted (expired credit deals). */
+  | { kind: "mono"; text: string }
   | { kind: "arrow" }
   | { kind: "usd-estimate"; usd: number }
 
@@ -266,6 +318,7 @@ export function summaryText(bits: SummaryBit[]): string {
     if (bit.kind === "asset") return ltrText(assetSymbol(bit.id))
     if (bit.kind === "account-name") return ltrText(bit.name)
     if (bit.kind === "asset-symbol") return ltrText(bit.symbol)
+    if (bit.kind === "mono") return ltrText(bit.text)
     if (bit.kind === "usd-estimate") return ltrText(` ${formatUsdParen(bit.usd)}`)
     return ltrText(bit.id)
   }).join("")
@@ -409,13 +462,19 @@ export function flashRepayBits(body: Record<string, unknown>, withWho: boolean):
     : phrase("Flash repay {amount} to {fund}", vars)
 }
 
-export function creditRepayBits(body: Record<string, unknown>, withWho: boolean): SummaryBit[] {
+export function creditRepayBits(body: Record<string, unknown>, withWho: boolean, autoAtExpiry = false): SummaryBit[] {
   const fee = asPositiveAmount(body.credit_fee)
   const vars = {
     who: whoBit(body.account),
     amount: moneyBits(body.repay_amount),
     deal: objectBit(body.deal_id, "deal"),
     fee: moneyBits(fee),
+  }
+  if (autoAtExpiry) {
+    const bits = fee
+      ? phrase("Auto-repaid at expiry: {amount} on credit deal {deal} by {who} · credit fee {fee}", vars)
+      : phrase("Auto-repaid at expiry: {amount} on credit deal {deal} by {who}", vars)
+    return bits
   }
   if (withWho) {
     return fee
@@ -569,7 +628,7 @@ function outsideTransaction(op: OpView): boolean {
   return !op.trxId
 }
 
-export type CancelKind = "user" | "expired" | "remainder"
+export type CancelKind = "user" | "expired" | "remainder" | "buyback"
 
 /**
  * limit_order_cancel: a signed cancel is the user's; a virtual cancel outside any transaction is an
@@ -578,6 +637,7 @@ export type CancelKind = "user" | "expired" | "remainder"
  */
 export function cancelKindOf(op: OpView | undefined): CancelKind {
   if (!op || op.type !== 2 || !opIsVirtual(op)) return "user"
+  if (isBuybackOrderCancel(op)) return "buyback"
   return outsideTransaction(op) ? "expired" : "remainder"
 }
 
@@ -637,8 +697,11 @@ function returnedAmount(op: MaybeOp): Amount | null {
 /** op 1 limit_order_create: sell/receive, implied price, fill-or-kill, and chain auto-placement (on_fill). */
 export function limitOrderCreateBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
   const auto = isAutoOnFillOrder(op)
+  const buyback = isBuybackOrderCreate(op)
   const vars = { who: whoBit(body.seller), sell: moneyBits(body.amount_to_sell), receive: moneyBits(body.min_to_receive) }
-  const head = action
+  const head = buyback
+    ? phrase("Maintenance buyback: chain placed an order for {who} to sell {sell} for at least {receive}", vars)
+    : action
     ? auto
       ? phrase("Chain auto-placed an on_fill order for {who}: sell {sell} for at least {receive}", vars)
       : phrase("{who} placed a limit order: sell {sell} for at least {receive}", vars)
@@ -657,7 +720,9 @@ export function limitOrderCancelBits(body: Record<string, unknown>, op: MaybeOp,
   const kind = cancelKindOf(op)
   const vars = { who: whoBit(body.fee_paying_account), order: whoBit(body.order) }
   let head: SummaryBit[]
-  if (kind === "expired") {
+  if (kind === "buyback") {
+    head = phrase("Maintenance buyback order {order} cancelled by chain", vars)
+  } else if (kind === "expired") {
     head = action
       ? phrase("Order {order} expired and was cancelled by chain", vars)
       : phrase("Order {order} expired, cancelled by chain", vars)
@@ -899,8 +964,8 @@ export function proposalDeleteKindOf(op: MaybeOp): ProposalDeleteKind {
 export function proposalDeleteBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
   const kind = proposalDeleteKindOf(op)
   const vars = { who: whoBit(body.fee_paying_account), proposal: whoBit(body.proposal) }
-  if (kind === "expired") return phrase("Proposal {proposal} expired, deleted by chain", vars)
-  if (kind === "executed") return phrase("Proposal {proposal} executed, deleted by chain", vars)
+  // A virtual proposal_delete is a proposal_delete that another proposal contained; it runs when that proposal executes.
+  if (kind === "expired" || kind === "executed") return phrase("Proposal {proposal} deleted by another executed proposal", vars)
   return action
     ? phrase("{who} deleted proposal {id}", { who: vars.who, id: vars.proposal })
     : phrase("Delete proposal {id}", { id: vars.proposal })
@@ -975,12 +1040,14 @@ export function workerCreateBits(body: Record<string, unknown>, action: boolean)
   return joinDetails(bits, details)
 }
 
-/** op 42 asset_settle_cancel: always a chain action when a delayed settlement expires unfilled. */
-export function settleCancelBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+/**
+ * op 42 asset_settle_cancel: always a chain action. The chain cancels a delayed force settlement not only when it
+ * expires unfilled, but also on global settlement, a missing feed, disabled force settlement, dust amounts, no
+ * debt position to settle against, or when filling it would cause a black swan.
+ */
+export function settleCancelBits(body: Record<string, unknown>, _action: boolean): SummaryBit[] {
   const vars = { settlement: objectBit(body.settlement, ""), amount: moneyBits(body.amount), account: whoBit(body.account) }
-  return action
-    ? phrase("Settlement {settlement} expired unfilled; chain returned {amount} to {account}", vars)
-    : phrase("Settlement {settlement} expired, returned {amount} to {account}", vars)
+  return phrase("Force settlement {settlement} cancelled by chain, returned {amount} to {account}", vars)
 }
 
 /** op 52 htlc_extend. */
@@ -1160,7 +1227,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
       return phrase("Bid {collateral} collateral for {debt} debt", { collateral: moneyBits(body.additional_collateral), debt: moneyBits(body.debt_covered) })
     }
     case 46:
-      return phrase("Execute bid: {collateral} collateral for {debt} debt", { collateral: moneyBits(body.collateral), debt: moneyBits(body.debt) })
+      return executeBidBits(body)
     case 47:
       return phrase("Claim {amount} from fee pool of {asset}", { amount: moneyBits(body.amount_to_claim), asset: whoBit(body.asset_id) })
     case 48:
@@ -1170,16 +1237,11 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 50:
       return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(body.redeemer), htlc: objectBit(body.htlc_id, "") })
     case 51:
-      return phrase("HTLC {htlc} redeemed: {amount} from {from} to {to}", {
-        htlc: objectBit(body.htlc_id, ""),
-        amount: moneyBits(body.amount),
-        from: whoBit(body.from),
-        to: whoBit(body.to),
-      })
+      return htlcRedeemedBits(body)
     case 52:
       return htlcExtendBits(body, false)
     case 53:
-      return phrase("Refund HTLC {htlc} ({amount}) to {to}", { htlc: objectBit(body.htlc_id, ""), amount: moneyBits(body.htlc_amount ?? body.amount), to: whoBit(body.to) })
+      return htlcRefundBits(body)
     case 57:
       return phrase("Lock {amount} as {lock}", { amount: moneyBits(body.amount), lock: lockLabel(body.target_type) })
     case 58:
@@ -1228,9 +1290,9 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 72:
       return phrase("Borrow {amount} against {collateral} from {offer}", { amount: moneyBits(body.borrow_amount), collateral: moneyBits(body.collateral), offer: objectBit(body.offer_id, "offer") })
     case 73:
-      return creditRepayBits(body, false)
+      return creditRepayBits(body, false, isAutoRepayAtExpiry(op))
     case 74:
-      return phrase("Credit deal expired {id}", { id: objectBit(body.deal_id, "") })
+      return creditDealExpiredBits(body)
     case 75:
       return poolUpdateBits(body, false)
     case 76:
@@ -1249,6 +1311,75 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
 function genericOrLabel(type: number, body: Record<string, unknown>): SummaryBit[] {
   const bits = genericSummaryBits(body)
   return bits.length ? bits : [opLabel(type)]
+}
+
+
+/** Deal id of an expired credit deal: the deal object is deleted, so show it as plain text instead of a dead link. */
+function deletedDealBit(value: unknown): SummaryBit {
+  return typeof value === "string" && value ? { kind: "mono", text: value } : ""
+}
+
+/**
+ * op 74 credit_deal_expired: the deal reached its latest repayment time without being fully repaid, so the chain
+ * deleted it and handed its collateral to the credit offer owner.
+ */
+export function creditDealExpiredBits(body: Record<string, unknown>): SummaryBit[] {
+  const vars = {
+    deal: deletedDealBit(body.deal_id),
+    borrower: whoBit(body.borrower),
+    unpaid: moneyBits(body.unpaid_amount),
+    collateral: moneyBits(body.collateral),
+    owner: whoBit(body.offer_owner),
+    offer: objectBit(body.offer_id, ""),
+  }
+  const head = phrase(
+    "Credit deal {deal} expired without full repayment: {borrower} still owed {unpaid}; collateral {collateral} transferred to lender {owner}",
+    vars,
+  )
+  return vars.offer ? [...head, ...phrase(" · offer {offer}", { offer: vars.offer })] : head
+}
+
+/** op 46 execute_bid: a collateral bid won at the revival of a globally settled asset and became a debt position. */
+export function executeBidBits(body: Record<string, unknown>): SummaryBit[] {
+  return phrase("Bid executed for {who}: took over {debt} debt with {collateral} collateral, forming a debt position", {
+    who: whoBit(body.bidder),
+    debt: moneyBits(body.debt),
+    collateral: moneyBits(body.collateral),
+  })
+}
+
+/** op 51 htlc_redeemed: the HTLC paid `to`; mention the redeemer when someone else revealed the preimage. */
+export function htlcRedeemedBits(body: Record<string, unknown>): SummaryBit[] {
+  const vars = {
+    htlc: objectBit(body.htlc_id, ""),
+    amount: moneyBits(body.amount),
+    from: whoBit(body.from),
+    to: whoBit(body.to),
+    redeemer: whoBit(body.redeemer),
+  }
+  const head = phrase("HTLC {htlc} redeemed: {amount} from {from} to {to}", vars)
+  if (typeof body.redeemer === "string" && body.redeemer && body.redeemer !== body.to) {
+    return [...head, ...phrase(" · redeemed by {redeemer}", { redeemer: vars.redeemer })]
+  }
+  return head
+}
+
+/** op 53 htlc_refund: the expired HTLC returned its funds to `to`, the original sender. */
+export function htlcRefundBits(body: Record<string, unknown>, action = false): SummaryBit[] {
+  const vars = {
+    htlc: objectBit(body.htlc_id, ""),
+    amount: moneyBits(body.htlc_amount ?? body.amount),
+    to: whoBit(body.to),
+    recipient: whoBit(body.original_htlc_recipient),
+  }
+  const head = action
+    ? phrase("HTLC {htlc} refunded ({amount}) to {to}", vars)
+    : phrase("Refund HTLC {htlc} ({amount}) to {to}", vars)
+  const recipient = body.original_htlc_recipient
+  if (typeof recipient === "string" && recipient && recipient !== body.to) {
+    return [...head, ...phrase(" · original recipient {recipient}", { recipient: vars.recipient })]
+  }
+  return head
 }
 
 /**

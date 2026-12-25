@@ -7,6 +7,11 @@ import {
   collateralBidRefund,
   coreAmount,
   creditRepayBits,
+  creditDealExpiredBits,
+  executeBidBits,
+  htlcRedeemedBits,
+  htlcRefundBits,
+  isAutoRepayAtExpiry,
   flashRepayBits,
   limitOrderUpdateDetailBits,
   limitOrderCreateBits,
@@ -213,7 +218,7 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
       return phrase("{who} bid {collateral} collateral for {debt} debt", { who: whoBit(b.bidder), collateral: moneyBits(b.additional_collateral), debt: moneyBits(b.debt_covered) })
     }
     case 46:
-      return phrase("Bid executed for {who}: {collateral} collateral for {debt} debt", { who: whoBit(b.bidder), collateral: moneyBits(b.collateral), debt: moneyBits(b.debt) })
+      return executeBidBits(b)
     case 47:
       return phrase("{who} claimed {amount} from the fee pool of {asset}", { who: whoBit(b.issuer), amount: moneyBits(b.amount_to_claim), asset: whoBit(b.asset_id) })
     case 48:
@@ -227,16 +232,11 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
     case 50:
       return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(b.redeemer), htlc: objectBit(b.htlc_id, "") })
     case 51:
-      return phrase("HTLC {htlc} redeemed: {amount} from {from} to {to}", {
-        htlc: objectBit(b.htlc_id, ""),
-        amount: moneyBits(b.amount),
-        from: whoBit(b.from),
-        to: whoBit(b.to),
-      })
+      return htlcRedeemedBits(b)
     case 52:
       return htlcExtendBits(b, true)
     case 53:
-      return phrase("HTLC {htlc} refunded ({amount}) to {to}", { htlc: objectBit(b.htlc_id, ""), amount: moneyBits(b.htlc_amount ?? b.amount), to: whoBit(b.to) })
+      return htlcRefundBits(b, true)
     case 57:
       return phrase("{who} locked {amount} as {lock}", { who: whoBit(b.account), amount: moneyBits(b.amount), lock: lockText(b.target_type) })
     case 58:
@@ -306,9 +306,9 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         offer: objectBit(b.offer_id, "offer"),
       })
     case 73:
-      return creditRepayReturnedBits(creditRepayBits(b, true), op)
+      return creditRepayReturnedBits(creditRepayBits(b, true, isAutoRepayAtExpiry(op)), op)
     case 74:
-      return phrase("Credit deal {id} expired", { id: objectBit(b.deal_id, "") })
+      return creditDealExpiredBits(b)
     case 75:
       return poolUpdateBits(b, true)
     case 76:

@@ -29,7 +29,7 @@ import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signat
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { opPath } from "../lib/oploc.ts"
-import { asAmount, asPositiveAmount, type OpView } from "../lib/ops.ts"
+import { asAmount, asPositiveAmount, isZeroFeeVirtualOp, type OpView } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
 import { linkClass } from "../lib/utils.ts"
@@ -785,10 +785,10 @@ function OperationPanel({
                 <KeyValue
                   rows={[
                     { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} /> },
-                    { label: "Fee payer", hint: "The account charged the fee for this operation.", value: <AccountLink id={op.feePayer} /> },
+                    { label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer", hint: isZeroFeeVirtualOp(op) ? "The account this virtual operation is recorded for. Virtual operations with no fee have no fee payer." : "The account charged the fee for this operation.", value: <AccountLink id={op.feePayer} /> },
                     {
-                      label: "Fee",
-                      hint: "The fee charged for this operation.",
+                      label: op.type === 4 ? "Market fee" : "Fee",
+                      hint: op.type === 4 ? "The market fee taken from the amount received by this fill." : "The fee charged for this operation.",
                       value: (
                         <AmountView
                           value={op.fee}
