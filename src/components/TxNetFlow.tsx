@@ -1,5 +1,6 @@
 import { AccountLink, AmountView, AssetLink, DirArrow, IdLink, KeyValue, Panel } from "./widgets.tsx"
-import { computeNetFlows, totalsToAmounts, type AssetTotals } from "../lib/netflow.ts"
+import { computeNetFlows, totalsToAmounts, type AssetTotals, type NetFlowResult } from "../lib/netflow.ts"
+import { useMemo } from "react"
 import type { Amount } from "../lib/directory.ts"
 import { opLabel } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
@@ -29,9 +30,11 @@ function list(map: AssetTotals): Amount[] {
   return totalsToAmounts(map)
 }
 
-export function TxNetFlow({ ops }: { ops: OpView[] }) {
+export function TxNetFlow({ ops, result: given }: { ops: OpView[]; result?: NetFlowResult }) {
   const { t } = useI18n()
-  const result = computeNetFlows(ops)
+  // The transaction page computes the net flows once (for the tab badge) and passes them in.
+  const computed = useMemo(() => given ?? computeNetFlows(ops), [given, ops])
+  const result = computed
   if (!result.accounts.length) return null
   return (
     <>

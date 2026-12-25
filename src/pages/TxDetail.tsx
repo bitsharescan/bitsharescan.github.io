@@ -23,6 +23,7 @@ import {
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
 import { TxNetFlow } from "../components/TxNetFlow.tsx"
 import { blockFeeText, feeTotalsForOps, fetchDynamic } from "../lib/chain.ts"
+import { computeNetFlows } from "../lib/netflow.ts"
 import { db } from "../lib/node.ts"
 import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signatures.ts"
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
@@ -50,12 +51,12 @@ type SignedTx = {
   [key: string]: unknown
 }
 
-const TX_TABS = ["overview", "raw"] as const
+const TX_TABS = ["overview", "flows", "ops", "raw"] as const
 
 export default function TxDetail() {
   const { id = "" } = useParams()
   const trxId = decodeURIComponent(id).replace(/^0x/i, "").toLowerCase()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const shortId = shortHash(trxId, 8, 4)
   const [tab, setTab] = useUrlState<(typeof TX_TABS)[number]>("tab", "overview", TX_TABS)
   useTitle(`${t("Transaction")} ${shortId}`)
@@ -148,6 +149,17 @@ export default function TxDetail() {
         }
       : { unavailable: t("The raw transaction is not available from the node, so its serialized hex cannot be requested.") }
     : undefined
+  // Net fund changes are computed once here: the count feeds the "Fund changes" tab badge and the result is
+  // handed to TxNetFlow, so the flows tab does not recompute it.
+  const netFlow = useMemo(() => (data ? computeNetFlows(data.ops) : null), [data])
+  const showFlows = Boolean(
+    data && netFlow && !(allTransfers && data.ops.length === 1) && netFlow.accounts.length > 0,
+  )
+  // "Fund changes" already names the flash-loan fund operations elsewhere (translated as pool fund changes),
+  // so the tab uses its own key for Chinese and the plain English label otherwise.
+  const flowsLabel = lang === "zh" || lang === "zh-TW" ? t("Transaction fund changes") : "Fund changes"
+  // A link to ?tab=flows on a transaction without fund changes falls back to Overview.
+  const activeTab = tab === "flows" && !showFlows ? "overview" : tab
   const usdHint = data
     ? [t("Estimate at the current BTS price"), priceHint(data.quote, t) || data.quote.source].filter(Boolean).join(" · ")
     : t("Estimate at the current BTS price")
@@ -168,9 +180,23 @@ export default function TxDetail() {
       {query.loading ? <LoadingBlock lines={8} /> : null}
       {query.error ? <ErrorBox message={query.error} onRetry={query.reload} /> : null}
       {data && first ? (
-        <Tabs value={tab} onValueChange={(next) => setTab(next as (typeof TX_TABS)[number])}>
+        <Tabs value={activeTab} onValueChange={(next) => setTab(next as (typeof TX_TABS)[number])}>
           <TabsList className="mb-4 flex-wrap gap-1.5 px-0 py-1">
             <TabsTrigger value="overview" className={RAW_TAB_PILL}>{t("Overview")}</TabsTrigger>
+            {showFlows && netFlow ? (
+              <TabsTrigger value="flows" className={`${RAW_TAB_PILL} group`} data-tx-tab="flows">
+                <span className="inline-flex items-center gap-1.5">
+                  {flowsLabel}
+                  <TabCount n={netFlow.accounts.length} />
+                </span>
+              </TabsTrigger>
+            ) : null}
+            <TabsTrigger value="ops" className={`${RAW_TAB_PILL} group`} data-tx-tab="ops">
+              <span className="inline-flex items-center gap-1.5">
+                {t("Operations")}
+                <TabCount n={data.ops.length} />
+              </span>
+            </TabsTrigger>
             <TabsTrigger value="raw" className={RAW_TAB_PILL}>{t("Raw / JSON")}</TabsTrigger>
           </TabsList>
           <TabsContent value="raw" className="pt-0">
@@ -184,21 +210,6 @@ export default function TxDetail() {
             </Panel>
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
-          {allTransfers && !multiOp ? (
-            <Panel title="Transaction Action" className="mb-4">
-              <ul className="divide-y divide-line" data-tx-action-overview="">
-                {data.ops.map((op, index) => (
-                  <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
-                    <span className="min-w-0 flex-1 break-words">
-                      <OpAction op={op} btsUsd={btsUsd} usdHint={usdHint} />
-                    </span>
-                    {data.ops.length > 1 ? <span className="text-xs text-muted">#{index}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          ) : null}
           <Panel className="mb-4">
             <KeyValue
               rows={[
@@ -272,69 +283,37 @@ export default function TxDetail() {
                 },
               ]}
             />
-            {multiOp ? (
+            {multiOp || !allTransfers ? (
               <div className="grid gap-1 border-t border-line px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4" data-tx-actions-inline="">
                 <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
                   <span>{t("Transaction Action")}</span>
                   <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink" data-op-count="">{data.ops.length}</span>
                 </div>
-                <OpScrollBox label={t("Transaction Action")}>
-                  <ul className="divide-y divide-line">
-                    {data.ops.map((op, index) => (
-                      <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
-                        <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
-                        <span className="min-w-0 flex-1 break-words">
-                          {allTransfers ? <OpAction op={op} btsUsd={btsUsd} usdHint={usdHint} /> : <OpAction op={op} compact />}
-                        </span>
-                        <span className="text-xs text-muted">#{index}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </OpScrollBox>
-              </div>
-            ) : null}
-          </Panel>
-          {!(allTransfers && data.ops.length === 1) ? <TxNetFlow ops={data.ops} /> : null}
-          {!allTransfers && !multiOp ? (
-            <Panel title="Transaction Action" className="mb-4">
-              <ul className="divide-y divide-line">
-                {data.ops.map((op, index) => (
-                  <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
-                    <span className="min-w-0 flex-1 break-words"><OpAction op={op} compact /></span>
-                    {data.ops.length > 1 ? <span className="text-xs text-muted">#{index}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          ) : null}
-          {multiOp ? (
-            <Panel
-              title={
-                <span className="inline-flex items-center gap-2">
-                  {t("Operations")}
-                  <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink">{data.ops.length}</span>
-                </span>
-              }
-              className="mb-4"
-            >
-              <div className="p-3">
-                <OpScrollBox label={t("Operations")}>
-                  <div className="space-y-3 p-3" data-op-details="">
-                    {data.ops.map((op, index) => (
-                      <OperationPanel key={op.key} op={op} index={index} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
-                    ))}
+                {multiOp ? (
+                  <OpScrollBox label={t("Transaction Action")}>
+                    <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+                  </OpScrollBox>
+                ) : (
+                  <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
+                    <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
                   </div>
-                </OpScrollBox>
+                )}
               </div>
-            </Panel>
-          ) : (
-          <div className="space-y-4">
-            {data.ops.map((op, index) => (
-              <OperationPanel key={op.key} op={op} index={index} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
-            ))}
-          </div>
-          )}
+            ) : (
+              // A single transfer: the action sentence sits in its own row of the same card.
+              <div className="border-t border-line" data-tx-actions-inline="" data-tx-action-overview="">
+                <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
+              </div>
+            )}
+          </Panel>
+          </TabsContent>
+          {showFlows && netFlow ? (
+            <TabsContent value="flows" className="pt-0">
+              <TxNetFlow ops={data.ops} result={netFlow} />
+            </TabsContent>
+          ) : null}
+          <TabsContent value="ops" className="pt-0">
+            <OperationList key={trxId} ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
           </TabsContent>
         </Tabs>
       ) : null}
@@ -451,9 +430,114 @@ function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx })
 }
 
 
+const TAB_COUNT_PILL =
+  "rounded-full border border-line bg-chip px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink group-data-[state=active]:border-white/40 group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white"
+
+/** Small count badge inside a tab pill. */
+function TabCount({ n }: { n: number }) {
+  return (
+    <span className={TAB_COUNT_PILL} data-tab-count="">
+      {formatInt(n)}
+    </span>
+  )
+}
+
+/** The "Transaction Action" rows shown inside the main transaction card. */
+function ActionList({
+  ops,
+  allTransfers,
+  btsUsd,
+  usdHint,
+  boxed = false,
+}: {
+  ops: OpView[]
+  allTransfers: boolean
+  btsUsd: number | null
+  usdHint: string
+  boxed?: boolean
+}) {
+  return (
+    <ul className="divide-y divide-line">
+      {ops.map((op, index) => (
+        <li
+          key={op.key}
+          className={`flex flex-wrap items-start gap-x-3 gap-y-1 text-sm ${boxed ? "px-3 py-2.5" : "px-4 py-3"}`}
+        >
+          <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
+          <span className="min-w-0 flex-1 break-words">
+            {allTransfers ? <OpAction op={op} btsUsd={btsUsd} usdHint={usdHint} /> : <OpAction op={op} compact />}
+          </span>
+          {ops.length > 1 ? <span className="text-xs text-muted">#{index}</span> : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const OPS_PAGE = 50
+
+/**
+ * Operation detail cards of the Operations tab. Transactions can bundle hundreds of operations, so only the
+ * first 50 are rendered at first; "Show more" adds 50 at a time and "Show all" renders the rest at once.
+ */
+function OperationList({
+  ops,
+  allTransfers,
+  btsUsd,
+  usdHint,
+}: {
+  ops: OpView[]
+  allTransfers: boolean
+  btsUsd: number | null
+  usdHint: string
+}) {
+  const { t } = useI18n()
+  const [shown, setShown] = useState(OPS_PAGE)
+  const visible = ops.length > OPS_PAGE ? ops.slice(0, shown) : ops
+  const remaining = ops.length - visible.length
+  return (
+    <div>
+      {ops.length > 1 ? (
+        <div className="mb-3 flex items-center gap-2 text-sm font-medium text-ink">
+          {t("Operations")}
+          <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink">{formatInt(ops.length)}</span>
+        </div>
+      ) : null}
+      <div className="space-y-4" data-op-details="">
+        {visible.map((op, index) => (
+          <OperationPanel key={op.key} op={op} index={index} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
+        ))}
+      </div>
+      {remaining > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2" data-ops-more="">
+          <span className="text-xs text-muted">
+            {t("Showing {shown} of {total}", { shown: formatInt(visible.length), total: formatInt(ops.length) })}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShown((n) => Math.min(ops.length, n + OPS_PAGE))}
+            className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-link hover:bg-line/40"
+          >
+            {t("Show more")}
+          </button>
+          {remaining > OPS_PAGE ? (
+            <button
+              type="button"
+              onClick={() => setShown(ops.length)}
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-link hover:bg-line/40"
+            >
+              {t("Show all {n}", { n: formatInt(ops.length) })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /**
  * Etherscan keeps a long list of token transfers inside the transaction details card, in a column that
- * scrolls once it passes 480px, with a "Scroll for more" hint under it. Used for transactions with several operations.
+ * scrolls once it passes 300px, with a "Scroll for more" hint under it. Used for transactions with several operations.
  */
 function OpScrollBox({ children, label }: { children: ReactNode; label: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -480,7 +564,7 @@ function OpScrollBox({ children, label }: { children: ReactNode; label: string }
         aria-label={label}
         tabIndex={0}
         data-op-scroll=""
-        className="max-h-[480px] overflow-y-auto overscroll-contain rounded-lg border border-line bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-link/40"
+        className="max-h-[300px] overflow-y-auto overscroll-contain rounded-lg border border-line bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-link/40"
       >
         {children}
       </div>

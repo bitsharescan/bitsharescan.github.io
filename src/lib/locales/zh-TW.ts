@@ -2620,4 +2620,6 @@ export const zhTW: Record<string, string> = {
   "{from} moved {amount} into {n} confidential output": "{from} 將 {amount} 轉入 {n} 個隱私輸出",
   "{to} received {amount} from {n} confidential input": "{to} 從 {n} 個隱私輸入中收到 {amount}",
   "Fee-paying account; for virtual operations, the account the chain acted for": "手續費支付帳戶；虛擬操作則為鏈上代為執行的帳戶",
+  "Transaction fund changes": "資金變動",
+  "Showing {shown} of {total}": "顯示 {shown} / {total} 個操作",
 }

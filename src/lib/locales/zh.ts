@@ -2620,4 +2620,6 @@ export const zh: Record<string, string> = {
   "{from} moved {amount} into {n} confidential output": "{from} 将 {amount} 转入 {n} 个隐私输出",
   "{to} received {amount} from {n} confidential input": "{to} 从 {n} 个隐私输入中收到 {amount}",
   "Fee-paying account; for virtual operations, the account the chain acted for": "手续费支付账户；虚拟操作则为链上代为执行的账户",
+  "Transaction fund changes": "资金变动",
+  "Showing {shown} of {total}": "显示 {shown} / {total} 个操作",
 }
