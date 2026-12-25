@@ -1,6 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, SummaryBits, TypeBadge } from "../components/widgets.tsx"
+import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, SummaryBits, TxLink, TypeBadge } from "../components/widgets.tsx"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
 import { MultiSeriesChart } from "../components/MultiSeriesChart.tsx"
 import { countPoolSwaps, estimatePoolTvls, fetchAllPools, fetchPool, fetchPoolActivity, fetchPoolHistoryPage, poolFeeYield, type PoolHistoryKind, poolPrice, poolTvlBts, poolVolumeBts, type Pool, type PoolActivity } from "../lib/defi.ts"
@@ -11,6 +11,7 @@ import { opSummaryBits } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
 import type { PoolEvent } from "../lib/defi.ts"
 import { linkClass } from "../lib/utils.ts"
+import { txPath } from "../lib/txid.ts"
 import { db } from "../lib/node.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -127,9 +128,10 @@ export default function PoolDetail() {
             {history.error ? <div className="p-4"><ErrorBox message={history.error} onRetry={history.reload} /></div> : null}
             {history.data?.events.length ? (
               <TableScroll>
-                <table className="w-full min-w-[720px] text-start text-sm" data-pool-history="">
+                <table className="w-full min-w-[860px] text-start text-sm" data-pool-history="">
                   <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
                     <tr>
+                      <th className="px-4 py-2.5 font-medium">{t("Txn")}</th>
                       <th className="px-4 py-2.5 font-medium"><TimeHead /></th>
                       <th className="px-4 py-2.5 font-medium">{t("Type")}</th>
                       <th className="px-4 py-2.5 font-medium">{t("Account")}</th>
@@ -139,6 +141,15 @@ export default function PoolDetail() {
                   <tbody className="divide-y divide-line">
                     {history.data.events.map((event: PoolEvent) => (
                       <tr key={event.id} data-op-type={event.opType}>
+                        <td className="px-4 py-3" data-pool-txid="">
+                          {event.trxId ? (
+                            <TxLink id={event.trxId} to={txPath(event.trxId, { blockNum: event.blockNum ?? 0, trxInBlock: event.trxInBlock ?? 0 }, event.nodeTx)} />
+                          ) : event.id.startsWith("1.11.") ? (
+                            <Link className={`${linkClass} font-mono text-[13px]`} to={`/op/${event.id}`}>{event.id}</Link>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-muted"><TimeAgo time={event.time} /></td>
                         <td className="px-4 py-3"><TypeBadge type={event.opType} orderId={event.body.order_id} /></td>
                         <td className="px-4 py-3"><AccountLink id={typeof event.body.account === "string" ? event.body.account : ""} /></td>

@@ -1235,6 +1235,7 @@ export const zhTW: Record<string, string> = {
   "Click to switch between age and date time": "點擊切換「時間（相對）」與「日期時間」",
   "Switch between UTC and local time": "切換 UTC 與本地時間",
   "Date Time": "日期時間",
+  "Scroll for more": "向下捲動查看更多",
   "Transaction Action": "交易動作",
   "Transfer {amount} from {from} to {to}": "從 {from} 轉帳 {amount} 給 {to}",
   "{who} placed a limit order: sell {sell} for at least {receive}": "{who} 掛出限價單：賣出 {sell}，至少換得 {receive}",

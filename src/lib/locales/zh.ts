@@ -1233,6 +1233,7 @@ export const zh: Record<string, string> = {
   "Click to switch between age and date time": "点击切换“时间（相对）”与“日期时间”",
   "Switch between UTC and local time": "切换 UTC 与本地时间",
   "Date Time": "日期时间",
+  "Scroll for more": "向下滚动查看更多",
   "Transaction Action": "交易动作",
   "Transfer {amount} from {from} to {to}": "从 {from} 转账 {amount} 给 {to}",
   "{who} placed a limit order: sell {sell} for at least {receive}": "{who} 挂出限价单：卖出 {sell}，至少换得 {receive}",

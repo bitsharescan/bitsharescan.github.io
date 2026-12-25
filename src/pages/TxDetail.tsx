@@ -3,7 +3,7 @@ import { RawDataViewer, RAW_TAB_PILL, type RawSource } from "../components/RawDa
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { useUrlState } from "../hooks/useUrlState.ts"
 import { useParams, useSearchParams } from "react-router-dom"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FormatTime, HoverLabel, TimeDetail } from "../components/Now.tsx"
 import {
   AccountLink,
@@ -28,13 +28,14 @@ import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signat
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { opPath } from "../lib/oploc.ts"
-import { asAmount, asPositiveAmount } from "../lib/ops.ts"
+import { asAmount, asPositiveAmount, type OpView } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
 import { linkClass } from "../lib/utils.ts"
 import { Link } from "react-router-dom"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import type { ReactNode } from "react"
 
 const TRANSFER_OP = 0
 
@@ -97,6 +98,7 @@ export default function TxDetail() {
   const irreversible = Boolean(first && data && first.blockNum <= data.dgp.last_irreversible_block_num)
   const confirmations = first && data ? Math.max(0, data.dgp.head_block_number - first.blockNum) : 0
   const allTransfers = Boolean(data?.ops.length && data.ops.every((op) => op.type === TRANSFER_OP && !op.virtual))
+  const multiOp = (data?.ops.length ?? 0) > 1
   const btsUsd = data?.quote.price ?? null
   // Full raw transaction as the node returned it (ref_block_num, ref_block_prefix, expiration, operations,
   // extensions, signatures, operation_results). Falls back to the indexed operations when the node cannot
@@ -182,7 +184,7 @@ export default function TxDetail() {
             </Panel>
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
-          {allTransfers ? (
+          {allTransfers && !multiOp ? (
             <Panel title="Transaction Action" className="mb-4">
               <ul className="divide-y divide-line" data-tx-action-overview="">
                 {data.ops.map((op, index) => (
@@ -270,9 +272,30 @@ export default function TxDetail() {
                 },
               ]}
             />
+            {multiOp ? (
+              <div className="grid gap-1 border-t border-line px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4" data-tx-actions-inline="">
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+                  <span>{t("Transaction Action")}</span>
+                  <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink" data-op-count="">{data.ops.length}</span>
+                </div>
+                <OpScrollBox label={t("Transaction Action")}>
+                  <ul className="divide-y divide-line">
+                    {data.ops.map((op, index) => (
+                      <li key={op.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
+                        <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
+                        <span className="min-w-0 flex-1 break-words">
+                          {allTransfers ? <OpAction op={op} btsUsd={btsUsd} usdHint={usdHint} /> : <OpAction op={op} compact />}
+                        </span>
+                        <span className="text-xs text-muted">#{index}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </OpScrollBox>
+              </div>
+            ) : null}
           </Panel>
           {!(allTransfers && data.ops.length === 1) ? <TxNetFlow ops={data.ops} /> : null}
-          {!allTransfers ? (
+          {!allTransfers && !multiOp ? (
             <Panel title="Transaction Action" className="mb-4">
               <ul className="divide-y divide-line">
                 {data.ops.map((op, index) => (
@@ -285,46 +308,33 @@ export default function TxDetail() {
               </ul>
             </Panel>
           ) : null}
+          {multiOp ? (
+            <Panel
+              title={
+                <span className="inline-flex items-center gap-2">
+                  {t("Operations")}
+                  <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink">{data.ops.length}</span>
+                </span>
+              }
+              className="mb-4"
+            >
+              <div className="p-3">
+                <OpScrollBox label={t("Operations")}>
+                  <div className="space-y-3 p-3" data-op-details="">
+                    {data.ops.map((op, index) => (
+                      <OperationPanel key={op.key} op={op} index={index} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
+                    ))}
+                  </div>
+                </OpScrollBox>
+              </div>
+            </Panel>
+          ) : (
           <div className="space-y-4">
             {data.ops.map((op, index) => (
-              <Panel
-                key={op.key}
-                title={
-                  <span className="inline-flex items-center gap-2">
-                    {t("Operation {n}", { n: index })}
-                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
-                  </span>
-                }
-                extra={op.opId ? <Link to={opPath(op.opId, op.blockNum, op.nodeTx)} className={linkClass}>{op.opId}</Link> : null}
-              >
-                <KeyValue
-                  rows={[
-                    { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} /> },
-                    { label: "Fee payer", hint: "The account charged the fee for this operation.", value: <AccountLink id={op.feePayer} /> },
-                    {
-                      label: "Fee",
-                      hint: "The fee charged for this operation.",
-                      value: (
-                        <AmountView
-                          value={op.fee}
-                          usd={allTransfers ? btsUsd : null}
-                          usdHint={usdHint}
-                          minUsd={0.01}
-                        />
-                      ),
-                    },
-                    ...loanFeeRows(op.body),
-                  ]}
-                />
-                <details className="border-t border-line px-4 py-3 text-sm">
-                  <summary className="cursor-pointer font-medium text-link">{t("Decoded operation")}</summary>
-                  <div className="mt-3 font-mono text-xs">
-                    <JsonTree value={op.body} />
-                  </div>
-                </details>
-              </Panel>
+              <OperationPanel key={op.key} op={op} index={index} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
             ))}
           </div>
+          )}
           </TabsContent>
         </Tabs>
       ) : null}
@@ -437,6 +447,102 @@ function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx })
         </li>
       ) : null}
     </ul>
+  )
+}
+
+
+/**
+ * Etherscan keeps a long list of token transfers inside the transaction details card, in a column that
+ * scrolls once it passes 480px, with a "Scroll for more" hint under it. Used for transactions with several operations.
+ */
+function OpScrollBox({ children, label }: { children: ReactNode; label: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const { t } = useI18n()
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 4)
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
+    observer?.observe(el)
+    return () => {
+      el.removeEventListener("scroll", update)
+      observer?.disconnect()
+    }
+  }, [])
+  return (
+    <div className="min-w-0">
+      <div
+        ref={ref}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        data-op-scroll=""
+        className="max-h-[480px] overflow-y-auto overscroll-contain rounded-lg border border-line bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-link/40"
+      >
+        {children}
+      </div>
+      {more ? (
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-muted" data-scroll-more="">
+          <span aria-hidden="true">⌄</span> {t("Scroll for more")}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function OperationPanel({
+  op,
+  index,
+  allTransfers,
+  btsUsd,
+  usdHint,
+}: {
+  op: OpView
+  index: number
+  allTransfers: boolean
+  btsUsd: number | null
+  usdHint: string
+}) {
+  const { t } = useI18n()
+  return (
+    <Panel
+                title={
+                  <span className="inline-flex items-center gap-2">
+                    {t("Operation {n}", { n: index })}
+                    <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
+                  </span>
+                }
+                extra={op.opId ? <Link to={opPath(op.opId, op.blockNum, op.nodeTx)} className={linkClass}>{op.opId}</Link> : null}
+              >
+                <KeyValue
+                  rows={[
+                    { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} /> },
+                    { label: "Fee payer", hint: "The account charged the fee for this operation.", value: <AccountLink id={op.feePayer} /> },
+                    {
+                      label: "Fee",
+                      hint: "The fee charged for this operation.",
+                      value: (
+                        <AmountView
+                          value={op.fee}
+                          usd={allTransfers ? btsUsd : null}
+                          usdHint={usdHint}
+                          minUsd={0.01}
+                        />
+                      ),
+                    },
+                    ...loanFeeRows(op.body),
+                  ]}
+                />
+                <details className="border-t border-line px-4 py-3 text-sm">
+                  <summary className="cursor-pointer font-medium text-link">{t("Decoded operation")}</summary>
+                  <div className="mt-3 font-mono text-xs">
+                    <JsonTree value={op.body} />
+                  </div>
+                </details>
+              </Panel>
   )
 }
 

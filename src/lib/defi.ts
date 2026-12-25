@@ -7,6 +7,7 @@ import { asBig, parseChainTime, toFloat } from "./format.ts"
 import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
 import type { OpView } from "./ops.ts"
 import { db, hist } from "./node.ts"
+import { locKey, resolveTxIdsForLocations } from "./txid.ts"
 import { collectGroupedOps, collectGroupedPageAt, skipLeadingPartialTx } from "./txGroups.ts"
 
 export type Pool = {
@@ -93,6 +94,12 @@ export type PoolEvent = {
   body: Record<string, unknown>
   result: unknown
   resultWhich?: number
+  /** Transaction id. Elasticsearch stores it as block_data.trx_id; the node history API does not return it. */
+  trxId?: string
+  blockNum?: number
+  trxInBlock?: number
+  /** True when the id was computed from the node because the operation index was unavailable. */
+  nodeTx?: boolean
 }
 
 async function loadAll<T extends { id: string }>(method: string): Promise<T[]> {
@@ -395,7 +402,7 @@ export type PoolHistoryPage = {
 }
 
 function poolEventFromHistoryRow(row: Record<string, unknown>): PoolEvent {
-  const wrapped = row.op as { op?: [number, Record<string, unknown>]; result?: [number, unknown] } | undefined
+  const wrapped = row.op as { op?: [number, Record<string, unknown>]; result?: [number, unknown]; block_num?: number; trx_in_block?: number } | undefined
   return {
     id: String(row.id ?? ""),
     time: String(row.time ?? ""),
@@ -403,6 +410,24 @@ function poolEventFromHistoryRow(row: Record<string, unknown>): PoolEvent {
     body: wrapped?.op?.[1] ?? {},
     result: wrapped?.result?.[1],
     resultWhich: Number(wrapped?.result?.[0] ?? 0),
+    blockNum: Number(wrapped?.block_num ?? 0),
+    trxInBlock: Number(wrapped?.trx_in_block ?? 0),
+    nodeTx: true,
+  }
+}
+
+/** get_liquidity_pool_history has the block and transaction index but no transaction id; compute the ids from the node. */
+async function fillPoolEventTxIds(events: PoolEvent[]): Promise<void> {
+  const missing = events.filter((event) => !event.trxId && (event.blockNum ?? 0) > 0)
+  if (!missing.length) return
+  try {
+    const ids = await resolveTxIdsForLocations(missing.map((event) => ({ blockNum: event.blockNum ?? 0, trxInBlock: event.trxInBlock ?? 0 })))
+    for (const event of missing) {
+      const id = ids.get(locKey(event.blockNum ?? 0, event.trxInBlock ?? 0))
+      if (id) event.trxId = id
+    }
+  } catch {
+    /* rows still show, without a transaction link */
   }
 }
 
@@ -426,14 +451,18 @@ async function fetchPoolHistoryFromEs(id: string, page: number, pageSize: number
   }, (page - 1) * pageSize)
   const ops = dedupeOps((data.hits?.hits ?? []).map((hit, index) => toOpView(hit._source ?? {}, index)))
   await hydrateOps(ops)
-  const events = ops.map((op) => ({
+  const events: PoolEvent[] = ops.map((op) => ({
     id: op.opId || op.key,
     time: op.time,
     opType: op.type,
     body: op.body,
     result: op.result?.data,
     resultWhich: op.result?.which ?? 0,
+    trxId: op.trxId || undefined,
+    blockNum: op.blockNum,
+    trxInBlock: op.trxInBlock,
   }))
+  await fillPoolEventTxIds(events)
   const total = esTotal(data).value
   return { events, total, hasNext: page * pageSize < total, source: "es" }
 }
@@ -484,7 +513,7 @@ async function fetchPoolHistoryFromNode(id: string, page: number, pageSize: numb
       if (amount && typeof amount === "object" && typeof amount.asset_id === "string") assets.add(amount.asset_id)
     }
   }
-  await Promise.all([resolveAccounts([...accounts]), resolveAssets([...assets])])
+  await Promise.all([resolveAccounts([...accounts]), resolveAssets([...assets]), fillPoolEventTxIds(events)])
   return {
     events,
     total: exhausted ? matched.length : null,
