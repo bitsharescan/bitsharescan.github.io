@@ -11,10 +11,11 @@ import { fetchDynamic } from "../lib/chain.ts"
 import { feeRatePercent, formatInt } from "../lib/format.ts"
 import { fetchOperation, OpLocationUnknown } from "../lib/history.ts"
 import { txPath } from "../lib/txid.ts"
-import { asAmount, asPositiveAmount, isZeroFeeVirtualOp } from "../lib/ops.ts"
+import { asAmount, asPositiveAmount, deletedObjectKeys, isZeroFeeVirtualOp } from "../lib/ops.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { BLIND_FEE_HINT, BlindFeePayerValue, isBlindFeeOp } from "../components/BlindFeePayer.tsx"
 
 
 /** op 74 credit_deal_expired: the parties, unpaid debt, seized collateral, offer and fee rate, as labeled rows. */
@@ -148,7 +149,8 @@ export default function OpDetail() {
               { label: "Summary", value: <OpSummary op={op} /> },
               {
                 label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer",
-                value: <AccountLink id={op.feePayer} />,
+                hint: isBlindFeeOp(op) ? BLIND_FEE_HINT : undefined,
+                value: <BlindFeePayerValue op={op} />,
               },
               { label: op.type === 4 ? "Market fee" : "Fee", value: <AmountView value={op.fee} /> },
               ...loanFeeRows(op.body),
@@ -165,7 +167,7 @@ export default function OpDetail() {
             ]}
           />
           <div className="border-t border-line px-4 py-4 font-mono text-xs">
-            <JsonTree value={op.body} />
+            <JsonTree value={op.body} plainKeys={deletedObjectKeys(op.type)} />
           </div>
         </Panel>
           </TabsContent>

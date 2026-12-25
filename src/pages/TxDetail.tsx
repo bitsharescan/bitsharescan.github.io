@@ -22,6 +22,7 @@ import {
 } from "../components/widgets.tsx"
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
 import { TxNetFlow } from "../components/TxNetFlow.tsx"
+import { BLIND_FEE_HINT, BlindFeePayerValue, isBlindFeeOp } from "../components/BlindFeePayer.tsx"
 import { blockFeeText, feeTotalsForOps, fetchDynamic } from "../lib/chain.ts"
 import { computeNetFlows, totalsToAmounts, type NetFlowResult } from "../lib/netflow.ts"
 import { db } from "../lib/node.ts"
@@ -29,7 +30,7 @@ import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signat
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { opPath } from "../lib/oploc.ts"
-import { asAmount, asPositiveAmount, isZeroFeeVirtualOp, type OpView } from "../lib/ops.ts"
+import { asAmount, asPositiveAmount, deletedObjectKeys, isZeroFeeVirtualOp, type OpView } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
 import { linkClass } from "../lib/utils.ts"
@@ -313,7 +314,7 @@ export default function TxDetail() {
             <div className="border-t border-line" data-tx-section="actions">
               <KeyValue
                 rows={[
-                  { label: "Fee payer", hint: "The account that paid the fee for this transaction.", value: <AccountLink id={first.feePayer} /> },
+                  { label: "Fee payer", hint: isBlindFeeOp(first) ? BLIND_FEE_HINT : "The account that paid the fee for this transaction.", value: <BlindFeePayerValue op={first} /> },
                 ]}
               />
               {allTransfers ? null : actionRow}
@@ -785,7 +786,7 @@ function OperationPanel({
                 <KeyValue
                   rows={[
                     { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} /> },
-                    { label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer", hint: isZeroFeeVirtualOp(op) ? "The account this virtual operation is recorded for. Virtual operations with no fee have no fee payer." : "The account charged the fee for this operation.", value: <AccountLink id={op.feePayer} /> },
+                    { label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer", hint: isBlindFeeOp(op) ? BLIND_FEE_HINT : isZeroFeeVirtualOp(op) ? "The account this virtual operation is recorded for. Virtual operations with no fee have no fee payer." : "The account charged the fee for this operation.", value: <BlindFeePayerValue op={op} /> },
                     {
                       label: op.type === 4 ? "Market fee" : "Fee",
                       hint: op.type === 4 ? "The market fee taken from the amount received by this fill." : "The fee charged for this operation.",
@@ -804,7 +805,7 @@ function OperationPanel({
                 <details className="border-t border-line px-4 py-3 text-sm">
                   <summary className="cursor-pointer font-medium text-link">{t("Decoded operation")}</summary>
                   <div className="mt-3 font-mono text-xs">
-                    <JsonTree value={op.body} />
+                    <JsonTree value={op.body} plainKeys={deletedObjectKeys(op.type)} />
                   </div>
                 </details>
               </Panel>

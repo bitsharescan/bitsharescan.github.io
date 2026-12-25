@@ -89,7 +89,7 @@ export const OPERATIONS: { slug: string; label: string; virtual?: boolean }[] = 
   { slug: "transfer_to_blind", label: "Transfer to Blind" },
   { slug: "blind_transfer", label: "Blind Transfer" },
   { slug: "transfer_from_blind", label: "Transfer from Blind" },
-  { slug: "asset_settle_cancel", label: "Settle Cancel", virtual: true },
+  { slug: "asset_settle_cancel", label: "Settlement Cancelled", virtual: true },
   { slug: "asset_claim_fees", label: "Claim Asset Fees" },
   { slug: "fba_distribute", label: "Fee-Backed Distribute", virtual: true },
   { slug: "bid_collateral", label: "Bid Collateral" },
@@ -121,7 +121,7 @@ export const OPERATIONS: { slug: string; label: string; virtual?: boolean }[] = 
   { slug: "credit_offer_update", label: "Credit Offer Update" },
   { slug: "credit_offer_accept", label: "Credit Offer Accept" },
   { slug: "credit_deal_repay", label: "Credit Deal Repay" },
-  { slug: "credit_deal_expired", label: "Credit Deal Expired", virtual: true },
+  { slug: "credit_deal_expired", label: "Credit Deal Default", virtual: true },
   { slug: "liquidity_pool_update", label: "Pool Update" },
   { slug: "credit_deal_update", label: "Credit Deal Update" },
   { slug: "limit_order_update", label: "Limit Order Update" },
@@ -443,6 +443,18 @@ export function objectBit(value: unknown, fallback: string): SummaryBit {
   return typeof value === "string" && value ? value : fallback
 }
 
+/**
+ * Object id of an object the operation itself removed (cancelled limit order 1.7.x, deleted withdraw permission 1.12.x,
+ * cancelled force settlement 1.4.x, redeemed/refunded HTLC 1.16.x, deleted pool 1.19.x, flash fund 1.20.x, credit offer
+ * 1.21.x, expired credit deal 1.22.x): shown as plain monospace text instead of a link to a page that no longer exists.
+ */
+export function deletedObjectBit(value: unknown, fallback = ""): SummaryBit {
+  return typeof value === "string" && value ? { kind: "mono", text: value } : fallback
+}
+
+/** The burn account (null-account): funds sent here can never be spent. */
+export const NULL_ACCOUNT = "1.2.3"
+
 
 export function flashRepayBits(body: Record<string, unknown>, withWho: boolean): SummaryBit[] {
   const fee = asPositiveAmount(body.fund_fee)
@@ -718,7 +730,7 @@ export function limitOrderCreateBits(body: Record<string, unknown>, op: MaybeOp,
 /** op 2 limit_order_cancel: user cancel, expired order, or remainder auto-cancelled inside a transaction. */
 export function limitOrderCancelBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
   const kind = cancelKindOf(op)
-  const vars = { who: whoBit(body.fee_paying_account), order: whoBit(body.order) }
+  const vars = { who: whoBit(body.fee_paying_account), order: deletedObjectBit(body.order) }
   let head: SummaryBit[]
   if (kind === "buyback") {
     head = phrase("Maintenance buyback order {order} cancelled by chain", vars)
@@ -915,6 +927,12 @@ export function witnessUpdateBits(body: Record<string, unknown>, action: boolean
   return joinDetails(bits, details)
 }
 
+/** Account approvals followed by the key approvals of the same proposal_update, when both are present. */
+function withKeys(accounts: SummaryBit[], keys: number): SummaryBit[] {
+  if (!keys) return accounts
+  return [...accounts, ", ", translate(keys === 1 ? "{n} key" : "{n} keys", { n: keys })]
+}
+
 /** op 23 proposal_update: approvals added and/or removed. */
 export function proposalUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
   const added = [...(Array.isArray(body.active_approvals_to_add) ? body.active_approvals_to_add : []), ...(Array.isArray(body.owner_approvals_to_add) ? body.owner_approvals_to_add : [])]
@@ -929,13 +947,13 @@ export function proposalUpdateBits(body: Record<string, unknown>, action: boolea
     parts.push(...bits)
   }
   if (added.length || keysAdded) {
-    const accounts = added.length ? listBits(added) : [translate(keysAdded === 1 ? "{n} key" : "{n} keys", { n: keysAdded })]
+    const accounts = added.length ? withKeys(listBits(added), keysAdded) : [translate(keysAdded === 1 ? "{n} key" : "{n} keys", { n: keysAdded })]
     push(action
       ? phrase("{who} approved proposal {proposal} ({accounts})", { who, proposal, accounts })
       : phrase("Approve proposal {proposal} ({accounts})", { proposal, accounts }))
   }
   if (removed.length || keysRemoved) {
-    const accounts = removed.length ? listBits(removed) : [translate(keysRemoved === 1 ? "{n} key" : "{n} keys", { n: keysRemoved })]
+    const accounts = removed.length ? withKeys(listBits(removed), keysRemoved) : [translate(keysRemoved === 1 ? "{n} key" : "{n} keys", { n: keysRemoved })]
     const lead = parts.length ? "" : null
     void lead
     push(action
@@ -981,7 +999,9 @@ export function withdrawPermissionBits(body: Record<string, unknown>, kind: "cre
     limit: moneyBits(body.withdrawal_limit),
     amount: moneyBits(body.amount_to_withdraw),
     period,
-    id: objectBit(body.permission_to_update ?? body.withdraw_permission ?? body.withdrawal_permission, ""),
+    id: kind === "delete"
+      ? deletedObjectBit(body.permission_to_update ?? body.withdraw_permission ?? body.withdrawal_permission)
+      : objectBit(body.permission_to_update ?? body.withdraw_permission ?? body.withdrawal_permission, ""),
   }
   if (kind === "claim") {
     return action
@@ -1046,7 +1066,7 @@ export function workerCreateBits(body: Record<string, unknown>, action: boolean)
  * debt position to settle against, or when filling it would cause a black swan.
  */
 export function settleCancelBits(body: Record<string, unknown>, _action: boolean): SummaryBit[] {
-  const vars = { settlement: objectBit(body.settlement, ""), amount: moneyBits(body.amount), account: whoBit(body.account) }
+  const vars = { settlement: deletedObjectBit(body.settlement), amount: moneyBits(body.amount), account: whoBit(body.account) }
   return phrase("Force settlement {settlement} cancelled by chain, returned {amount} to {account}", vars)
 }
 
@@ -1122,8 +1142,10 @@ export function creditRepayReturnedBits(bits: SummaryBit[], op: MaybeOp): Summar
 
 export function summarizeBits(type: number, body: Record<string, unknown>, op?: OpView): SummaryBit[] {
   switch (type) {
-    case 0:
-      return phrase("{amount} to {to}", { amount: moneyBits(body.amount), to: whoBit(body.to) })
+    case 0: {
+      const bits = phrase("{amount} to {to}", { amount: moneyBits(body.amount), to: whoBit(body.to) })
+      return body.to === NULL_ACCOUNT ? [...bits, ...phrase(" · burn", {})] : bits
+    }
     case 1:
       return limitOrderCreateBits(body, op, false)
     case 2:
@@ -1145,7 +1167,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 8:
       return phrase("{account} → {level}", { account: whoBit(body.account_to_upgrade), level: translate(body.upgrade_to_lifetime_member ? "lifetime" : "annual") })
     case 9:
-      return phrase("{account} transferred", { account: whoBit(body.account) })
+      return accountTransferBits(body, false)
     case 10:
       return phrase("Create asset {symbol}", { symbol: assetSymbolBit(body.symbol) })
     case 14:
@@ -1219,10 +1241,11 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 43:
       return phrase("Claim {amount} fees", { amount: moneyBits(body.amount_to_claim) })
     case 44:
-      return phrase("Fee-backed distribution {amount} to {who}", { amount: moneyBits(coreAmount(body.amount)), who: whoBit(body.account_id) })
+      return fbaDistributeBits(body)
     case 45: {
       const refund = collateralBidRefund(body)
       if (refund) return phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(body.bidder) })
+      if (isCollateralBidCancel(body)) return phrase("Cancel collateral bid by {who}", { who: whoBit(body.bidder) })
       if (!asAmount(body.additional_collateral) && !asAmount(body.debt_covered)) return genericOrLabel(type, body)
       return phrase("Bid {collateral} collateral for {debt} debt", { collateral: moneyBits(body.additional_collateral), debt: moneyBits(body.debt_covered) })
     }
@@ -1235,7 +1258,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 49:
       return phrase("HTLC {amount} to {to}", { amount: moneyBits(body.amount_to_transfer ?? body.amount), to: whoBit(body.to) })
     case 50:
-      return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(body.redeemer), htlc: objectBit(body.htlc_id, "") })
+      return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(body.redeemer), htlc: deletedObjectBit(body.htlc_id) })
     case 51:
       return htlcRedeemedBits(body)
     case 52:
@@ -1255,7 +1278,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
           : typeof body.share_asset_symbol === "string" ? phrase(" · share {symbol}", { symbol: assetSymbolBit(body.share_asset_symbol) }) : "",
       })
     case 60:
-      return phrase("Delete pool {pool}", { pool: objectBit(body.pool, "") })
+      return phrase("Delete pool {pool}", { pool: deletedObjectBit(body.pool) })
     case 61:
       return phrase("Deposit {a} and {b} into {pool}", { a: moneyBits(body.amount_a), b: moneyBits(body.amount_b), pool: objectBit(body.pool, "pool") })
     case 62:
@@ -1270,11 +1293,9 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 64:
       return phrase("Create flash fund {amount} · fee {fee}", { amount: namedAmountBits(body, "balance", "asset_type"), fee: feeRatePercent(body.fee_rate as number) })
     case 65:
-      return phrase("Delete flash fund {id}", { id: objectBit(body.fund_id, "") })
+      return phrase("Delete flash fund {id}", { id: deletedObjectBit(body.fund_id) })
     case 66:
-      return body.new_fee_rate != null
-        ? phrase("Update flash fund {id} · fee {fee}", { id: objectBit(body.fund_id, ""), fee: feeRatePercent(body.new_fee_rate as number) })
-        : phrase("Update flash fund {id}", { id: objectBit(body.fund_id, "") })
+      return sametFundUpdateBits(body, false)
     case 67:
       return phrase("Flash borrow {amount} from {fund}", { amount: moneyBits(body.borrow_amount), fund: objectBit(body.fund_id, "fund") })
     case 68:
@@ -1282,11 +1303,9 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 69:
       return phrase("Lend {amount} · rate {fee}", { amount: namedAmountBits(body, "balance", "asset_type"), fee: feeRatePercent(body.fee_rate as number) })
     case 70:
-      return phrase("Delete credit offer {id}", { id: objectBit(body.offer_id, "") })
+      return phrase("Delete credit offer {id}", { id: deletedObjectBit(body.offer_id) })
     case 71:
-      return body.fee_rate != null
-        ? phrase("Update credit offer {id} · rate {fee}", { id: objectBit(body.offer_id, ""), fee: feeRatePercent(body.fee_rate as number) })
-        : phrase("Update credit offer {id}", { id: objectBit(body.offer_id, "") })
+      return creditOfferUpdateBits(body, false)
     case 72:
       return phrase("Borrow {amount} against {collateral} from {offer}", { amount: moneyBits(body.borrow_amount), collateral: moneyBits(body.collateral), offer: objectBit(body.offer_id, "offer") })
     case 73:
@@ -1303,6 +1322,24 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
       if (!details.length) return bits
       return [...bits, { kind: "arrow" }, ...details]
     }
+    case 20:
+      return witnessCreateBits(body, false)
+    case 29:
+      return committeeCreateBits(body, false)
+    case 30:
+      return committeeUpdateBits(body, false)
+    case 31:
+      return globalParametersBits(body, false)
+    case 35:
+      return customOpBits(body, false)
+    case 36:
+      return assertBits(body, false)
+    case 54:
+      return customAuthorityBits(body, "create", false)
+    case 55:
+      return customAuthorityBits(body, "update", false)
+    case 56:
+      return customAuthorityBits(body, "delete", false)
     default:
       return genericOrLabel(type, body)
   }
@@ -1314,10 +1351,6 @@ function genericOrLabel(type: number, body: Record<string, unknown>): SummaryBit
 }
 
 
-/** Deal id of an expired credit deal: the deal object is deleted, so show it as plain text instead of a dead link. */
-function deletedDealBit(value: unknown): SummaryBit {
-  return typeof value === "string" && value ? { kind: "mono", text: value } : ""
-}
 
 /**
  * op 74 credit_deal_expired: the deal reached its latest repayment time without being fully repaid, so the chain
@@ -1325,7 +1358,7 @@ function deletedDealBit(value: unknown): SummaryBit {
  */
 export function creditDealExpiredBits(body: Record<string, unknown>): SummaryBit[] {
   const vars = {
-    deal: deletedDealBit(body.deal_id),
+    deal: deletedObjectBit(body.deal_id),
     borrower: whoBit(body.borrower),
     unpaid: moneyBits(body.unpaid_amount),
     collateral: moneyBits(body.collateral),
@@ -1351,7 +1384,7 @@ export function executeBidBits(body: Record<string, unknown>): SummaryBit[] {
 /** op 51 htlc_redeemed: the HTLC paid `to`; mention the redeemer when someone else revealed the preimage. */
 export function htlcRedeemedBits(body: Record<string, unknown>): SummaryBit[] {
   const vars = {
-    htlc: objectBit(body.htlc_id, ""),
+    htlc: deletedObjectBit(body.htlc_id),
     amount: moneyBits(body.amount),
     from: whoBit(body.from),
     to: whoBit(body.to),
@@ -1367,7 +1400,7 @@ export function htlcRedeemedBits(body: Record<string, unknown>): SummaryBit[] {
 /** op 53 htlc_refund: the expired HTLC returned its funds to `to`, the original sender. */
 export function htlcRefundBits(body: Record<string, unknown>, action = false): SummaryBit[] {
   const vars = {
-    htlc: objectBit(body.htlc_id, ""),
+    htlc: deletedObjectBit(body.htlc_id),
     amount: moneyBits(body.htlc_amount ?? body.amount),
     to: whoBit(body.to),
     recipient: whoBit(body.original_htlc_recipient),
@@ -1632,5 +1665,256 @@ export function fromSignedOp(
     feePayer: feePayerOf(type, body),
     fee: asAmount(body.fee) ?? undefined,
     body,
+  }
+}
+
+/** op 9 account_transfer: the account itself changes owner. */
+export function accountTransferBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { account: whoBit(body.account_id ?? body.account), owner: whoBit(body.new_owner) }
+  if (!vars.owner) return phrase("Transfer account {account}", vars)
+  return action
+    ? phrase("Account {account} transferred to new owner {owner}", vars)
+    : phrase("Transfer account {account} to new owner {owner}", vars)
+}
+
+/**
+ * op 45 bid_collateral with additional_collateral = 0 and debt_covered = 0: the bidder cancels their own collateral bid
+ * (the chain later refunds the collateral with a virtual bid_collateral that has debt_covered = 0).
+ */
+export function isCollateralBidCancel(body: Record<string, unknown>): boolean {
+  return isZeroAmount(body.additional_collateral) && isZeroAmount(body.debt_covered)
+}
+
+/** op 44 fba_distribute, naming the fee-backed asset accumulator (2.16.x) that paid it. */
+export function fbaDistributeBits(body: Record<string, unknown>): SummaryBit[] {
+  const vars = { amount: moneyBits(coreAmount(body.amount)), who: whoBit(body.account_id), fba: deletedObjectBit(body.fba_id) }
+  const head = phrase("Fee-backed distribution {amount} to {who}", vars)
+  return vars.fba ? [...head, ...phrase(" · from {fba}", { fba: vars.fba })] : head
+}
+
+function deltaDetail(delta: unknown): SummaryBit[] {
+  const sign = signOf(delta)
+  if (!sign) return []
+  const amount = moneyBits(absAmountOf(delta))
+  return sign > 0 ? phrase("added {amount}", { amount }) : phrase("withdrew {amount}", { amount })
+}
+
+/** op 66 samet_fund_update: balance added to / withdrawn from the fund, and the new fee rate. */
+export function sametFundUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.owner_account), id: objectBit(body.fund_id, "") }
+  const bits = action
+    ? phrase("{who} updated flash fund {id}", vars)
+    : phrase("Update flash fund {id}", vars)
+  const details: SummaryBit[][] = [deltaDetail(body.delta_amount)]
+  if (body.new_fee_rate != null) details.push(phrase("rate {fee}", { fee: feeRatePercent(body.new_fee_rate as number) }))
+  return joinDetails(bits, details)
+}
+
+/** op 71 credit_offer_update: balance added / withdrawn, new rate, and enabled / disabled state. */
+export function creditOfferUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.owner_account), id: objectBit(body.offer_id, "") }
+  const bits = action
+    ? phrase("{who} updated credit offer {id}", vars)
+    : phrase("Update credit offer {id}", vars)
+  const details: SummaryBit[][] = [deltaDetail(body.delta_amount)]
+  if (body.fee_rate != null) details.push(phrase("rate {fee}", { fee: feeRatePercent(body.fee_rate as number) }))
+  if (typeof body.enabled === "boolean") details.push([translate(body.enabled ? "Enabled" : "Disabled")])
+  return joinDetails(bits, details)
+}
+
+/** op 20 witness_create. */
+export function witnessCreateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.witness_account) }
+  const bits = action
+    ? phrase("{who} registered as a witness", vars)
+    : phrase("Create witness {who}", vars)
+  return typeof body.url === "string" && body.url ? joinDetails(bits, [[body.url]]) : bits
+}
+
+/** op 29 committee_member_create. */
+export function committeeCreateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.committee_member_account) }
+  const bits = action
+    ? phrase("{who} registered as a committee member", vars)
+    : phrase("Create committee member {who}", vars)
+  return typeof body.url === "string" && body.url ? joinDetails(bits, [[body.url]]) : bits
+}
+
+/** op 30 committee_member_update. */
+export function committeeUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.committee_member_account) }
+  const bits = action
+    ? phrase("{who} updated their committee member account", vars)
+    : phrase("Update committee member {who}", vars)
+  return typeof body.new_url === "string" && body.new_url ? joinDetails(bits, [phrase("new URL {url}", { url: body.new_url })]) : bits
+}
+
+/** op 31 committee_member_update_global_parameters: list the chain parameters the committee changed. */
+export function globalParametersBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const bits = action
+    ? phrase("Committee updated global chain parameters", {})
+    : phrase("Update global chain parameters", {})
+  const params = body.new_parameters && typeof body.new_parameters === "object" ? (body.new_parameters as Record<string, unknown>) : {}
+  const keys: string[] = []
+  for (const [key, value] of Object.entries(params)) {
+    if (key === "extensions") {
+      if (value && typeof value === "object" && !Array.isArray(value)) keys.push(...Object.keys(value))
+      else if (Array.isArray(value)) {
+        for (const item of value) {
+          if (Array.isArray(item) && item[1] && typeof item[1] === "object") keys.push(...Object.keys(item[1]))
+          else if (item && typeof item === "object" && !Array.isArray(item)) keys.push(...Object.keys(item))
+        }
+      }
+      continue
+    }
+    keys.push(key)
+  }
+  if (!keys.length) return bits
+  const shown = keys.slice(0, 8).map((key) => key.replaceAll("_", " "))
+  const more = keys.length - shown.length
+  const list = shown.join(", ") + (more > 0 ? ` +${more}` : "")
+  return joinDetails(bits, [phrase("{n} parameters: {list}", { n: String(keys.length), list })])
+}
+
+function hexBytes(value: unknown): Uint8Array | null {
+  if (typeof value !== "string" || value.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(value)) return null
+  const out = new Uint8Array(value.length / 2)
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16)
+  return out
+}
+
+/** Longest printable ASCII run in custom operation data, e.g. "cubwallet.grid.v1". */
+function readablePrefix(bytes: Uint8Array): string {
+  let best = ""
+  let bestTagged = ""
+  let run = ""
+  const consider = (value: string) => {
+    const text = value.trim()
+    if (text.length > best.length) best = text
+    // Prefer identifier-like labels (letters plus a dot, dash or underscore), e.g. "cubwallet.grid.v1".
+    if (/[A-Za-z]/.test(text) && /[._-]/.test(text) && !/^[0-9a-fA-F]+$/.test(text) && text.length > bestTagged.length) bestTagged = text
+  }
+  for (const byte of bytes) {
+    if (byte >= 0x20 && byte < 0x7f) {
+      run += String.fromCharCode(byte)
+    } else {
+      consider(run)
+      run = ""
+    }
+  }
+  consider(run)
+  if (bestTagged.length >= 4) return bestTagged.slice(0, 48)
+  // A bare hex digest is not a readable label.
+  if (/^[0-9a-fA-F]+$/.test(best)) return ""
+  return best.length >= 4 ? best.slice(0, 48) : ""
+}
+
+/** op 35 custom: custom id, payload size and a readable prefix of the payload. */
+export function customOpBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.payer), id: String(body.id ?? 0) }
+  const bits = action
+    ? phrase("{who} sent custom operation {id}", vars)
+    : phrase("Custom operation {id} by {who}", vars)
+  const details: SummaryBit[][] = []
+  const bytes = hexBytes(body.data)
+  if (bytes) {
+    details.push(phrase(bytes.length === 1 ? "{n} byte" : "{n} bytes", { n: String(bytes.length) }))
+    const prefix = readablePrefix(bytes)
+    if (prefix) details.push([{ kind: "mono", text: prefix }])
+  }
+  return joinDetails(bits, details)
+}
+
+function predicateCount(body: Record<string, unknown>): number {
+  if (Array.isArray(body.predicates_object)) return body.predicates_object.length
+  if (Array.isArray(body.predicates)) return body.predicates.length
+  if (typeof body.predicates === "string") {
+    try {
+      const parsed = JSON.parse(body.predicates)
+      return Array.isArray(parsed) ? parsed.length : 0
+    } catch {
+      return 0
+    }
+  }
+  return 0
+}
+
+/** op 36 assert: number of predicates that must hold. */
+export function assertBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const n = predicateCount(body)
+  const vars = { who: whoBit(body.fee_paying_account), n: String(n) }
+  if (action) {
+    return phrase(n === 1 ? "{who} asserted {n} condition" : "{who} asserted {n} conditions", vars)
+  }
+  return phrase(n === 1 ? "Assert {n} condition by {who}" : "Assert {n} conditions by {who}", vars)
+}
+
+function opTypeName(value: unknown): string {
+  const type = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : null
+  return type == null ? "" : opLabel(type)
+}
+
+/** op 54–56 custom authorities: the restricted operation type and whether the authority is enabled. */
+export function customAuthorityBits(body: Record<string, unknown>, kind: "create" | "update" | "delete", action: boolean): SummaryBit[] {
+  const who = whoBit(body.account)
+  const details: SummaryBit[][] = []
+  if (kind === "create") {
+    const target = opTypeName(body.operation_type)
+    const bits = action
+      ? phrase("{who} created a custom authority", { who })
+      : phrase("Create custom authority by {who}", { who })
+    if (target) details.push(phrase("for {op}", { op: target }))
+    if (typeof body.enabled === "boolean") details.push([translate(body.enabled ? "Enabled" : "Disabled")])
+    return joinDetails(bits, details)
+  }
+  if (kind === "update") {
+    const id = objectBit(body.authority_to_update, "")
+    const bits = action
+      ? phrase("{who} updated custom authority {id}", { who, id })
+      : phrase("Update custom authority {id}", { id })
+    if (typeof body.new_enabled === "boolean") details.push([translate(body.new_enabled ? "Enabled" : "Disabled")])
+    return joinDetails(bits, details)
+  }
+  const id = deletedObjectBit(body.authority_to_delete)
+  return action
+    ? phrase("{who} deleted custom authority {id}", { who, id })
+    : phrase("Delete custom authority {id}", { id })
+}
+
+/** op 40 blind_transfer: confidential inputs spent into confidential outputs (no public account moves funds). */
+export function blindTransferBits(body: Record<string, unknown>): SummaryBit[] {
+  const inputs = countOf(body.inputs)
+  const outputs = countOf(body.outputs)
+  const template = inputs === 1
+    ? outputs === 1 ? "Blind transfer · {inputs} input · {outputs} output" : "Blind transfer · {inputs} input · {outputs} outputs"
+    : outputs === 1 ? "Blind transfer · {inputs} inputs · {outputs} output" : "Blind transfer · {inputs} inputs · {outputs} outputs"
+  return phrase(template, { inputs: String(inputs), outputs: String(outputs) })
+}
+
+/** Body fields that name an object this operation removed; shown as plain text instead of a dead link. */
+export function deletedObjectKeys(type: number): ReadonlySet<string> | undefined {
+  switch (type) {
+    case 2:
+      return new Set(["order"])
+    case 28:
+      return new Set(["withdraw_permission", "permission_to_update", "withdrawal_permission"])
+    case 42:
+      return new Set(["settlement"])
+    case 50:
+    case 51:
+    case 53:
+      return new Set(["htlc_id"])
+    case 56:
+      return new Set(["authority_to_delete"])
+    case 60:
+      return new Set(["pool"])
+    case 65:
+      return new Set(["fund_id"])
+    case 70:
+      return new Set(["offer_id"])
+    case 74:
+      return new Set(["deal_id"])
+    default:
+      return undefined
   }
 }

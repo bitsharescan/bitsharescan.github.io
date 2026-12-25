@@ -38,6 +38,21 @@ import {
   limitOrderUpdateHeadBits,
   creditRepayReturnedBits,
   genericSummaryBits,
+  accountTransferBits,
+  isCollateralBidCancel,
+  fbaDistributeBits,
+  sametFundUpdateBits,
+  creditOfferUpdateBits,
+  witnessCreateBits,
+  committeeCreateBits,
+  committeeUpdateBits,
+  globalParametersBits,
+  customOpBits,
+  assertBits,
+  customAuthorityBits,
+  blindTransferBits,
+  deletedObjectBit,
+  NULL_ACCOUNT,
   lockLabel,
   moneyBits,
   namedAmountBits,
@@ -108,8 +123,10 @@ function genericActionBits(op: OpView, compact: boolean): SummaryBit[] {
 export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact?: boolean } = {}): SummaryBit[] {
   const b = op.body
   switch (op.type) {
-    case 0:
-      return phrase("Transfer {amount} from {from} to {to}", { amount: moneyBits(b.amount, btsUsd), from: whoBit(b.from), to: whoBit(b.to) })
+    case 0: {
+      const bits = phrase("Transfer {amount} from {from} to {to}", { amount: moneyBits(b.amount, btsUsd), from: whoBit(b.from), to: whoBit(b.to) })
+      return b.to === NULL_ACCOUNT ? [...bits, ...phrase(" · burn", {})] : bits
+    }
     case 1:
       return limitOrderCreateBits(b, op, true)
     case 2:
@@ -128,6 +145,8 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
       return accountUpdateBits(b, true)
     case 7:
       return accountWhitelistBits(b)
+    case 9:
+      return accountTransferBits(b, true)
     case 8:
       return phrase("{account} upgraded membership to {level}", {
         account: whoBit(b.account_to_upgrade),
@@ -199,6 +218,8 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         amount: moneyBits(b.amount),
         n: String(Array.isArray(b.outputs) ? b.outputs.length : 0),
       })
+    case 40:
+      return blindTransferBits(b)
     case 41:
       return phrase(Array.isArray(b.inputs) && b.inputs.length === 1 ? "{to} received {amount} from {n} confidential input" : "{to} received {amount} from {n} confidential inputs", {
         to: whoBit(b.to),
@@ -210,10 +231,11 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
     case 43:
       return phrase("{who} claimed {amount} in asset fees", { who: whoBit(b.issuer), amount: moneyBits(b.amount_to_claim) })
     case 44:
-      return phrase("Fee-backed distribution {amount} to {who}", { amount: moneyBits(coreAmount(b.amount)), who: whoBit(b.account_id) })
+      return fbaDistributeBits(b)
     case 45: {
       const refund = collateralBidRefund(b)
       if (refund) return phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(b.bidder) })
+      if (isCollateralBidCancel(b)) return phrase("{who} cancelled their collateral bid", { who: whoBit(b.bidder) })
       if (!asAmount(b.additional_collateral) && !asAmount(b.debt_covered)) return genericActionBits(op, Boolean(opts.compact))
       return phrase("{who} bid {collateral} collateral for {debt} debt", { who: whoBit(b.bidder), collateral: moneyBits(b.additional_collateral), debt: moneyBits(b.debt_covered) })
     }
@@ -230,7 +252,7 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         to: whoBit(b.to),
       })
     case 50:
-      return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(b.redeemer), htlc: objectBit(b.htlc_id, "") })
+      return phrase("{who} redeemed HTLC {htlc}", { who: whoBit(b.redeemer), htlc: deletedObjectBit(b.htlc_id) })
     case 51:
       return htlcRedeemedBits(b)
     case 52:
@@ -244,7 +266,7 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
     case 59:
       return phrase("{who} created liquidity pool {a}/{b}", { who: whoBit(b.account), a: whoBit(b.asset_a), b: whoBit(b.asset_b) })
     case 60:
-      return phrase("{who} deleted liquidity pool {pool}", { who: whoBit(b.account), pool: objectBit(b.pool, "") })
+      return phrase("{who} deleted liquidity pool {pool}", { who: whoBit(b.account), pool: deletedObjectBit(b.pool) })
     case 61:
       return phrase("{who} deposited {a} and {b} into pool {pool}", {
         who: whoBit(b.account),
@@ -279,11 +301,9 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         fee: feeRatePercent(b.fee_rate as number),
       })
     case 65:
-      return withReturned(phrase("{who} deleted flash fund {id}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, "") }), op)
+      return withReturned(phrase("{who} deleted flash fund {id}", { who: whoBit(b.owner_account), id: deletedObjectBit(b.fund_id) }), op)
     case 66:
-      return b.new_fee_rate != null
-        ? phrase("{who} updated flash fund {id} · fee {fee}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, ""), fee: feeRatePercent(b.new_fee_rate as number) })
-        : phrase("{who} updated flash fund {id}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, "") })
+      return sametFundUpdateBits(b, true)
     case 67:
       return phrase("{who} flash-borrowed {amount} from fund {fund}", { who: whoBit(b.borrower), amount: moneyBits(b.borrow_amount), fund: objectBit(b.fund_id, "fund") })
     case 68:
@@ -295,9 +315,9 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         fee: feeRatePercent(b.fee_rate as number),
       })
     case 70:
-      return withReturned(phrase("{who} deleted credit offer {id}", { who: whoBit(b.owner_account), id: objectBit(b.offer_id, "") }), op)
+      return withReturned(phrase("{who} deleted credit offer {id}", { who: whoBit(b.owner_account), id: deletedObjectBit(b.offer_id) }), op)
     case 71:
-      return phrase("{who} updated credit offer {id}", { who: whoBit(b.owner_account), id: objectBit(b.offer_id, "") })
+      return creditOfferUpdateBits(b, true)
     case 72:
       return phrase("{who} borrowed {amount} against {collateral} from offer {offer}", {
         who: whoBit(b.borrower),
@@ -319,6 +339,24 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
       if (!details.length) return bits
       return [...bits, { kind: "arrow" }, ...details]
     }
+    case 20:
+      return witnessCreateBits(b, true)
+    case 29:
+      return committeeCreateBits(b, true)
+    case 30:
+      return committeeUpdateBits(b, true)
+    case 31:
+      return globalParametersBits(b, true)
+    case 35:
+      return customOpBits(b, true)
+    case 36:
+      return assertBits(b, true)
+    case 54:
+      return customAuthorityBits(b, "create", true)
+    case 55:
+      return customAuthorityBits(b, "update", true)
+    case 56:
+      return customAuthorityBits(b, "delete", true)
     default:
       return genericActionBits(op, Boolean(opts.compact))
   }

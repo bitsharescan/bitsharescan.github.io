@@ -248,7 +248,9 @@ function mergePaidFees(fees: Amount[]): Amount[] {
 export async function feeTotalsForOps(
   ops: Array<{ type: number; virtual?: boolean; body: Record<string, unknown>; fee?: Amount }>,
 ): Promise<{ feeCore: bigint; feeConverted: boolean; paid: Amount[] }> {
-  const signed = ops.filter((op) => !op.virtual)
+  // Virtual operations executed by a proposal (or auto orders) still pay a network fee. Only fill_order (op 4) is
+  // excluded: its fee is the market fee, not a network fee.
+  const signed = ops.filter((op) => op.type !== 4)
   const paid = mergePaidFees(signed.map((op) => op.fee).filter((fee): fee is Amount => Boolean(fee?.asset_id)))
   const others: PaidOp[] = []
   let core = 0n

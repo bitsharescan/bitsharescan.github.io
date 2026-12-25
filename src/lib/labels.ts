@@ -33,19 +33,44 @@ export type AccountTag = {
 
 type StaticEntry = { name: string; id: string; tags: AccountTag[] }
 
-const SYSTEM: AccountTag = { kind: "system", label: "System" }
 const exchange = (venue: string, role?: ExchangeRole): AccountTag =>
   role ? { kind: "exchange", label: "Exchange", detail: venue, role } : { kind: "exchange", label: "Exchange", detail: venue }
 /** Account-registration faucet (registrar that pays new accounts' registration fees). */
 const faucet = (name: string): AccountTag => ({ kind: "faucet", label: "Faucet", detail: name })
 
+/** Reserved protocol accounts and the maintenance buyback account, with the role each one plays. */
+export type SystemAccountRole = { id: string; name: string; label: string; description: string }
+
+const SYSTEM_ROLES: SystemAccountRole[] = [
+  { id: "1.2.0", name: "committee-account", label: "Committee account", description: "Reserved protocol account that represents the committee. Committee proposals and global parameter changes are recorded under it." },
+  { id: "1.2.1", name: "witness-account", label: "Witness account", description: "Reserved protocol account that represents the witnesses. Witness proposals are recorded under it." },
+  { id: "1.2.2", name: "relaxed-committee-account", label: "Relaxed committee account", description: "Reserved protocol account used by relaxed committee authorities." },
+  { id: "1.2.3", name: "null-account", label: "Burn account", description: "Burn account (null-account). Funds sent to it can never be spent again, so a transfer to it destroys those funds." },
+  { id: "1.2.4", name: "temp-account", label: "Temporary account", description: "Temporary protocol account (temp-account). Confidential transfers are recorded under it; their fees are paid out of the blinded inputs, and its balance stays zero." },
+  { id: "1.2.5", name: "proxy-to-self", label: "Proxy to self", description: "Reserved protocol account used as the voting proxy setting that means “vote directly, no proxy”." },
+  { id: "1.2.107093", name: "stealth-buyback", label: "Buyback account", description: "Maintenance buyback account (stealth-buyback). During maintenance it places buyback orders that the chain cancels right away." },
+]
+
+const systemRoleByKey = new Map<string, SystemAccountRole>()
+for (const role of SYSTEM_ROLES) {
+  systemRoleByKey.set(role.id, role)
+  systemRoleByKey.set(role.name, role)
+}
+
+/** Role of a reserved system account or the buyback account, or null for ordinary accounts. */
+export function systemAccountRole(...keys: Array<string | null | undefined>): SystemAccountRole | null {
+  for (const key of keys) {
+    const role = key ? systemRoleByKey.get(key) : undefined
+    if (role) return role
+  }
+  return null
+}
+
+const systemTag = (label: string): AccountTag => ({ kind: "system", label })
+
 const STATIC_ENTRIES: StaticEntry[] = [
-  { name: "committee-account", id: "1.2.0", tags: [SYSTEM] },
-  { name: "witness-account", id: "1.2.1", tags: [SYSTEM] },
-  { name: "relaxed-committee-account", id: "1.2.2", tags: [SYSTEM] },
-  { name: "null-account", id: "1.2.3", tags: [SYSTEM] },
-  { name: "temp-account", id: "1.2.4", tags: [SYSTEM] },
-  { name: "proxy-to-self", id: "1.2.5", tags: [SYSTEM] },
+  ...SYSTEM_ROLES.map((role) => ({ name: role.name, id: role.id, tags: [systemTag(role.label)] })),
+
   { name: "gate-io-bts66", id: "1.2.881242", tags: [exchange("Gate")] },
   { name: "gate-bts-off001", id: "1.2.891553", tags: [exchange("Gate")] },
   { name: "bit2020bts", id: "1.2.1698075", tags: [exchange("ZB")] },

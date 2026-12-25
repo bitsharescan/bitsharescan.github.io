@@ -1006,16 +1006,16 @@ function HexString({ value }: { value: string }) {
   )
 }
 
-export function JsonTree({ value, depth = 0 }: { value: unknown; depth?: number }) {
-  const tree = <JsonTreeInner value={value} depth={depth} />
+export function JsonTree({ value, depth = 0, plainKeys }: { value: unknown; depth?: number; plainKeys?: ReadonlySet<string> }) {
+  const tree = <JsonTreeInner value={value} depth={depth} plainKeys={plainKeys} />
   if (depth === 0) return <div className="font-mono" dir="ltr">{tree}</div>
   return tree
 }
 
-function JsonTreeInner({ value, depth = 0 }: { value: unknown; depth?: number }) {
+function JsonTreeInner({ value, depth = 0, plainKeys, plain = false }: { value: unknown; depth?: number; plainKeys?: ReadonlySet<string>; plain?: boolean }) {
   if (value == null) return <span className="text-muted">null</span>
   if (typeof value === "string") {
-    if (/^\d+\.\d+\.\d+$/.test(value)) return <IdLink id={value} />
+    if (/^\d+\.\d+\.\d+$/.test(value)) return plain ? <span className="font-mono text-[13px]">{value}</span> : <IdLink id={value} />
     if (value.length > 24 && /^[0-9a-fA-F]+$/.test(value)) {
       return <HexString value={value} />
     }
@@ -1030,7 +1030,7 @@ function JsonTreeInner({ value, depth = 0 }: { value: unknown; depth?: number })
         {value.map((item, index) => (
           <div key={index} className="py-0.5">
             <span className="text-muted">{index}: </span>
-            <JsonTreeInner value={item} depth={depth + 1} />
+            <JsonTreeInner value={item} depth={depth + 1} plainKeys={plainKeys} plain={plain} />
           </div>
         ))}
       </div>
@@ -1044,7 +1044,7 @@ function JsonTreeInner({ value, depth = 0 }: { value: unknown; depth?: number })
         {entries.map(([key, item]) => (
           <div key={key} className="py-0.5">
             <span className="text-muted">{key}: </span>
-            <JsonTreeInner value={item} depth={depth + 1} />
+            <JsonTreeInner value={item} depth={depth + 1} plainKeys={plainKeys} plain={Boolean(plainKeys?.has(key))} />
           </div>
         ))}
       </div>

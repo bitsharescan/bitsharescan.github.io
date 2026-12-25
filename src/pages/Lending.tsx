@@ -25,7 +25,7 @@ const ACTIVITY_TYPE_FILTERS: Array<{ id: string; label: string; types: number[] 
   { id: "delete", label: "Credit Offer Delete", types: [70] },
   { id: "accept", label: "Credit Offer Accept", types: [72] },
   { id: "repay", label: "Credit Deal Repay", types: [73] },
-  { id: "expired", label: "Credit Deal Expired", types: [74] },
+  { id: "expired", label: "Credit Deal Default", types: [74] },
 ]
 
 export default function Lending() {

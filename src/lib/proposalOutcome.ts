@@ -13,7 +13,9 @@
  */
 import type { ApprovalEvent } from "./approvals.ts"
 import { esSearch, monthIndexes, objectIndex } from "./es.ts"
+import { feePayerOf } from "./feePayer.ts"
 import { parseChainTime } from "./format.ts"
+import { parseChainJson } from "./json.ts"
 import { networkHasEs } from "./network.ts"
 import type { ProposalRow } from "./proposals.ts"
 
@@ -27,7 +29,7 @@ export type ProposalOutcomeKind =
   | "expired"
   | "removed"
 
-export type ExecutedOp = { opId: string; type: number; blockNum: number; time: string; trxId: string }
+export type ExecutedOp = { opId: string; type: number; blockNum: number; time: string; trxId: string; feePayer: string }
 
 export type ProposalOutcome = {
   kind: ProposalOutcomeKind
@@ -47,6 +49,7 @@ type EsOp = {
   operation_type?: number
   operation_id_num?: number
   block_data?: { block_num?: number; block_time?: string; trx_id?: string }
+  operation_history?: { fee_payer?: string }
 }
 
 export type OutcomeInput = {
@@ -65,6 +68,7 @@ function toExecuted(src: EsOp): ExecutedOp {
     blockNum: Number(src.block_data?.block_num ?? 0),
     time: src.block_data?.block_time ?? "",
     trxId: src.block_data?.trx_id ?? "",
+    feePayer: src.operation_history?.fee_payer ?? "",
   }
 }
 
@@ -79,7 +83,7 @@ async function searchVirtual(index: string, filter: unknown[]): Promise<Executed
     sort: [{ operation_id_num: "asc" }],
     collapse: { field: "operation_id_num" },
     query: { bool: { filter: [{ term: { "operation_history.is_virtual": true } }, ...filter] } },
-    _source: ["operation_type", "operation_id_num", "block_data"],
+    _source: ["operation_type", "operation_id_num", "block_data", "operation_history.fee_payer"],
   })
   return (data.hits?.hits ?? []).map((hit) => toExecuted(hit._source ?? {}))
 }
@@ -153,11 +157,17 @@ export async function fetchProposalOutcomes(inputs: OutcomeInput[]): Promise<Map
       },
     }))
     const ops = await searchVirtual(index, [{ bool: { should, minimum_should_match: 1 } }]).catch(() => [] as ExecutedOp[])
+    const subjects = await loadProposalSubjects(pending.map((item) => item.input)).catch(() => new Map<string, Set<string>>())
     for (const item of pending) {
       const want = new Set(types(item.input))
+      const allowed = subjects.get(item.id)
       const inWindow = ops.filter((op) => {
         const at = parseChainTime(op.time)
-        return !op.trxId && at >= item.exp && at <= item.exp + EXPIRY_WINDOW_SEC * 1000 && (!want.size || want.has(op.type))
+        if (op.trxId || at < item.exp || at > item.exp + EXPIRY_WINDOW_SEC * 1000 || (want.size && !want.has(op.type))) return false
+        // Virtual operations without a transaction also include unrelated chain actions (expired orders, automatic
+        // repayments, ...). Keep only operations recorded for an account that belongs to this proposal.
+        if (!allowed || !allowed.size) return true
+        return Boolean(op.feePayer) && allowed.has(op.feePayer)
       })
       if (!inWindow.length) continue
       // All operations of one execution land in the same block: take the first block in the window.
@@ -173,6 +183,68 @@ export async function fetchProposalOutcome(input: OutcomeInput): Promise<Proposa
   const id = input.row.id ?? ""
   const map = await fetchProposalOutcomes([input])
   return map.get(id) ?? { kind: input.live ? "pending" : "removed", ops: [] }
+}
+
+
+type ProposalSubjectSource = {
+  id?: string
+  proposer?: string
+  required_active_approvals?: string[]
+  required_owner_approvals?: string[]
+  proposed_transaction?: { operations?: unknown }
+}
+
+function proposedOperations(value: unknown): Array<[number, Record<string, unknown>]> {
+  let parsed: unknown = value
+  if (typeof value === "string") {
+    try {
+      parsed = parseChainJson(value)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(parsed)) return []
+  return parsed.filter((op): op is [number, Record<string, unknown>] => Array.isArray(op) && typeof op[0] === "number" && Boolean(op[1]) && typeof op[1] === "object")
+}
+
+/**
+ * Accounts a proposal's executed operations can be recorded for: the fee payer of each proposed operation, the
+ * accounts whose approval the proposal required, and the proposer.
+ */
+async function loadProposalSubjects(inputs: OutcomeInput[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>()
+  const sources = new Map<string, ProposalSubjectSource>()
+  const missing: string[] = []
+  for (const input of inputs) {
+    const row = input.row as ProposalSubjectSource
+    if (!row.id) continue
+    sources.set(row.id, row)
+    if (row.proposed_transaction?.operations == null) missing.push(row.id)
+  }
+  if (missing.length) {
+    const data = await esSearch<ProposalSubjectSource>(proposalIndexName(), {
+      size: Math.min(missing.length, 1000),
+      query: { terms: { id: missing } },
+      _source: ["id", "proposer", "required_active_approvals", "required_owner_approvals", "proposed_transaction.operations"],
+    })
+    for (const hit of data.hits?.hits ?? []) {
+      const src = hit._source
+      if (src?.id) sources.set(src.id, { ...sources.get(src.id), ...src })
+    }
+  }
+  for (const [id, src] of sources) {
+    const set = new Set<string>()
+    for (const [type, body] of proposedOperations(src.proposed_transaction?.operations)) {
+      const payer = feePayerOf(type, body)
+      if (payer) set.add(payer)
+    }
+    for (const account of [...(src.required_active_approvals ?? []), ...(src.required_owner_approvals ?? [])]) {
+      if (typeof account === "string" && account) set.add(account)
+    }
+    if (src.proposer) set.add(src.proposer)
+    out.set(id, set)
+  }
+  return out
 }
 
 /* ---------------------------------------------------------------- reverse link: executed op → proposal */

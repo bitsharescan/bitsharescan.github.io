@@ -42,7 +42,7 @@ export type NetFlowResult = {
 }
 
 const FEE_ONLY = new Set([
-  1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 34, 35, 36, 40, 48, 50, 52, 54, 55, 56, 58, 59, 60, 75, 76, 77,
+  1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 34, 35, 36, 40, 41, 46, 48, 50, 52, 54, 55, 56, 58, 59, 60, 75, 76, 77,
 ])
 
 function add(map: AssetTotals, amount: Amount | null | undefined, sign = 1n) {
@@ -93,7 +93,10 @@ export function computeNetFlows(ops: OpView[]): NetFlowResult {
 
   for (const op of ops) {
     const b = op.body
-    if (!op.virtual && op.fee) fee(op.feePayer, op.fee)
+    // Network fee. Virtual operations executed by a proposal or created by on_fill still pay their network fee, so only
+    // fill_order (op 4, whose fee is the market fee counted in case 4) is skipped. Confidential transfers (40/41) pay
+    // their fee out of the blinded inputs, not from the temp-account (1.2.4) they are recorded under.
+    if (op.type !== 4 && op.type !== 40 && op.type !== 41 && op.fee && asBig(op.fee.amount) > 0n) fee(op.feePayer, op.fee)
     const result = resultObject(op)
     switch (op.type) {
       case 0: // transfer
@@ -214,9 +217,22 @@ export function computeNetFlows(ops: OpView[]): NetFlowResult {
         const who = str(b.account)
         for (const row of amounts(result?.paid)) pay(who, row)
         for (const row of amounts(result?.received)) receive(who, row)
+        // Deposits and withdrawals only report the moved amounts in the operation result; without it they are uncounted.
+        if (op.type !== 63 && !result?.paid && !result?.received) uncounted.add(op.type)
         if (!result?.paid && op.type === 63) {
           pay(who, asAmount(b.amount_to_sell))
           uncounted.add(op.type)
+        }
+        break
+      }
+      case 66: // samet_fund_update
+      case 71: {
+        // credit_offer_update: a positive delta_amount moves funds from the owner into the fund / offer, a negative one returns them.
+        const delta = asAmount(b.delta_amount)
+        if (delta) {
+          const v = asBig(delta.amount)
+          if (v > 0n) pay(str(b.owner_account), delta)
+          else if (v < 0n) receive(str(b.owner_account), { amount: -v, asset_id: delta.asset_id })
         }
         break
       }

@@ -39,6 +39,7 @@ import { opLabel, OPERATIONS } from "../lib/ops.ts"
 import { linkClass, pool } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { systemAccountRole } from "../lib/labels.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
 import { fetchAccountExtras, type AccountExtras, type ExtraCategory } from "../lib/accountValue.ts"
@@ -69,6 +70,7 @@ export default function AccountPage() {
   useTitle(id)
   const account = useQuery(() => fetchFullAccount(id), [id])
   const accountId = account.data?.account.id ?? ""
+  const systemRole = systemAccountRole(account.data?.account.id, account.data?.account.name, id)
   const forceNode = search.get("source") === "node"
   const kind = parseOpKind(search.get("kind"))
   const ops = useQuery(
@@ -219,6 +221,12 @@ export default function AccountPage() {
             </div>
           </header>
           <PrivateNote kind="account" id={full.account.name} />
+          {systemRole ? (
+            <div className="mt-3 rounded-lg border border-line bg-chip px-3 py-2 text-sm text-ink" data-system-account-note={systemRole.id}>
+              <span className="font-medium">{t(systemRole.label)}</span>
+              <span className="text-muted"> · {t(systemRole.description)}</span>
+            </div>
+          ) : null}
           <StickyTabBar
             label={t("Account sections")}
             value={tab}
