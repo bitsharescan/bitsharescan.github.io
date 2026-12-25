@@ -45,10 +45,22 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], options?: { t
   // A fetcher written inline (`() => ...`) is recreated on every render; only a fetcher passed by
   // reference (a module-level function) has a stable identity that can key the cache safely.
   const firstFn = useRef(fn)
+  // null = not known yet. On the first render an inline arrow cannot be told apart from a module-level
+  // fetcher, so nothing is written to the cache until a later render shows the same function object again.
   const stable = useRef<boolean | null>(null)
-  if (stable.current === null) stable.current = true
-  else if (fn !== firstFn.current) stable.current = false
-  const key = makeQueryKey(fn, deps, stable.current)
+  const rendered = useRef(false)
+  if (rendered.current && stable.current !== false && fn !== firstFn.current) stable.current = false
+  else if (rendered.current && fn === firstFn.current && stable.current === null) stable.current = true
+  rendered.current = true
+  // Reading is safe with the fetcher identity alone: a fresh inline arrow has never been stored.
+  const key = makeQueryKey(fn, deps, stable.current !== false)
+  // Only a confirmed stable fetcher may store results, so one-off inline fetchers never fill the cache.
+  const writeKey = stable.current === true ? key : null
+  const pendingWrite = useRef<{ key: string; value: T } | null>(null)
+  if (writeKey !== null && pendingWrite.current) {
+    if (pendingWrite.current.key === writeKey) setCached(writeKey, pendingWrite.current.value)
+    pendingWrite.current = null
+  }
   const [data, setData] = useState<T | null>(() => getCached<T>(key) ?? null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(() => getCached<T>(key) === undefined)
@@ -67,8 +79,10 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], options?: { t
     }
     withTimeout(sharedFetch(key, fn), timeoutMs).then(
       (value) => {
+        // Decide at completion time: a later render may have confirmed the fetcher as stable since this effect started.
+        if (stable.current === true && key !== null) setCached(makeQueryKey(fn, deps, true), value)
+        else if (stable.current === null && key !== null) pendingWrite.current = { key, value }
         if (!cancel) {
-          setCached(key, value)
           setData(value)
           setError(null)
           setLoading(false)

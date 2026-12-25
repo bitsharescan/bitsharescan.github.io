@@ -5,6 +5,24 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/** Absolute http(s) URL for a link, or null for anything else (javascript:, data:, relative text, invalid URLs). */
+export function safeHttpUrl(url: string | undefined | null): string | null {
+  if (typeof url !== "string") return null
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
+/** AbortSignal that fires after `ms`, or undefined where AbortSignal.timeout is not available (Safari < 16). */
+export function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined
+}
+
 export const linkClass = "font-medium text-link hover:text-link-dark hover:underline"
 
 export function cleanError(error: unknown): string {

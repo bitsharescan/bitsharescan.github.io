@@ -7,7 +7,7 @@ import { FormatTime } from "../components/Now.tsx"
 import { compactUsd, formatDecimal, formatRaw, formatStake, toFloat } from "../lib/format.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
-import { linkClass } from "../lib/utils.ts"
+import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
@@ -59,7 +59,7 @@ export default function WorkerDetail() {
           <Panel title={t("Worker")} className="mb-4">
             <KeyValue rows={[
               { label: "Account", value: <AccountLink id={row.account} /> },
-              { label: "URL", value: safeUrl(row.url) ? <a className={linkClass} href={safeUrl(row.url)!} target="_blank" rel="noreferrer">{row.url}</a> : "—" },
+              { label: "URL", value: safeUrl(row.url) ? <a className={linkClass} href={safeUrl(row.url)!} target="_blank" rel="noopener noreferrer">{row.url}</a> : "—" },
               { label: "Daily pay", value: payText(row, btsUsd, core) },
               { label: "Period", value: <span className="inline-flex flex-wrap items-center gap-1"><bdi><FormatTime time={row.begin} /></bdi> <DirArrow /> <bdi><FormatTime time={row.end} /></bdi></span> },
               { label: "Votes for", value: `${formatStake(row.votesFor)} ${core}` },
@@ -100,7 +100,9 @@ function statusText(row: WorkerRow, t: (text: string) => string) {
 function safeUrl(url: string): string | null {
   const text = url.trim()
   if (!text) return null
-  if (/^https?:\/\//i.test(text)) return text
-  if (/^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(text)) return `https://${text}`
+  const direct = safeHttpUrl(text)
+  if (direct) return direct
+  // Worker URLs are often written without a scheme (e.g. "example.com/proposal").
+  if (/^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(text)) return safeHttpUrl(`https://${text}`)
   return null
 }

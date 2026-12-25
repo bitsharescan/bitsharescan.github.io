@@ -70,9 +70,28 @@ function urlNetwork(): NetworkId | null {
   return isId(value) ? value : null
 }
 
-function mergeEndpoints(base: Endpoints, extra: Partial<Endpoints> | undefined): Endpoints {
+export function mergeEndpoints(base: Endpoints, extra: Partial<Endpoints> | undefined): Endpoints {
   if (!extra?.ws) return base
-  return { ws: extra.ws, es: extra.es?.trim() ? extra.es : base.es, http: extra.http ?? "" }
+  // A saved empty Elasticsearch URL means the user disabled it; only a missing value falls back to the default.
+  const es = typeof extra.es === "string" ? extra.es.trim() : base.es
+  return { ws: extra.ws, es, http: extra.http ?? "" }
+}
+
+/** Check an endpoint URL typed by the user. Empty is allowed (it means "use default" or "disabled"). Returns an English error message key, or null. */
+export function endpointUrlError(kind: "ws" | "es" | "http", value: string): string | null {
+  const text = value.trim()
+  if (!text) return null
+  let protocol = ""
+  try {
+    protocol = new URL(text).protocol
+  } catch {
+    protocol = ""
+  }
+  if (kind === "ws") {
+    return protocol === "ws:" || protocol === "wss:" ? null : "WebSocket URL must start with ws:// or wss://."
+  }
+  if (protocol === "http:" || protocol === "https:") return null
+  return kind === "es" ? "Elasticsearch URL must start with http:// or https://." : "HTTP RPC URL must start with http:// or https://."
 }
 
 export function loadNetworkState(): Stored {

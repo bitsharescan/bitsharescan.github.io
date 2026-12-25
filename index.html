@@ -220,7 +220,8 @@
     />
     <meta name="twitter:image" content="https://bitsharescan.github.io/og-card.png" />
     <script>
-      /* Point absolute share tags at the host the page was opened on (deed.page or github.io). Crawlers that do not run JS keep the deed.page defaults above. */
+      /* Point absolute share images at the host the page was opened on (deed.page or github.io). The canonical URL and
+           JSON-LD stay on https://bitsharescan.github.io/ on every host, so search engines index a single copy. */
       (function () {
         try {
           var origin = location.origin
@@ -233,18 +234,8 @@
             var el = document.querySelector(sel)
             if (el) el.setAttribute(attr, value)
           }
-          set('link[rel="canonical"]', "href", base)
-          set('meta[property="og:url"]', "content", base)
           set('meta[property="og:image"]', "content", image)
           set('meta[name="twitter:image"]', "content", image)
-          var ld = document.getElementById("bitscan-jsonld")
-          if (ld && ld.textContent) {
-            try {
-              var data = JSON.parse(ld.textContent)
-              data.url = base
-              ld.textContent = JSON.stringify(data)
-            } catch (e) {}
-          }
         } catch (e) {}
       })()
     </script>

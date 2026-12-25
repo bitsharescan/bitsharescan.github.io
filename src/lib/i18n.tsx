@@ -41,9 +41,19 @@ export function loadLocale(lang: Lang): Promise<Dict | undefined> {
   if (!pending) {
     pending = loaders[lang]().then((dict) => {
       loaded[lang] = dict
-      inflight.delete(lang)
       return dict
     })
+    // Drop the pending entry on failure too, so a transient network error can be retried instead of
+    // replaying the same rejected promise until the page is reloaded.
+    const started = pending
+    void pending.then(
+      () => {
+        if (inflight.get(lang) === started) inflight.delete(lang)
+      },
+      () => {
+        if (inflight.get(lang) === started) inflight.delete(lang)
+      },
+    )
     inflight.set(lang, pending)
   }
   return pending

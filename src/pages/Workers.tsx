@@ -6,7 +6,7 @@ import { FormatTime } from "../components/Now.tsx"
 import { asBig, compactUsd, formatDecimal, formatRaw, formatStake, toFloat } from "../lib/format.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
-import { linkClass } from "../lib/utils.ts"
+import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -105,7 +105,7 @@ function WorkerLine({ row, btsUsd, core }: { row: WorkerRow; btsUsd: number | nu
       <td className="px-4 py-3"><Link to={`/worker/${row.id}`} className={`${linkClass} font-mono text-xs`}>{row.id}</Link></td>
       <td className="px-4 py-3">
         <Link to={`/worker/${row.id}`} className="font-medium text-ink hover:text-link">{row.title || row.name}</Link>
-        {href ? <a className="mt-0.5 block max-w-[16rem] truncate text-xs text-link" href={href} target="_blank" rel="noreferrer">{row.url}</a> : null}
+        {href ? <a className="mt-0.5 block max-w-[16rem] truncate text-xs text-link" href={href} target="_blank" rel="noopener noreferrer">{row.url}</a> : null}
       </td>
       <td className="px-4 py-3"><AccountLink id={row.account} /></td>
       <td className="px-4 py-3">
@@ -150,8 +150,10 @@ function tabLabel(item: Tab, t: (text: string) => string): string {
 function safeUrl(url: string): string | null {
   const text = url.trim()
   if (!text) return null
-  if (/^https?:\/\//i.test(text)) return text
-  if (/^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(text)) return `https://${text}`
+  const direct = safeHttpUrl(text)
+  if (direct) return direct
+  // Worker URLs are often written without a scheme (e.g. "example.com/proposal").
+  if (/^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(text)) return safeHttpUrl(`https://${text}`)
   return null
 }
 

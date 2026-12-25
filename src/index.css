@@ -45,8 +45,9 @@
 
 [data-theme="dim"] {
   color-scheme: dark;
-  --color-link: #0784c3;
-  --color-link-dark: #066a9c;
+  /* Lightened from #0784c3 (3.9-4.2:1 on the dim backgrounds) to reach WCAG AA: 6.55:1 on #111a2e, 6.06:1 on #162138. */
+  --color-link: #38a8e8;
+  --color-link-dark: #6ab5db;
   --color-ink: #e3e9f1;
   --color-muted: #93a3b8;
   --color-line: #273343;

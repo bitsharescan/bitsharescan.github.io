@@ -5,6 +5,8 @@ const SHELL_CACHE = `bitscan-shell-${BUILD}`
 const ASSET_CACHE = "bitscan-assets"
 const DATA_CACHE = "bitscan-data"
 const MAX_ASSETS = 400
+/** Data files and logos kept for offline use; the oldest entries are dropped past this count. */
+const MAX_DATA = 60
 const SCOPE = new URL(self.registration.scope)
 
 self.addEventListener("install", (event) => {
@@ -28,10 +30,15 @@ self.addEventListener("activate", (event) => {
   )
 })
 
-async function trimAssets() {
-  const cache = await caches.open(ASSET_CACHE)
+async function trimCache(name, max) {
+  const cache = await caches.open(name)
   const keys = await cache.keys()
-  for (const request of keys.slice(0, Math.max(0, keys.length - MAX_ASSETS))) await cache.delete(request)
+  for (const request of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(request)
+}
+
+async function trimAssets() {
+  await trimCache(ASSET_CACHE, MAX_ASSETS)
+  await trimCache(DATA_CACHE, MAX_DATA)
 }
 
 function timeout(ms) {
@@ -43,7 +50,10 @@ async function networkFirst(request, cacheName, waitMs) {
   const cache = await caches.open(cacheName)
   try {
     const response = await Promise.race([fetch(request), timeout(waitMs)])
-    if (response.ok) await cache.put(request, response.clone())
+    if (response.ok) {
+      await cache.put(request, response.clone())
+      if (cacheName === DATA_CACHE) await trimCache(DATA_CACHE, MAX_DATA)
+    }
     return response
   } catch (error) {
     const hit = await cache.match(request, { ignoreSearch: cacheName === SHELL_CACHE })

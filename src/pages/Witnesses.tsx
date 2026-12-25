@@ -4,7 +4,7 @@ import { AccountLink, Crumbs, ErrorBox, LoadingBlock, Panel } from "../component
 import { fetchWitnesses } from "../lib/chain.ts"
 import { formatInt, formatStake, shortHash } from "../lib/format.ts"
 import { coreSymbol, networkHasEs } from "../lib/network.ts"
-import { linkClass } from "../lib/utils.ts"
+import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { WitnessMissedTrend, baselineSnapshot, missedSince, useMissedSnapshots } from "../components/WitnessMissed.tsx"
@@ -76,7 +76,7 @@ export default function Witnesses() {
                     <div className="text-xs text-muted">
                       <Link to={`/object/${row.id}`} className={linkClass}>{row.id}</Link>
                       {row.active ? <span className="ms-2 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-success">{t("Serving")}</span> : null}
-                      {safeHost(row.url) ? <a className="ms-2 text-link" href={row.url} target="_blank" rel="noreferrer noopener" title={row.url}>{safeHost(row.url)}</a> : null}
+                      {safeHttpUrl(row.url) ? <a className="ms-2 text-link" href={safeHttpUrl(row.url)!} target="_blank" rel="noopener noreferrer" title={row.url}>{safeHost(row.url)}</a> : null}
                     </div>
                   </td>
                   <td className="px-4 py-3">{formatStake(row.votes)} {coreSymbol()}</td>

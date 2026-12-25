@@ -1,6 +1,10 @@
 import { loadConfig } from "./config.ts"
 import { parseChainJson } from "./json.ts"
 import { currentNetwork } from "./network.ts"
+import { timeoutSignal } from "./utils.ts"
+
+/** Elasticsearch requests are aborted after this time so a stalled index does not hang the page. */
+const ES_TIMEOUT_MS = 20_000
 
 export class IndexUnavailable extends Error {
   constructor() {
@@ -43,6 +47,7 @@ export async function esSearch<T>(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: timeoutSignal(ES_TIMEOUT_MS),
   })
   const data = parseChainJson(await response.text()) as EsResponse<T> & {
     error?: { reason?: string; root_cause?: { reason?: string }[] }

@@ -5,7 +5,7 @@ import { AccountLink, Crumbs, ErrorBox, LoadingBlock, Panel } from "../component
 import { fetchCommittee } from "../lib/chain.ts"
 import { formatInt, formatStake } from "../lib/format.ts"
 import { coreSymbol } from "../lib/network.ts"
-import { linkClass } from "../lib/utils.ts"
+import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -70,7 +70,9 @@ export default function Committee() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((row, index) => (
+                {rows.map((row, index) => {
+                  const href = safeHttpUrl(row.url)
+                  return (
                   <tr key={row.id} className="hover:bg-row">
                     <td className="px-4 py-3 text-muted">{index + 1}</td>
                     <td className="px-4 py-3">
@@ -81,9 +83,10 @@ export default function Committee() {
                       </div>
                     </td>
                     <td className="px-4 py-3">{formatStake(row.votes)} {coreSymbol()}</td>
-                    <td className="px-4 py-3">{row.url ? <a className="text-link" href={row.url} target="_blank" rel="noreferrer">{row.url.replace(/^https?:\/\//, "")}</a> : "—"}</td>
+                    <td className="px-4 py-3">{href ? <a className="text-link" href={href} target="_blank" rel="noopener noreferrer">{row.url.replace(/^https?:\/\//, "")}</a> : row.url ? row.url : "—"}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </TableScroll>

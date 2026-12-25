@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { NavLink, useLocation } from "react-router-dom"
 import { loadConfig, saveConfig, type AppConfig } from "../lib/config.ts"
 import { getNode, retryNode, type NodeStatus } from "../lib/node.ts"
-import { NETWORKS, currentNetwork, networkInfo, switchNetwork, type NetworkId } from "../lib/network.ts"
+import { NETWORKS, coreSymbol, currentNetwork, endpointUrlError, networkInfo, switchNetwork, withCoreSymbol, type NetworkId } from "../lib/network.ts"
 import { getTheme, setTheme, subscribeTheme, type ThemeChoice } from "../lib/theme.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { LANG_OPTIONS } from "../lib/locale.ts"
@@ -279,13 +279,13 @@ function NavDropdown({ label, items }: { label: string; items: { label: string; 
           {items.map((child) => (
             <NavLink
               key={child.to}
-              to={child.to}
+              to={navTarget(child.to)}
               className={({ isActive }) => cn("block whitespace-nowrap px-3 py-2 text-sm", navClass(isActive))}
               onMouseEnter={() => preloadRoute(child.to)}
               onFocus={() => preloadRoute(child.to)}
               onClick={closeMenu}
             >
-              {t(child.label)}
+              {withCoreSymbol(t(child.label))}
             </NavLink>
           ))}
         </div>
@@ -687,14 +687,14 @@ export function Layout({ children }: { children: ReactNode }) {
               <FooterLink to="/rankings">{t("Rankings")}</FooterLink>
               <FooterLink to="/large-transfers">{t("24h Large Transfers")}</FooterLink>
               <FooterLink to="/flows">{t("Exchange flows")}</FooterLink>
-              <FooterLink to="/supply">{t("BTS supply composition")}</FooterLink>
+              <FooterLink to="/supply">{withCoreSymbol(t("BTS supply composition"))}</FooterLink>
               <FooterLink to="/confidential">{t("Confidential transfers")}</FooterLink>
               <FooterLink to="/charts">{t("Charts")}</FooterLink>
               <FooterLink to="/watchlist">{t("Watchlist")}</FooterLink>
               <FooterLink to="/export">{t("Data export")}</FooterLink>
               <FooterLink to="/assets">{t("Assets")}</FooterLink>
               <FooterLink to="/markets">{t("Markets")}</FooterLink>
-              <FooterLink to="/market/BTS">{t("BTS markets")}</FooterLink>
+              <FooterLink to={`/market/${coreSymbol()}`}>{withCoreSymbol(t("BTS markets"))}</FooterLink>
               <FooterLink to="/orders">{t("Open orders")}</FooterLink>
             </FooterCol>
             <FooterCol title={t("DeFi")}>
@@ -713,16 +713,16 @@ export function Layout({ children }: { children: ReactNode }) {
               <FooterLink to="/network">{t("Parameters & fees")}</FooterLink>
             </FooterCol>
             <FooterCol title={t("Data sources")}>
-              <a className="footer-link" href="https://api.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://api.bitshares.dev" target="_blank" rel="noopener noreferrer">
                 api.bitshares.dev
               </a>
-              <a className="footer-link" href="https://es.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://es.bitshares.dev" target="_blank" rel="noopener noreferrer">
                 es.bitshares.dev
               </a>
-              <a className="footer-link" href="https://kibana.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://kibana.bitshares.dev" target="_blank" rel="noopener noreferrer">
                 kibana.bitshares.dev
               </a>
-              <a className="footer-link" href="https://docs.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://docs.bitshares.dev" target="_blank" rel="noopener noreferrer">
                 {t("BitShares docs")}
               </a>
             </FooterCol>
@@ -763,12 +763,12 @@ function MobileGroup({ item, expanded, active, onToggle }: { item: NavItem; expa
           {item.children?.map((child) => (
             <NavLink
               key={child.to}
-              to={child.to}
+              to={navTarget(child.to)}
               className={({ isActive }) => cn("flex min-h-10 items-center ps-5", navClass(isActive && !child.to.includes("?")))}
               onMouseEnter={() => preloadRoute(child.to)}
               onFocus={() => preloadRoute(child.to)}
             >
-              {t(child.label)}
+              {withCoreSymbol(t(child.label))}
             </NavLink>
           ))}
         </div>
@@ -932,15 +932,33 @@ function Segmented({ label, value, options, onChange, hint }: { label: string; v
   )
 }
 
+/** Nav entries written for mainnet point at the current network's core asset (e.g. /market/TEST on testnet). */
+function navTarget(to: string) {
+  return to === "/market/BTS" ? `/market/${coreSymbol()}` : to
+}
+
 function EndpointsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n()
   const [form, setForm] = useState<AppConfig>(loadConfig())
+  const [errors, setErrors] = useState<{ ws?: string; es?: string; http?: string }>({})
   useEffect(() => {
-    if (open) setForm(loadConfig())
+    if (open) {
+      setForm(loadConfig())
+      setErrors({})
+    }
   }, [open])
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const next: { ws?: string; es?: string; http?: string } = {}
+    for (const kind of ["ws", "es", "http"] as const) {
+      const message = endpointUrlError(kind, form[kind])
+      if (message) next[kind] = t(message)
+    }
+    // An empty WebSocket would silently fall back to the default node, so ask for one explicitly.
+    if (!form.ws.trim()) next.ws = t("WebSocket URL must start with ws:// or wss://.")
+    setErrors(next)
+    if (next.ws || next.es || next.http) return
     saveConfig(form)
     retryNode()
     window.location.reload()
@@ -951,9 +969,9 @@ function EndpointsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
       <DialogContent title={t("API endpoints")} description={t("These endpoints are saved for {net} only.", { net: t(networkInfo().label) })}>
         <form className="space-y-3" onSubmit={onSubmit}>
           <p className="text-xs text-muted">{t("The explorer talks to these URLs directly from your browser. Leave HTTP RPC empty unless WebSocket is blocked.")}</p>
-          <Field label={t("Node WebSocket")} value={form.ws} onChange={(ws) => setForm({ ...form, ws })} placeholder={NETWORKS[currentNetwork()].defaults.ws} />
-          <Field label={t("Elasticsearch")} value={form.es} onChange={(es) => setForm({ ...form, es })} placeholder={NETWORKS[currentNetwork()].defaults.es || t("Leave Elasticsearch empty when this network has no public history index.")} />
-          <Field label={t("Optional HTTP RPC proxy")} value={form.http} onChange={(http) => setForm({ ...form, http })} placeholder="http://127.0.0.1:8787" />
+          <Field label={t("Node WebSocket")} value={form.ws} onChange={(ws) => { setForm({ ...form, ws }); setErrors({ ...errors, ws: undefined }) }} placeholder={NETWORKS[currentNetwork()].defaults.ws} error={errors.ws} />
+          <Field label={t("Elasticsearch")} value={form.es} onChange={(es) => { setForm({ ...form, es }); setErrors({ ...errors, es: undefined }) }} placeholder={t("Leave Elasticsearch empty when this network has no public history index.")} error={errors.es} />
+          <Field label={t("Optional HTTP RPC proxy")} value={form.http} onChange={(http) => { setForm({ ...form, http }); setErrors({ ...errors, http: undefined }) }} placeholder="http://127.0.0.1:8787" error={errors.http} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setForm({ ...NETWORKS[currentNetwork()].defaults })}>
               {t("Reset")}
@@ -971,11 +989,13 @@ function Field({
   value,
   onChange,
   placeholder,
+  error,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   placeholder: string
+  error?: string
 }) {
   return (
     <label className="block text-sm">
@@ -984,8 +1004,10 @@ function Field({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full rounded-lg border border-line bg-card px-3 font-mono text-xs text-ink outline-none focus:border-link focus:ring-2 focus:ring-link/20"
+        aria-invalid={error ? true : undefined}
+        className={cn("h-10 w-full rounded-lg border bg-card px-3 font-mono text-xs text-ink outline-none focus:border-link focus:ring-2 focus:ring-link/20", error ? "border-danger" : "border-line")}
       />
+      {error ? <span role="alert" className="mt-1 block text-xs text-danger">{error}</span> : null}
     </label>
   )
 }

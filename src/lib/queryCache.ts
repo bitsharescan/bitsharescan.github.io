@@ -62,9 +62,17 @@ export function setCached(key: string | null, value: unknown) {
   }
 }
 
+/** Other module-level caches (e.g. DeFi lists) that must be dropped together with the query cache. */
+const clearers = new Set<() => void>()
+
+export function registerCacheClearer(clear: () => void) {
+  clearers.add(clear)
+}
+
 export function clearQueryCache() {
   cache.clear()
   inflight.clear()
+  for (const clear of clearers) clear()
 }
 
 export function sharedFetch<T>(key: string | null, fn: () => Promise<T>): Promise<T> {

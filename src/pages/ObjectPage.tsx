@@ -14,7 +14,7 @@ import { fetchOrderHistory } from "../lib/history.ts"
 import { asAmount } from "../lib/ops.ts"
 import type { OpView } from "../lib/ops.ts"
 import { coreSymbol, networkHasEs } from "../lib/network.ts"
-import { linkClass, routeForObject } from "../lib/utils.ts"
+import { linkClass, routeForObject, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { orderFlagRows } from "../components/OrderFlags.tsx"
@@ -91,7 +91,9 @@ export default function ObjectPage() {
 }
 
 function urlValue(value: unknown) {
-  return typeof value === "string" && /^https?:\/\//i.test(value) ? <a className={linkClass} href={value} target="_blank" rel="noreferrer">{value}</a> : typeof value === "string" && value ? value : "—"
+  const href = typeof value === "string" ? safeHttpUrl(value) : null
+  if (href) return <a className={linkClass} href={href} target="_blank" rel="noopener noreferrer">{value as string}</a>
+  return typeof value === "string" && value ? value : "—"
 }
 
 function ObjectBody({ id, value }: { id: string; value: Record<string, unknown> }) {

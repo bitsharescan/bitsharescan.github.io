@@ -2,7 +2,12 @@ import { loadConfig } from "./config.ts"
 import { parseChainJson } from "./json.ts"
 import { currentNetwork, networkInfo, type NetworkId } from "./network.ts"
 import { clearQueryCache } from "./queryCache.ts"
-import { cleanError } from "./utils.ts"
+import { cleanError, timeoutSignal } from "./utils.ts"
+
+/** Whole WebSocket handshake (login, API ids, chain id) must finish within this time, otherwise try the next node. */
+const HANDSHAKE_TIMEOUT_MS = 10_000
+/** HTTP RPC requests are aborted after this time. */
+const HTTP_TIMEOUT_MS = 20_000
 
 export type NodeStatus = "connecting" | "online" | "http" | "offline"
 
@@ -143,12 +148,14 @@ export class NodeClient {
     })
   }
 
-  private async handshake() {
+  private async handshake(socket: WebSocket) {
     await this.raw(1, "login", ["", ""])
     const [db, history] = await Promise.all([this.raw(1, "database", []), this.raw(1, "history", [])])
     const chainId = await this.raw(typeof db === "number" ? db : 0, "get_chain_id", [])
     const expected = networkInfo().chainId
     if (expected && chainId !== expected) throw new Error("Node is on a different chain")
+    // A handshake that finishes after its timeout closed the socket must not mark the node as open.
+    if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) throw new Error("WebSocket closed")
     this.dbApi = typeof db === "number" ? db : 0
     this.historyApi = typeof history === "number" ? history : 2
     this.pluginApis.clear()
@@ -218,9 +225,19 @@ export class NodeClient {
       }
       ws.onopen = () => {
         window.clearTimeout(timer)
-        void this.handshake().then(
-          () => finish(),
+        // Bound the whole login + API lookup + chain-id check, so a node that accepts the socket but never
+        // answers fails over in about 10 s instead of waiting for up to three 20 s RPC timeouts.
+        const handshakeTimer = window.setTimeout(() => {
+          ws.close()
+          finish(new Error("Node handshake timed out"))
+        }, HANDSHAKE_TIMEOUT_MS)
+        void this.handshake(ws).then(
+          () => {
+            window.clearTimeout(handshakeTimer)
+            finish()
+          },
           (error: unknown) => {
+            window.clearTimeout(handshakeTimer)
             ws.close()
             finish(error instanceof Error ? error : new Error("Node login failed"))
           },
@@ -277,6 +294,7 @@ export class NodeClient {
         method: "call",
         params: [0, method, params],
       }),
+      signal: timeoutSignal(HTTP_TIMEOUT_MS),
     })
     const msg = parseChainJson(await response.text()) as RpcMessage
     if (!response.ok || msg.error) {
@@ -322,6 +340,7 @@ export class NodeClient {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "call", params: [name, method, params] }),
+        signal: timeoutSignal(HTTP_TIMEOUT_MS),
       })
       const msg = parseChainJson(await response.text()) as RpcMessage
       if (!response.ok || msg.error) throw new Error(msg.error?.message || `HTTP RPC failed (${response.status})`)

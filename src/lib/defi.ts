@@ -3,6 +3,7 @@ import { translate } from "./i18n.tsx"
 import type { Amount } from "./directory.ts"
 import { allOpIndexes, esSearch, esSearchDeep, esTotal, MAX_RESULT_WINDOW, monthIndexes, type EsHit, type EsResponse } from "./es.ts"
 import { currentNetwork, networkHasEs } from "./network.ts"
+import { registerCacheClearer } from "./queryCache.ts"
 import { asBig, parseChainTime, toFloat } from "./format.ts"
 import { dedupeOps, hydrateOps, toOpView } from "./ops.ts"
 import type { OpView } from "./ops.ts"
@@ -118,38 +119,57 @@ async function loadAll<T extends { id: string }>(method: string): Promise<T[]> {
   return out
 }
 
-let poolsCache: Promise<Pool[]> | null = null
-let offersCache: Promise<CreditOffer[]> | null = null
-let dealsCache: Promise<CreditDeal[]> | null = null
-let fundsCache: Promise<SametFund[]> | null = null
-let ticketsCache: Promise<Ticket[]> | null = null
+type ListSlot<T> = { at: number; network: string; promise: Promise<T> } | null
 
-function cached<T>(slot: Promise<T> | null, set: (value: Promise<T> | null) => void, load: () => Promise<T>): Promise<T> {
-  if (!slot) {
-    const pending = load().catch((error: unknown) => {
-      set(null)
-      throw error
-    })
-    set(pending)
-    return pending
-  }
-  return slot
+/** Full DeFi lists are reused for a short while, then fetched again so open tabs see new pools, offers and deals. */
+const LIST_CACHE_TTL_MS = 45_000
+
+let poolsCache: ListSlot<Pool[]> = null
+let offersCache: ListSlot<CreditOffer[]> = null
+let dealsCache: ListSlot<CreditDeal[]> = null
+let fundsCache: ListSlot<SametFund[]> = null
+let ticketsCache: ListSlot<Ticket[]> = null
+
+registerCacheClearer(() => {
+  poolsCache = null
+  offersCache = null
+  dealsCache = null
+  fundsCache = null
+  ticketsCache = null
+})
+
+function cached<T>(
+  slot: ListSlot<T>,
+  set: (value: ListSlot<T>) => void,
+  get: () => ListSlot<T>,
+  load: () => Promise<T>,
+): Promise<T> {
+  const network = currentNetwork()
+  if (slot && slot.network === network && Date.now() - slot.at < LIST_CACHE_TTL_MS) return slot.promise
+  const entry = { at: Date.now(), network, promise: null as unknown as Promise<T> }
+  entry.promise = load().catch((error: unknown) => {
+    // Forget failed loads so the next call retries.
+    if (get() === entry) set(null)
+    throw error
+  })
+  set(entry)
+  return entry.promise
 }
 
 export function fetchAllPools() {
-  return cached(poolsCache, (value) => { poolsCache = value }, () => loadAll<Pool>("list_liquidity_pools"))
+  return cached(poolsCache, (value) => { poolsCache = value }, () => poolsCache, () => loadAll<Pool>("list_liquidity_pools"))
 }
 export function fetchAllOffers() {
-  return cached(offersCache, (value) => { offersCache = value }, () => loadAll<CreditOffer>("list_credit_offers"))
+  return cached(offersCache, (value) => { offersCache = value }, () => offersCache, () => loadAll<CreditOffer>("list_credit_offers"))
 }
 export function fetchAllDeals() {
-  return cached(dealsCache, (value) => { dealsCache = value }, () => loadAll<CreditDeal>("list_credit_deals"))
+  return cached(dealsCache, (value) => { dealsCache = value }, () => dealsCache, () => loadAll<CreditDeal>("list_credit_deals"))
 }
 export function fetchAllFunds() {
-  return cached(fundsCache, (value) => { fundsCache = value }, () => loadAll<SametFund>("list_samet_funds"))
+  return cached(fundsCache, (value) => { fundsCache = value }, () => fundsCache, () => loadAll<SametFund>("list_samet_funds"))
 }
 export function fetchAllTickets() {
-  return cached(ticketsCache, (value) => { ticketsCache = value }, () => loadAll<Ticket>("list_tickets"))
+  return cached(ticketsCache, (value) => { ticketsCache = value }, () => ticketsCache, () => loadAll<Ticket>("list_tickets"))
 }
 
 /** Constant-product estimate: both sides are equal value, so TVL is twice the BTS side. */

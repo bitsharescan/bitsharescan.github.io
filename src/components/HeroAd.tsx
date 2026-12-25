@@ -26,7 +26,7 @@ export function HeroAd({ creative = heroAd }: { creative?: AdCreative }) {
 
   if (!href) return body
   return (
-    <a href={href} target="_blank" rel="noreferrer sponsored" className="block w-[321px] max-w-full shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-link">
+    <a href={href} target="_blank" rel="noopener noreferrer sponsored" className="block w-[321px] max-w-full shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-link">
       {body}
     </a>
   )

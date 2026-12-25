@@ -213,9 +213,11 @@ export function assetTitle(asset: AssetInfo | undefined): string {
 export function supplyShare(balance: string | number | bigint, supply: string | number | bigint): string {
   const total = asBig(supply)
   if (total <= 0n) return "—"
-  const pct = Number((asBig(balance) * 10000n) / total) / 100
+  const scaled = asBig(balance) * 10000n
+  // Integer division truncates tiny non-zero shares to 0, so compare before dividing.
+  if (scaled > 0n && scaled < total) return "<0.01%"
+  const pct = Number(scaled / total) / 100
   if (!Number.isFinite(pct)) return "—"
-  if (pct > 0 && pct < 0.01) return "<0.01%"
   return `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`
 }
 
