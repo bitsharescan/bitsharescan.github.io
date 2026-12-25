@@ -42,3 +42,14 @@ export function invertNumber(value: string | number | null | undefined): number 
   if (!Number.isFinite(number) || number === 0) return null
   return 1 / number
 }
+
+/**
+ * 24h percent change for the inverted pair. If the original price moved by fraction r
+ * (percent/100), the reciprocal price moved by -r/(1+r). Negating the percent alone is wrong
+ * (e.g. +200% must become -66.7%, not -200%).
+ */
+export function invertPercentChange(percent: number): number {
+  const r = percent / 100
+  if (!(r > -1) || !Number.isFinite(r)) return percent
+  return (-r / (1 + r)) * 100
+}

@@ -290,7 +290,8 @@ export async function fetchFeedDexPrices(
   await mapPool(targets, DEX_CONCURRENCY, async (row) => {
     let price: number | null = null
     try {
-      const ticker = await fetchTickerCached(row.assetSymbol, row.backingSymbol)
+      // get_ticker(base, quote) returns quote-per-base. Feed/DEX columns use backing per 1 asset, so base=backing, quote=asset.
+      const ticker = await fetchTickerCached(row.backingSymbol, row.assetSymbol)
       const latest = Number(ticker?.latest)
       if (Number.isFinite(latest) && latest > 0) price = latest
     } catch {
@@ -299,6 +300,24 @@ export async function fetchFeedDexPrices(
     done += 1
     onPrice(row.assetId, price, done, targets.length)
   })
+}
+
+/** Feeds that are still within feed_lifetime_sec and carry a usable settlement price. */
+function activeFeedCount(bit: BitAsset, now: number, lifetimeSec: number): number {
+  const feeds = bit.feeds ?? []
+  if (!(lifetimeSec > 0)) {
+    return feeds.filter((row) => {
+      const price = row?.[1]?.[1]?.settlement_price
+      return Number(price?.base?.amount) > 0 && Number(price?.quote?.amount) > 0
+    }).length
+  }
+  return feeds.filter((row) => {
+    const published = row?.[1]?.[0]
+    const price = row?.[1]?.[1]?.settlement_price
+    const at = typeof published === "string" ? Date.parse(`${published}Z`) : NaN
+    if (!Number.isFinite(at) || now - at > lifetimeSec * 1000) return false
+    return Number(price?.base?.amount) > 0 && Number(price?.quote?.amount) > 0
+  }).length
 }
 
 function feedRow(item: PreparedBitasset, now: number, tradable: boolean): FeedHealthRow {
@@ -310,7 +329,7 @@ function feedRow(item: PreparedBitasset, now: number, tradable: boolean): FeedHe
   const ageSec = Number.isFinite(publishedMs) ? Math.max(0, Math.floor((now - publishedMs) / 1000)) : null
   const lifetimeSec = Number(bit.options?.feed_lifetime_sec ?? 0)
   const stale = lifetimeSec > 0 && ageSec != null ? ageSec > lifetimeSec : false
-  const feedCount = (bit.feeds ?? []).length
+  const feedCount = activeFeedCount(bit, now, lifetimeSec)
   const minimumFeeds = Number(bit.options?.minimum_feeds ?? 1)
   const shortFeeds = feedCount < minimumFeeds
   return {
@@ -395,7 +414,8 @@ async function loadOpenInterest(): Promise<OpenInterest> {
     const weightedRatio = weightedDen > 0 ? weightedNum / weightedDen : null
     let dexPrice: number | null = null
     if (backing && (entry.calls.length || entry.item.globally || entry.item.individually)) {
-      const ticker = await fetchTickerCached(entry.item.asset.symbol, assetSymbol(backing)).catch(() => null as Ticker | null)
+      // Same orientation as feedPrice / FeedHealth: backing units per 1 debt-asset unit.
+      const ticker = await fetchTickerCached(assetSymbol(backing), entry.item.asset.symbol).catch(() => null as Ticker | null)
       if (ticker?.latest) {
         const latest = Number(ticker.latest)
         if (Number.isFinite(latest) && latest > 0) dexPrice = latest
@@ -424,9 +444,12 @@ async function loadOpenInterest(): Promise<OpenInterest> {
       individuallySettled: entry.item.individually,
     })
   }
+  // Compare debt in human units so precision-8 assets are not ranked above precision-4 assets with less real debt.
   rows.sort((a, b) => {
-    if (a.totalDebt === b.totalDebt) return a.assetSymbol.localeCompare(b.assetSymbol)
-    return a.totalDebt > b.totalDebt ? -1 : 1
+    const debtA = toFloat(a.totalDebt, a.assetPrecision)
+    const debtB = toFloat(b.totalDebt, b.assetPrecision)
+    if (debtA === debtB) return a.assetSymbol.localeCompare(b.assetSymbol)
+    return debtB - debtA
   })
   return {
     rows,

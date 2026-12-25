@@ -1251,7 +1251,7 @@ export const ko: Record<string, string> = {
   "Approvals reconstructed from operation history.": "승인 목록은 작업 기록에서 복원한 것입니다. 객체 색인이 키 승인을 기록하지 못했거나, 승인 직후 실행되어 체인에서 삭제된 경우가 있을 수 있습니다.",
   "Approvers": "승인자",
   "Authorized": "승인 완료",
-  "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct margin-call fills, including fills whose fee is not in BTS. Force settlements (1.4.x) are excluded.": "마진콜 체결에 부과된 BTS 수수료(BSIP-74, 콜 주문 1.8.x, 담보는 BTS)를, 색인된 계정이 수수료 납부자일 때 체결마다 한 번씩 합산한 값입니다. 두 번째 계열은 수수료가 BTS가 아닌 체결을 포함한 일별 마진콜 체결 수입니다. 강제 청산(1.4.x)은 제외합니다.",
+  "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct 1.8.x fills minus same-day force-settlement fills (1.4.x), so call orders closed by force settlement are not counted as margin calls. Fee totals already ignore settlement fills (they charge 0 on the 1.8.x side).": "마진콜 체결에 부과된 BTS 수수료(BSIP-74, 콜 주문 1.8.x, 담보는 BTS)를, 색인된 계정이 수수료 납부자일 때 체결마다 한 번씩 합산한 값입니다. 두 번째 계열은 수수료가 BTS가 아닌 체결을 포함한 일별 마진콜 체결 수입니다. 강제 청산(1.4.x)은 제외합니다.",
   "BTS margin-call fees by debt asset": "채무 자산별 BTS 마진콜 수수료",
   "Committee and witness approvals use vote weights, not one vote per member.": "위원회와 증인의 승인은 1인 1표가 아니라 투표 가중치로 계산합니다.",
   "Created this proposal": "이 제안을 생성했습니다",

@@ -1251,7 +1251,7 @@ export const ja: Record<string, string> = {
   "Approvals reconstructed from operation history.": "承認の一覧はオペレーション履歴から復元しています。オブジェクト索引がキー承認を記録していない場合や、承認直後に実行されてチェーンから削除された場合があります。",
   "Approvers": "承認者",
   "Authorized": "承認済み",
-  "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct margin-call fills, including fills whose fee is not in BTS. Force settlements (1.4.x) are excluded.": "マージンコール約定で課された BTS 手数料（BSIP-74、コール注文 1.8.x、担保は BTS）を、索引アカウントが手数料支払者のとき約定ごとに 1 回だけ合計したものです。2 本目の系列は、手数料が BTS でない約定も含む、1 日あたりのマージンコール約定数です。強制清算（1.4.x）は除きます。",
+  "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct 1.8.x fills minus same-day force-settlement fills (1.4.x), so call orders closed by force settlement are not counted as margin calls. Fee totals already ignore settlement fills (they charge 0 on the 1.8.x side).": "マージンコール約定で課された BTS 手数料（BSIP-74、コール注文 1.8.x、担保は BTS）を、索引アカウントが手数料支払者のとき約定ごとに 1 回だけ合計したものです。2 本目の系列は、手数料が BTS でない約定も含む、1 日あたりのマージンコール約定数です。強制清算（1.4.x）は除きます。",
   "BTS margin-call fees by debt asset": "債務資産別の BTS マージンコール手数料",
   "Committee and witness approvals use vote weights, not one vote per member.": "委員会と証人の承認は 1 人 1 票ではなく、投票ウェイトで数えます。",
   "Created this proposal": "この提案を作成しました",

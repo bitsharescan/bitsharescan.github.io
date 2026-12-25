@@ -58,7 +58,7 @@ export const CHARTS: ChartDef[] = [
   { id: "daily-fees", category: "Network", title: "Daily BTS fees", description: "BTS network fees summed once per operation, only when the indexed account is the fee payer. Virtual operations such as fill market fees are excluded. The All range is monthly.", unit: "BTS", digits: 2 },
   { id: "bts-supply", category: "Network", title: "BTS supply and reserve", description: "Current BTS supply and the reserve pool (maximum supply minus current supply), from the chain's hourly budget records (2.13.x). Each day shows the last record of that day, UTC.", unit: "BTS", digits: 0 },
   { id: "bts-budget", category: "Network", title: "Daily budget and supply change", description: "Daily sums of the chain's hourly budget records (2.13.x): witness budget, worker budget, fees returned to the reserve, and the net supply change (witness and worker budgets minus returned fees, unused witness budget, and leftover worker funds).", unit: "BTS", digits: 2 },
-  { id: "daily-margin-call-fees", category: "Network", title: "Daily margin-call fees / margin-call count", description: "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct margin-call fills, including fills whose fee is not in BTS. Force settlements (1.4.x) are excluded.", unit: "BTS", digits: 2 },
+  { id: "daily-margin-call-fees", category: "Network", title: "Daily margin-call fees / margin-call count", description: "BTS fees charged on margin-call fills (BSIP-74, call orders 1.8.x, collateral in BTS), summed once per fill when the indexed account is the fee payer. The second series is the daily number of distinct 1.8.x fills minus same-day force-settlement fills (1.4.x), so call orders closed by force settlement are not counted as margin calls. Fee totals already ignore settlement fills (they charge 0 on the 1.8.x side).", unit: "BTS", digits: 2 },
   { id: "transfers", category: "Market Data", title: "Daily transfers", description: "Unique transfer operations per day.", unit: "transfers", digits: 0 },
   { id: "transfer-volume", category: "Market Data", title: "Daily BTS transfer volume", description: "Sum of transfer amounts denominated in BTS, counted once per operation.", unit: "BTS", digits: 0 },
   { id: "fills", category: "Market Data", title: "Daily DEX fills", description: "Unique fill-order operations per day.", unit: "fills", digits: 0 },
@@ -74,7 +74,7 @@ export const CHARTS: ChartDef[] = [
   { id: "fees-by-type", category: "Network", title: "Fees by operation type", description: "Core-asset network fees summed once per operation (virtual operations excluded), only when the indexed account is the fee payer.", unit: "core", digits: 2, view: "rank" },
   { id: "fees-by-type-series", category: "Network", title: "Fees by operation type over time", description: "Core-asset network fees stacked by operation type, summed once per operation when the indexed account is the fee payer. Virtual operations such as fill market fees are excluded. Smaller types are grouped as Other. The 1 month and 6 month ranges are daily; 1 year and All are monthly.", unit: "BTS", digits: 2, stack: true },
   { id: "top-assets", category: "Market Data", title: "Top assets transferred", description: "Transfer amounts by asset, counted once for the fee payer. All uses the past year.", unit: "amount", digits: 2, view: "rank" },
-  { id: "fills-by-pair", category: "Market Data", title: "Fills by market", description: "Unique fill operations by the asset paid and the asset received. All uses the past year.", unit: "fills", digits: 0, view: "rank" },
+  { id: "fills-by-pair", category: "Market Data", title: "Fills by market", description: "Unique maker fill operations by market. Each trade is counted once (maker side only), and A/B is merged with B/A. All uses the past year.", unit: "fills", digits: 0, view: "rank" },
   { id: "defi-activity", category: "DeFi", title: "Pool and credit activity", description: "Liquidity pool, credit, and SameT operations. All uses the past year.", unit: "operations", digits: 0, view: "rank" },
 ]
 
@@ -183,7 +183,7 @@ function rangeWindow(range: RangeId) {
 function cacheKey(id: string, range: RangeId) {
   // v8: the All range of the fee charts is built from the precomputed fee history plus a live tail.
   // The UTC date is part of the key so a tab left open overnight does not keep serving yesterday's window.
-  return `bitscan.chart.v8.${currentNetwork()}.${id}.${range}.${utcDay()}`
+  return `bitscan.chart.v9.${currentNetwork()}.${id}.${range}.${utcDay()}`
 }
 
 function readCache(id: string, range: RangeId) {
@@ -585,7 +585,7 @@ async function loadRank(id: string, range: RangeId): Promise<ChartData> {
   const empty = { points: [] as Point[], bucket: "day" as const, monthlyUnique: false }
   if (id === "ops-heatmap") {
     const end = new Date()
-    const start = new Date(Date.now() - 6 * 86400000)
+    const start = new Date(Date.now() - 7 * 86400000)
     const data = await esSearch<unknown>(monthIndexes(start, end), {
       size: 0,
       query: { bool: { filter: [{ range: { "block_data.block_time": { gte: start.toISOString(), lte: end.toISOString() } } }] } },
@@ -606,7 +606,7 @@ async function loadRank(id: string, range: RangeId): Promise<ChartData> {
     return { ...empty, grid }
   }
   if (id === "op-type-share") {
-    const data = await termAgg(range, [], { rows: { terms: { field: "operation_type", size: 8 }, aggs: { ops: { cardinality: { field: "operation_id_num" } } } } })
+    const data = await termAgg(range, [], { rows: { terms: { field: "operation_type", size: 8, order: { ops: "desc" } }, aggs: { ops: { cardinality: { field: "operation_id_num" } } } } })
     const rows = (data.rows?.buckets ?? []).map((bucket) => ({
       key: String(bucket.key),
       label: typeLabel(Number(bucket.key)),
@@ -650,29 +650,38 @@ async function loadRank(id: string, range: RangeId): Promise<ChartData> {
     }
   }
   if (id === "fills-by-pair") {
-    const data = await termAgg(range, [{ term: { operation_type: 4 } }], {
+    // Each trade writes maker + taker fills with pays/receives swapped. Keep makers only (one fill per
+    // trade), then merge A/B with B/A into an unordered market so the rank list is not duplicated.
+    const data = await termAgg(range, [{ term: { operation_type: 4 } }, { term: { "operation_history.op_object.is_maker": true } }], {
       rows: {
-        terms: { field: "operation_history.op_object.pays.asset_id.keyword", size: 6 },
-        aggs: { r: { terms: { field: "operation_history.op_object.receives.asset_id.keyword", size: 3 }, aggs: { ops: { cardinality: { field: "operation_id_num" } } } } },
+        terms: { field: "operation_history.op_object.pays.asset_id.keyword", size: 12 },
+        aggs: { r: { terms: { field: "operation_history.op_object.receives.asset_id.keyword", size: 6 }, aggs: { ops: { cardinality: { field: "operation_id_num" } } } } },
       },
     })
-    const pairs: RankRow[] = []
+    const merged = new Map<string, { a: string; b: string; value: number }>()
     const ids: string[] = []
     for (const pay of data.rows?.buckets ?? []) {
       for (const recv of pay.r?.buckets ?? []) {
-        ids.push(String(pay.key), String(recv.key))
-        pairs.push({ key: `${pay.key}/${recv.key}`, label: `${pay.key}/${recv.key}`, value: recv.ops?.value ?? recv.doc_count ?? 0 })
+        const a = String(pay.key)
+        const b = String(recv.key)
+        if (!a || !b || a === b) continue
+        ids.push(a, b)
+        const [lo, hi] = a < b ? [a, b] : [b, a]
+        const key = `${lo}/${hi}`
+        const row = merged.get(key) ?? { a: lo, b: hi, value: 0 }
+        row.value += recv.ops?.value ?? recv.doc_count ?? 0
+        merged.set(key, row)
       }
     }
     await resolveAssets(ids)
-    pairs.sort((a, b) => b.value - a.value)
-    return {
-      ...empty,
-      rows: pairs.slice(0, 8).map((row) => {
-        const [pay, recv] = row.key.split("/")
-        return { ...row, label: `${assetSymbol(pay)}/${assetSymbol(recv)}` }
-      }),
-    }
+    const pairs = [...merged.values()]
+      .map((row) => ({
+        key: `${row.a}/${row.b}`,
+        label: `${assetSymbol(row.a)}/${assetSymbol(row.b)}`,
+        value: row.value,
+      }))
+      .sort((a, b) => b.value - a.value)
+    return { ...empty, rows: pairs.slice(0, 8) }
   }
   if (id === "defi-activity") {
     const data = await termAgg(range, [{ terms: { operation_type: DEFI_TYPES } }], { rows: { terms: { field: "operation_type", size: 12 }, aggs: { ops: { cardinality: { field: "operation_id_num" } } } } })
@@ -826,12 +835,22 @@ async function loadRaw(id: string, range: RangeId): Promise<ChartData> {
     return finish(range, pointsFrom(buckets, (bucket) => (bucket.metric?.value ?? 0) / 1e5))
   }
   if (id === "daily-margin-call-fees") {
-    const [buckets, debt] = await Promise.all([
+    const FORCE_SETTLE = [
+      { term: { operation_type: 4 } },
+      { prefix: { "operation_history.op_object.order_id.keyword": "1.4." } },
+      PAYER,
+      NOT_REAL,
+    ]
+    const [buckets, settleBuckets, debt] = await Promise.all([
       histogram(range, MARGIN_CALL, {
         bts_fee: {
           filter: { term: { "operation_history.op_object.fee.asset_id.keyword": "1.3.0" } },
           aggs: { metric: { sum: { field: "operation_history.op_object.fee.amount" } } },
         },
+        ops: { cardinality: { field: "operation_id_num", ...card } },
+      }),
+      // Each force settlement match writes one 1.4.x fill and one 1.8.x fill; subtract same-day 1.4.x counts.
+      histogram(range, FORCE_SETTLE, {
         ops: { cardinality: { field: "operation_id_num", ...card } },
       }),
       termAgg(
@@ -846,7 +865,11 @@ async function loadRaw(id: string, range: RangeId): Promise<ChartData> {
       ),
     ])
     const feePoints = pointsFrom(buckets, (bucket) => (bucket.bts_fee?.metric?.value ?? 0) / 1e5)
-    const countPoints = pointsFrom(buckets, (bucket) => bucket.ops?.value ?? 0)
+    const settleByDate = new Map(pointsFrom(settleBuckets, (bucket) => bucket.ops?.value ?? 0).map((point) => [point.date, point.value]))
+    const countPoints = pointsFrom(buckets, (bucket) => {
+      const date = (bucket.key_as_string ?? "").slice(0, 10)
+      return Math.max(0, (bucket.ops?.value ?? 0) - (settleByDate.get(date) ?? 0))
+    })
     const series: LineSeries[] = [
       { id: "fees", label: "Margin-call fees (BTS)", points: feePoints, unit: "BTS", digits: 2, axis: "left" },
       { id: "count", label: "Margin-call fills", points: countPoints, unit: "fills", digits: 0, axis: "right" },
@@ -977,10 +1000,13 @@ async function flashAssetRows(range: RangeId, filters: unknown[], field: string,
   }, true)
   const buckets = data.rows?.buckets ?? []
   await resolveAssets(buckets.map((bucket) => String(bucket.key)))
-  return buckets.map((bucket) => {
-    const assetId = String(bucket.key)
-    return { key: assetId, label: assetSymbol(assetId), value: (bucket.amt?.value ?? 0) / 10 ** (peekAsset(assetId)?.precision ?? 5) }
-  })
+  // Convert to human units before ranking so a precision-8 dust asset cannot outrank a precision-5 BTS amount.
+  return buckets
+    .map((bucket) => {
+      const assetId = String(bucket.key)
+      return { key: assetId, label: assetSymbol(assetId), value: (bucket.amt?.value ?? 0) / 10 ** (peekAsset(assetId)?.precision ?? 5) }
+    })
+    .sort((a, b) => b.value - a.value)
 }
 
 async function loadFlashLoans(range: RangeId): Promise<ChartData> {

@@ -8,7 +8,7 @@ import { peekAsset } from "../lib/directory.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { coreSymbol } from "../lib/network.ts"
-import { invertNumber, useMarketInvert } from "../lib/marketInvert.ts"
+import { invertNumber, invertPercentChange, useMarketInvert } from "../lib/marketInvert.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 
 export default function Markets() {
@@ -63,7 +63,8 @@ export default function Markets() {
             <tbody className="divide-y divide-line">
               {query.data?.map((row) => {
                 const flipped = invert.inverted(row.base, row.quote)
-                const change = Number(row.ticker?.percent_change) * (flipped ? -1 : 1)
+                const rawChange = Number(row.ticker?.percent_change)
+        const change = flipped ? invertPercentChange(rawChange) : rawChange
                 const last = flipped ? invertNumber(row.ticker?.latest) : Number(row.ticker?.latest)
                 const bid = flipped ? invertNumber(row.ticker?.lowest_ask) : Number(row.ticker?.highest_bid)
                 const ask = flipped ? invertNumber(row.ticker?.highest_bid) : Number(row.ticker?.lowest_ask)

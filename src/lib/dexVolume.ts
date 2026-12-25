@@ -141,8 +141,8 @@ async function load(): Promise<DexUsdVolume> {
         continue
       }
       // byPool raw already adds sold + received (both directions). Half is one-way notional.
-      // ES may also duplicate each op across accounts; amount sums double, so quarter when 2 sides.
-      const notional = sides.reduce((sum, value) => sum + value, 0) / (sides.length >= 2 ? 4 : 2)
+      // fetchPoolVolumes filters to the fee payer, so each exchange is counted once (no extra /2 for ES dupes).
+      const notional = sides.reduce((sum, value) => sum + value, 0) / (sides.length >= 2 ? 2 : 1)
       poolBts += notional
       poolsWithVolume += 1
     }

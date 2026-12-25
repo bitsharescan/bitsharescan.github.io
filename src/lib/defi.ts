@@ -1047,6 +1047,7 @@ export async function fetchPoolVolumes(): Promise<PoolVolumes | null> {
   const op = "operation_history.op_object"
   const result = "operation_history.operation_result_object.data_object"
   const sum = (field: string) => ({ sum: { field } })
+  // Fee-payer filter keeps one document per exchange if the index ever duplicates by account.
   const data = await esSearch<never>(monthIndexes(start, end), {
     size: 0,
     track_total_hits: true,
@@ -1055,6 +1056,14 @@ export async function fetchPoolVolumes(): Promise<PoolVolumes | null> {
         filter: [
           { term: { operation_type: 63 } },
           { range: { "block_data.block_time": { gte: start.toISOString().slice(0, 19) } } },
+          {
+            script: {
+              script: {
+                source:
+                  "doc['operation_history.fee_payer.keyword'].size()!=0 && doc['account_history.account.keyword'].size()!=0 && doc['operation_history.fee_payer.keyword'].value==doc['account_history.account.keyword'].value",
+              },
+            },
+          },
         ],
       },
     },

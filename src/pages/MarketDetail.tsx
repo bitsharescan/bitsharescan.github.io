@@ -9,7 +9,7 @@ import { peekAsset } from "../lib/directory.ts"
 import { columnFractionDigits, formatFixed, priceFractionDigits, toFloat } from "../lib/format.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
-import { invertNumber, useMarketInvert } from "../lib/marketInvert.ts"
+import { invertNumber, invertPercentChange, useMarketInvert } from "../lib/marketInvert.ts"
 import type { NormalizedFill } from "../lib/history.ts"
 import type { OrderLevel } from "../lib/chain.ts"
 import { db } from "../lib/node.ts"
@@ -81,7 +81,8 @@ export default function MarketDetail() {
     const number = flipped ? invertNumber(value) : Number(value)
     return number == null || !Number.isFinite(number) ? null : number
   }
-  const change = Number(data?.ticker.percent_change) * (flipped ? -1 : 1)
+  const rawChange = Number(data?.ticker.percent_change)
+  const change = flipped ? invertPercentChange(rawChange) : rawChange
   const asks = bookRows(flipped ? data?.book.bids ?? [] : data?.book.asks ?? [], flipped, true)
   const bids = bookRows(flipped ? data?.book.asks ?? [] : data?.book.bids ?? [], flipped, false)
   const bestAsk = asks[0]
