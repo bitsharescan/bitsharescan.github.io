@@ -630,6 +630,7 @@ export const zhTW: Record<string, string> = {
   "Block height": "區塊高度",
   "Timestamp": "時間戳",
   "Confirmations": "確認數",
+  "{n} Block Confirmations": "{n} 個區塊確認",
   "Previous block": "上一區塊",
   "Genesis": "創世塊",
   "Previous id": "上一區塊 ID",

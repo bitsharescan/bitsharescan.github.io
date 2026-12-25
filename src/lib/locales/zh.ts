@@ -628,6 +628,7 @@ export const zh: Record<string, string> = {
   "Block height": "区块高度",
   "Timestamp": "时间戳",
   "Confirmations": "确认数",
+  "{n} Block Confirmations": "{n} 个区块确认",
   "Previous block": "上一区块",
   "Genesis": "创世块",
   "Previous id": "上一区块 ID",

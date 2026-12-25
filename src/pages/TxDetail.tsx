@@ -288,13 +288,23 @@ export default function TxDetail() {
                     label: "Block",
                     hint: "The block that includes this transaction. Click to open the block.",
                     value: (
-                      <Link to={`/block/${first.blockNum}`} className={linkClass}>
-                        {formatInt(first.blockNum)}
-                      </Link>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <Link to={`/block/${first.blockNum}`} className={linkClass}>
+                          {formatInt(first.blockNum)}
+                        </Link>
+                        {/* Etherscan-style muted pill: the confirmation count sits right after the block number. */}
+                        <HoverLabel text={t("How many blocks have been produced after this transaction\u2019s block. More confirmations make it harder to reverse; once past the last irreversible block it is final.")}>
+                          <span
+                            className="inline-flex items-center whitespace-nowrap rounded-md border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink"
+                            data-tx-confirmations=""
+                          >
+                            {t("{n} Block Confirmations", { n: formatInt(confirmations) })}
+                          </span>
+                        </HoverLabel>
+                      </span>
                     ),
                   },
                   { label: "Timestamp", hint: "The date and time when the block containing this transaction was produced.", value: <TimeDetail time={first.time} /> },
-                  { label: "Confirmations", hint: "How many blocks have been produced after this transaction\u2019s block. More confirmations make it harder to reverse; once past the last irreversible block it is final.", value: formatInt(confirmations) },
                   { label: "Operations", hint: "The number of operations bundled in this transaction. A BitShares transaction can carry several operations that all succeed or fail together.", value: data.ops.length },
                 ]}
               />
