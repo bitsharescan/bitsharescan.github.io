@@ -557,6 +557,49 @@ export type WitnessScheduleData = {
   order: Array<{ id: string; account: string }>
   current: string
   headBlock: number
+  /** Block number each witness produced in the current schedule round, keyed by witness id. */
+  produced: Record<string, number>
+}
+
+/**
+ * Blocks produced so far in the schedule round that is in force at `headBlock`.
+ * The chain reshuffles when head_block_num % active_witnesses == 0, after that block is applied,
+ * so the round in force covers the blocks after the previous multiple of the witness count.
+ * When the head itself is such a multiple, that block closed the round and the schedule has
+ * already been reshuffled, so the finished round (the last n blocks) is shown instead.
+ */
+async function producedInCurrentRound(ids: string[], headBlock: number, current: string): Promise<Record<string, number>> {
+  const produced: Record<string, number> = {}
+  if (current && headBlock > 0) produced[current] = headBlock
+  const n = ids.length
+  if (!n || headBlock <= 0) return produced
+  const intoRound = headBlock % n
+  const from = Math.max(1, intoRound === 0 ? headBlock - n + 1 : headBlock - intoRound + 1)
+  const nums: number[] = []
+  for (let num = from; num <= headBlock; num++) nums.push(num)
+  try {
+    let pairs: Array<[number, { witness?: string } | null]> = []
+    try {
+      const raw = await db<Array<[number, { witness?: string } | null] | null>>("get_block_header_batch", [nums])
+      if (!Array.isArray(raw)) throw new Error("get_block_header_batch returned a non-array")
+      pairs = raw.filter((row): row is [number, { witness?: string } | null] => Array.isArray(row) && typeof row[0] === "number")
+    } catch {
+      pairs = await Promise.all(nums.map(async (num) => {
+        const header = await db<{ witness?: string } | null>("get_block_header", [num]).catch(() => null)
+        return [num, header] as [number, { witness?: string } | null]
+      }))
+    }
+    const known = new Set(ids)
+    for (const [num, header] of pairs) {
+      const witness = header?.witness
+      if (!witness || !known.has(witness)) continue
+      const prev = produced[witness]
+      if (prev == null || num > prev) produced[witness] = num
+    }
+  } catch {
+    // Keep the head-block attribution if headers cannot be read.
+  }
+  return produced
 }
 
 /** Witness schedule object 2.12.0: this round's block production order. */
@@ -569,10 +612,14 @@ export async function fetchWitnessSchedule(previous?: WitnessScheduleData | null
   const current = dynamic?.[0]?.current_witness ?? ""
   const headBlock = Number(dynamic?.[0]?.head_block_number ?? 0)
   const sameOrder = !!previous && previous.order.length === ids.length && previous.order.every((row, index) => row.id === ids[index])
-  if (sameOrder && previous) return { order: previous.order, current, headBlock }
+  if (sameOrder && previous && previous.headBlock === headBlock && previous.current === current) {
+    return { order: previous.order, current, headBlock, produced: previous.produced }
+  }
+  const produced = await producedInCurrentRound(ids, headBlock, current)
+  if (sameOrder && previous) return { order: previous.order, current, headBlock, produced }
   const witnesses = ids.length ? (await db<Array<{ id: string; witness_account?: string } | null>>("get_objects", [ids])) ?? [] : []
   const accountOf = new Map(witnesses.filter((row): row is { id: string; witness_account?: string } => !!row?.id).map((row) => [row.id, row.witness_account ?? ""]))
   await resolveAccounts([...accountOf.values()]).catch(() => undefined)
-  return { order: ids.map((id) => ({ id, account: accountOf.get(id) ?? "" })), current, headBlock }
+  return { order: ids.map((id) => ({ id, account: accountOf.get(id) ?? "" })), current, headBlock, produced }
 }
 

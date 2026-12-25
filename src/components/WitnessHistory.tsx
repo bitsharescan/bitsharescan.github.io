@@ -98,7 +98,17 @@ export function WitnessSchedule({ query }: { query: ReturnType<typeof useLiveWit
                 <AccountLink id={row.account} />
                 <span className="block font-mono text-xs"><Link className={linkClass} to={`/object/${row.id}`}>{row.id}</Link></span>
               </span>
-              {row.id === query.data?.current ? <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-success">{t("Head block")}</span> : null}
+              {(() => {
+                const block = query.data?.produced?.[row.id]
+                const isHead = row.id === query.data?.current
+                if (!block && !isHead) return null
+                return (
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    {isHead ? <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-success">{t("Head block")}</span> : null}
+                    {block ? <Link className={`${linkClass} font-mono text-xs tabular-nums`} to={`/block/${block}`}>#{formatInt(block)}</Link> : null}
+                  </span>
+                )
+              })()}
             </li>
           ))}
         </ol>
