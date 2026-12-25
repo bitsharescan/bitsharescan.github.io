@@ -23,7 +23,7 @@ import {
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
 import { TxNetFlow } from "../components/TxNetFlow.tsx"
 import { blockFeeText, feeTotalsForOps, fetchDynamic } from "../lib/chain.ts"
-import { computeNetFlows } from "../lib/netflow.ts"
+import { computeNetFlows, totalsToAmounts, type NetFlowResult } from "../lib/netflow.ts"
 import { db } from "../lib/node.ts"
 import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signatures.ts"
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
@@ -160,6 +160,7 @@ export default function TxDetail() {
   const flowsLabel = lang === "zh" || lang === "zh-TW" ? t("Transaction fund changes") : "Fund changes"
   // A link to ?tab=flows on a transaction without fund changes falls back to Overview.
   const activeTab = tab === "flows" && !showFlows ? "overview" : tab
+  const [actionView, setActionView] = useState<"all" | "net">("all")
   const usdHint = data
     ? [t("Estimate at the current BTS price"), priceHint(data.quote, t) || data.quote.source].filter(Boolean).join(" · ")
     : t("Estimate at the current BTS price")
@@ -211,101 +212,164 @@ export default function TxDetail() {
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
           <Panel className="mb-4">
-            <KeyValue
-              rows={[
-                {
-                  label: "Transaction id",
-                  hint: "The unique hash that identifies this transaction on the BitShares blockchain.",
-                  value: (
-                    <span className="inline-flex items-center gap-1 break-all font-mono text-xs">
-                      {trxId} <CopyButton value={trxId} />
-                    </span>
-                  ),
-                },
-                {
-                  label: "Block",
-                  hint: "The block that includes this transaction. Click to open the block.",
-                  value: (
-                    <Link to={`/block/${first.blockNum}`} className={linkClass}>
-                      {formatInt(first.blockNum)}
-                    </Link>
-                  ),
-                },
-                { label: "Timestamp", hint: "The date and time when the block containing this transaction was produced.", value: <TimeDetail time={first.time} /> },
-                { label: "Confirmations", hint: "How many blocks have been produced after this transaction\u2019s block. More confirmations make it harder to reverse; once past the last irreversible block it is final.", value: formatInt(confirmations) },
-                { label: "Position in block", hint: "The index of this transaction within its block (the first transaction is 0).", value: first.trxInBlock },
-                { label: "Operations", hint: "The number of operations bundled in this transaction. A BitShares transaction can carry several operations that all succeed or fail together.", value: data.ops.length },
-                ...(allTransfers && data.ops.length === 1
-                  ? [
-                      {
-                        label: "Amount transferred",
-                        hint: "The amount moved by this transfer.",
-                        valueClassName: "break-normal",
-                        value: <AmountView value={asAmount(data.ops[0]!.body.amount)} usd={btsUsd} usdHint={usdHint} />,
-                      },
-                    ]
-                  : []),
-                {
-                  label: "Total fees",
-                  hint: "Sum of the fees of every operation in the transaction. An operation paid in another asset counts the standard BTS fee for its type (marked ≈).",
-                  valueClassName: "break-normal",
-                  value: (
-                    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-                      <span>
-                        {blockFeeText(data.fees)}
-                        {allTransfers && !data.fees.feeConverted && btsUsd != null && btsUsd > 0 ? (
-                          <FeeUsd amount={toFloat(data.fees.feeCore, peekAsset("1.3.0")?.precision ?? 5)} usd={btsUsd} hint={usdHint} />
-                        ) : null}
+            {/* Section 1: transaction identity and inclusion. */}
+            <div data-tx-section="identity">
+              <KeyValue
+                rows={[
+                  {
+                    label: "Transaction id",
+                    hint: "The unique hash that identifies this transaction on the BitShares blockchain.",
+                    value: (
+                      <span className="inline-flex items-center gap-1 break-all font-mono text-xs">
+                        {trxId} <CopyButton value={trxId} />
                       </span>
-                      {data.fees.paid.some((fee) => fee.asset_id !== "1.3.0") ? (
-                        <span className="text-muted">
-                          ({data.fees.paid.map((fee, index) => (
-                            <span key={fee.asset_id}>
-                              {index ? ", " : null}
-                              <AmountView value={fee} />
-                            </span>
-                          ))})
-                        </span>
-                      ) : null}
-                    </span>
-                  ),
-                },
-                { label: "Fee payer", hint: "The account that paid the fee for this transaction.", value: <AccountLink id={first.feePayer} /> },
-                {
-                  label: "Expiration",
-                  hint: "The time after which this transaction is no longer valid if it has not been included in a block.",
-                  value: data.signed?.expiration ? <FormatTime time={data.signed.expiration} /> : "—",
-                },
-                {
-                  label: "Signatures",
-                  hint: "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.",
-                  value: data.signed?.signatures?.length ? <SignaturesValue trxId={trxId} signed={data.signed} /> : "—",
-                },
-              ]}
-            />
-            {multiOp || !allTransfers ? (
+                    ),
+                  },
+                  {
+                    label: "Block",
+                    hint: "The block that includes this transaction. Click to open the block.",
+                    value: (
+                      <Link to={`/block/${first.blockNum}`} className={linkClass}>
+                        {formatInt(first.blockNum)}
+                      </Link>
+                    ),
+                  },
+                  { label: "Timestamp", hint: "The date and time when the block containing this transaction was produced.", value: <TimeDetail time={first.time} /> },
+                  { label: "Confirmations", hint: "How many blocks have been produced after this transaction\u2019s block. More confirmations make it harder to reverse; once past the last irreversible block it is final.", value: formatInt(confirmations) },
+                  { label: "Operations", hint: "The number of operations bundled in this transaction. A BitShares transaction can carry several operations that all succeed or fail together.", value: data.ops.length },
+                ]}
+              />
+            </div>
+            {/* Section 2: who paid and what the transaction did, in the middle of the card like Etherscan's transfers. */}
+            <div className="border-t border-line" data-tx-section="actions">
+              <KeyValue
+                rows={[
+                  { label: "Fee payer", hint: "The account that paid the fee for this transaction.", value: <AccountLink id={first.feePayer} /> },
+                ]}
+              />
               <div className="grid gap-1 border-t border-line px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4" data-tx-actions-inline="">
-                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted sm:pt-0.5">
                   <span>{t("Transaction Action")}</span>
                   <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink" data-op-count="">{data.ops.length}</span>
                 </div>
-                {multiOp ? (
-                  <OpScrollBox label={t("Transaction Action")}>
-                    <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
-                  </OpScrollBox>
-                ) : (
-                  <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
-                    <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
-                  </div>
-                )}
+                <div className="min-w-0">
+                  {showFlows && netFlow ? (
+                    <div className="mb-2 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label={t("Transaction Action")} data-tx-action-toggle="">
+                      <ActionToggle active={actionView === "all"} onClick={() => setActionView("all")} data-action-view="all">
+                        {t("All Actions")}
+                      </ActionToggle>
+                      <ActionToggle active={actionView === "net"} onClick={() => setActionView("net")} data-action-view="net">
+                        {t("Net Fund Changes")}
+                      </ActionToggle>
+                    </div>
+                  ) : null}
+                  {showFlows && netFlow && actionView === "net" ? (
+                    <div data-tx-net-inline="">
+                      <OpScrollBox label={t("Net Fund Changes")}>
+                        <NetChangeList result={netFlow} />
+                      </OpScrollBox>
+                      <button
+                        type="button"
+                        onClick={() => setTab("flows")}
+                        className="mt-1.5 text-xs font-medium text-link hover:underline"
+                        data-tx-net-full=""
+                      >
+                        {t("View full fund changes")} →
+                      </button>
+                    </div>
+                  ) : multiOp ? (
+                    <OpScrollBox label={t("Transaction Action")}>
+                      <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+                    </OpScrollBox>
+                  ) : (
+                    <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
+                      <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+                    </div>
+                  )}
+                </div>
               </div>
-            ) : (
-              // A single transfer: the action sentence sits in its own row of the same card.
-              <div className="border-t border-line" data-tx-actions-inline="" data-tx-action-overview="">
-                <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} />
-              </div>
-            )}
+            </div>
+            {/* Section 3: value, fees and signatures, anchoring the bottom of the card. */}
+            <div className="border-t border-line" data-tx-section="fees">
+              <KeyValue
+                rows={[
+                  ...(allTransfers && data.ops.length === 1
+                    ? [
+                        {
+                          label: "Amount transferred",
+                          hint: "The amount moved by this transfer.",
+                          valueClassName: "break-normal",
+                          value: <AmountView value={asAmount(data.ops[0]!.body.amount)} usd={btsUsd} usdHint={usdHint} />,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: "Total fees",
+                    hint: "Sum of the fees of every operation in the transaction. An operation paid in another asset counts the standard BTS fee for its type (marked ≈).",
+                    valueClassName: "break-normal",
+                    value: (
+                      <span className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                        <span>
+                          {blockFeeText(data.fees)}
+                          {allTransfers && !data.fees.feeConverted && btsUsd != null && btsUsd > 0 ? (
+                            <FeeUsd amount={toFloat(data.fees.feeCore, peekAsset("1.3.0")?.precision ?? 5)} usd={btsUsd} hint={usdHint} />
+                          ) : null}
+                        </span>
+                        {data.fees.paid.some((fee) => fee.asset_id !== "1.3.0") ? (
+                          <span className="text-muted">
+                            ({data.fees.paid.map((fee, index) => (
+                              <span key={fee.asset_id}>
+                                {index ? ", " : null}
+                                <AmountView value={fee} />
+                              </span>
+                            ))})
+                          </span>
+                        ) : null}
+                      </span>
+                    ),
+                  },
+                  {
+                    label: "Signatures",
+                    hint: "Public keys are recovered cryptographically from the transaction and its signatures, so they always identify the key that signed. Account names are matched against the current on-chain authorities; if an account rotated its key later, it may not match.",
+                    value: data.signed?.signatures?.length ? <SignaturesValue trxId={trxId} signed={data.signed} /> : "—",
+                  },
+                ]}
+              />
+            </div>
           </Panel>
+          <MoreDetails
+            rows={[
+              { label: "Position in block", hint: "The index of this transaction within its block (the first transaction is 0).", value: first.trxInBlock },
+              {
+                label: "Expiration",
+                hint: "The time after which this transaction is no longer valid if it has not been included in a block.",
+                value: data.signed?.expiration ? <FormatTime time={data.signed.expiration} /> : "—",
+              },
+              ...(data.signed?.ref_block_num != null
+                ? [{ label: "Ref block num", hint: "The lower 16 bits of the reference block number used to anchor this transaction (TaPoS).", value: formatInt(data.signed.ref_block_num) }]
+                : []),
+              ...(data.signed?.ref_block_prefix != null
+                ? [{ label: "Ref block prefix", hint: "A prefix of the reference block id used to anchor this transaction (TaPoS).", value: <span className="font-mono text-xs">{data.signed.ref_block_prefix}</span> }]
+                : []),
+              ...(data.signed
+                ? [
+                    {
+                      label: "Extensions",
+                      hint: "Optional extension fields of the transaction.",
+                      value: data.signed.extensions?.length ? (
+                        <div className="font-mono text-xs"><JsonTree value={data.signed.extensions} /></div>
+                      ) : (
+                        <span className="text-muted">{t("None")}</span>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <p className="mb-4 flex items-start gap-1.5 px-1 text-xs text-muted" data-tx-info-note="">
+            <span aria-hidden="true" className="mt-px inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-line text-[9px] font-semibold leading-none">i</span>
+            <span>{t("A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.")}</span>
+          </p>
           </TabsContent>
           {showFlows && netFlow ? (
             <TabsContent value="flows" className="pt-0">
@@ -429,6 +493,91 @@ function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx })
   )
 }
 
+
+/** Etherscan-style small pill toggle ("All Transfers" | "Net Transfers") above the action list. */
+function ActionToggle({
+  active,
+  onClick,
+  children,
+  ...rest
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+  "data-action-view"?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+        active ? "bg-card text-ink shadow-[0_1px_2px_rgba(16,24,40,0.08)] ring-1 ring-line" : "text-muted hover:text-link"
+      }`}
+      {...rest}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Compact per-account net change list shown inside the Overview action box. */
+function NetChangeList({ result }: { result: NetFlowResult }) {
+  return (
+    <ul className="divide-y divide-line" data-tx-net-list="">
+      {result.accounts.map((row) => {
+        const amounts = totalsToAmounts(row.net)
+        return (
+          <li key={row.account} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2 text-sm">
+            <span className="min-w-0 shrink-0">
+              <AccountLink id={row.account} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5" dir="ltr">
+              {amounts.length ? (
+                amounts.map((amount) => {
+                  const value = BigInt(String(amount.amount))
+                  return (
+                    <span key={amount.asset_id} className={value > 0n ? "text-success" : value < 0n ? "text-danger" : ""}>
+                      {value > 0n ? "+" : null}
+                      <AmountView value={amount} />
+                    </span>
+                  )
+                })
+              ) : (
+                <span className="text-muted">0</span>
+              )}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Etherscan-style "More Details" card: one clickable header row, technical fields when expanded. */
+function MoreDetails({ rows }: { rows: { label: string; value: ReactNode; hint?: string }[] }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  return (
+    <Panel className="mb-4">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="grid w-full cursor-pointer gap-1 px-4 py-3 text-start hover:bg-canvas/60 sm:grid-cols-[220px_1fr] sm:items-center sm:gap-4"
+        data-tx-more-toggle=""
+      >
+        <span className="text-sm text-muted">{t("More Details:")}</span>
+        <span className="text-sm font-medium text-link">{open ? t("- Click to show less") : t("+ Click to show more")}</span>
+      </button>
+      {open ? (
+        <div className="border-t border-line" data-tx-more-details="">
+          <KeyValue rows={rows} />
+        </div>
+      ) : null}
+    </Panel>
+  )
+}
 
 const TAB_COUNT_PILL =
   "rounded-full border border-line bg-chip px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink group-data-[state=active]:border-white/40 group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white"
