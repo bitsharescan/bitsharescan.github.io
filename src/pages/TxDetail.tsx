@@ -165,6 +165,56 @@ export default function TxDetail() {
     ? [t("Estimate at the current BTS price"), priceHint(data.quote, t) || data.quote.source].filter(Boolean).join(" · ")
     : t("Estimate at the current BTS price")
 
+  // The "Transaction Action" row. Transfer transactions show it at the top of the overview card;
+  // every other transaction keeps it in the middle section, under the fee payer.
+  const actionRow = data ? (
+    <div
+      className={`grid gap-1 px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4${allTransfers ? "" : " border-t border-line"}`}
+      data-tx-actions-inline=""
+      data-tx-actions-placement={allTransfers ? "top" : "middle"}
+    >
+      <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted sm:pt-0.5">
+        <span>{t("Transaction Action")}</span>
+        <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink" data-op-count="">{data.ops.length}</span>
+      </div>
+      <div className="min-w-0">
+        {showFlows && netFlow ? (
+          <div className="mb-2 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label={t("Transaction Action")} data-tx-action-toggle="">
+            <ActionToggle active={actionView === "all"} onClick={() => setActionView("all")} data-action-view="all">
+              {t("All Actions")}
+            </ActionToggle>
+            <ActionToggle active={actionView === "net"} onClick={() => setActionView("net")} data-action-view="net">
+              {t("Net Fund Changes")}
+            </ActionToggle>
+          </div>
+        ) : null}
+        {showFlows && netFlow && actionView === "net" ? (
+          <div data-tx-net-inline="">
+            <OpScrollBox label={t("Net Fund Changes")}>
+              <NetChangeList result={netFlow} />
+            </OpScrollBox>
+            <button
+              type="button"
+              onClick={() => setTab("flows")}
+              className="mt-1.5 text-xs font-medium text-link hover:underline"
+              data-tx-net-full=""
+            >
+              {t("View full fund changes")} →
+            </button>
+          </div>
+        ) : multiOp ? (
+          <OpScrollBox label={t("Transaction Action")}>
+            <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+          </OpScrollBox>
+        ) : (
+          <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
+            <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null
+
   return (
     <div>
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Transactions", to: "/txs" }, { label: shortId }]} />
@@ -212,6 +262,12 @@ export default function TxDetail() {
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
           <Panel className="mb-4">
+            {/* Transfer transactions lead with what moved, above the transaction id. */}
+            {allTransfers ? (
+              <div className="border-b border-line" data-tx-section="transfer-action">
+                {actionRow}
+              </div>
+            ) : null}
             {/* Section 1: transaction identity and inclusion. */}
             <div data-tx-section="identity">
               <KeyValue
@@ -240,54 +296,14 @@ export default function TxDetail() {
                 ]}
               />
             </div>
-            {/* Section 2: who paid and what the transaction did, in the middle of the card like Etherscan's transfers. */}
+            {/* Section 2: who paid and, except for transfers (shown at the top), what the transaction did. */}
             <div className="border-t border-line" data-tx-section="actions">
               <KeyValue
                 rows={[
                   { label: "Fee payer", hint: "The account that paid the fee for this transaction.", value: <AccountLink id={first.feePayer} /> },
                 ]}
               />
-              <div className="grid gap-1 border-t border-line px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4" data-tx-actions-inline="">
-                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted sm:pt-0.5">
-                  <span>{t("Transaction Action")}</span>
-                  <span className="rounded-full border border-line bg-chip px-2 py-0.5 text-xs font-medium text-ink" data-op-count="">{data.ops.length}</span>
-                </div>
-                <div className="min-w-0">
-                  {showFlows && netFlow ? (
-                    <div className="mb-2 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label={t("Transaction Action")} data-tx-action-toggle="">
-                      <ActionToggle active={actionView === "all"} onClick={() => setActionView("all")} data-action-view="all">
-                        {t("All Actions")}
-                      </ActionToggle>
-                      <ActionToggle active={actionView === "net"} onClick={() => setActionView("net")} data-action-view="net">
-                        {t("Net Fund Changes")}
-                      </ActionToggle>
-                    </div>
-                  ) : null}
-                  {showFlows && netFlow && actionView === "net" ? (
-                    <div data-tx-net-inline="">
-                      <OpScrollBox label={t("Net Fund Changes")}>
-                        <NetChangeList result={netFlow} />
-                      </OpScrollBox>
-                      <button
-                        type="button"
-                        onClick={() => setTab("flows")}
-                        className="mt-1.5 text-xs font-medium text-link hover:underline"
-                        data-tx-net-full=""
-                      >
-                        {t("View full fund changes")} →
-                      </button>
-                    </div>
-                  ) : multiOp ? (
-                    <OpScrollBox label={t("Transaction Action")}>
-                      <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
-                    </OpScrollBox>
-                  ) : (
-                    <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
-                      <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
-                    </div>
-                  )}
-                </div>
-              </div>
+              {allTransfers ? null : actionRow}
             </div>
             {/* Section 3: value, fees and signatures, anchoring the bottom of the card. */}
             <div className="border-t border-line" data-tx-section="fees">
