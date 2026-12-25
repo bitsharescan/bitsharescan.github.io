@@ -202,7 +202,7 @@
     <link rel="canonical" href="https://bitsharescan.deed.page/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BitSharesScan" />
-    <meta property="og:title" content="BitShares (BTS) Blockchain Explorer" />
+    <meta property="og:title" content="BitSharesScan — BitShares (BTS) Blockchain Explorer" />
     <meta
       property="og:description"
       content="BitSharesScan is a BitShares blockchain explorer: blocks, transactions, accounts, assets, witnesses, and the DEX."
@@ -213,7 +213,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="BitSharesScan" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BitShares (BTS) Blockchain Explorer" />
+    <meta name="twitter:title" content="BitSharesScan — BitShares (BTS) Blockchain Explorer" />
     <meta
       name="twitter:description"
       content="BitSharesScan is a BitShares blockchain explorer: blocks, transactions, accounts, assets, witnesses, and the DEX."
@@ -237,6 +237,14 @@
           set('meta[property="og:url"]', "content", base)
           set('meta[property="og:image"]', "content", image)
           set('meta[name="twitter:image"]', "content", image)
+          var ld = document.getElementById("bitscan-jsonld")
+          if (ld && ld.textContent) {
+            try {
+              var data = JSON.parse(ld.textContent)
+              data.url = base
+              ld.textContent = JSON.stringify(data)
+            } catch (e) {}
+          }
         } catch (e) {}
       })()
     </script>
@@ -258,14 +266,24 @@
     <noscript>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     </noscript>
-    <title>BitShares (BTS) Blockchain Explorer</title>
+    <script id="bitscan-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "BitSharesScan",
+        "alternateName": ["BitShareScan", "BitShares (BTS) Blockchain Explorer"],
+        "url": "https://bitsharescan.deed.page/",
+        "description": "BitSharesScan is an open-source BitShares (BTS) blockchain explorer for blocks, transactions, accounts, assets, liquidity pools, lending, witnesses, proposals, and the DEX."
+      }
+    </script>
+    <title>BitSharesScan — BitShares (BTS) Blockchain Explorer</title>
   </head>
   <body>
     <div id="root">
       <div id="boot" role="status" aria-live="polite">
         <div class="boot-name">BitSharesScan</div>
         <div class="boot-spin"></div>
-        <noscript><p class="boot-body">BitSharesScan needs JavaScript to run.</p></noscript>
+        <noscript><p class="boot-body">BitSharesScan (BitShareScan) is an open-source BitShares (BTS) blockchain explorer for blocks, transactions, accounts, assets, liquidity pools, witnesses, proposals, and the DEX. Enable JavaScript to browse live on-chain data.</p></noscript>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

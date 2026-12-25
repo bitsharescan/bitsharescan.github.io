@@ -91,8 +91,8 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], options?: { t
 export function useTitle(title: string) {
   const { lang, t } = useI18n()
   useEffect(() => {
-    const brand = t("BitShares (BTS) Blockchain Explorer")
+    const brand = `BitSharesScan — ${t("BitShares (BTS) Blockchain Explorer")}`
     const heading = title ? t(title) : ""
-    document.title = heading ? `${heading} | ${brand}` : brand
+    document.title = heading ? `${heading} | BitSharesScan` : brand
   }, [title, lang, t])
 }
