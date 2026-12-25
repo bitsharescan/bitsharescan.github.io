@@ -1,7 +1,7 @@
 import { accountLabel, assetSymbol, peekAsset, resolveAccounts, resolveAssets } from "./directory.ts"
 import type { Amount } from "./directory.ts"
 import { feePayerOf } from "./feePayer.ts"
-import { feeRatePercent, formatRaw, formatTime, formatUsdParen, toFloat } from "./format.ts"
+import { feeRatePercent, formatRaw, protocolPercent, formatTime, formatUsdParen, toFloat } from "./format.ts"
 import { translate } from "./i18n.tsx"
 import { isRtl } from "./locale.ts"
 import { parseChainJson } from "./json.ts"
@@ -141,7 +141,16 @@ export function isForceSettlementOrderId(orderId: unknown): boolean {
  * Label of an operation. For fill_order, `fillKind` (from lib/fillKind.ts) tells a call order (1.8.x)
  * filled by a force settlement apart from one filled by a margin call; without it a 1.8.x fill is a margin call.
  */
-export function opLabel(type: number, orderId?: unknown, fillKind?: "force-settlement" | "settled-margin" | "margin-call"): string {
+export function opLabel(type: number, orderId?: unknown, fillKind?: "force-settlement" | "settled-margin" | "margin-call", view?: OpView): string {
+  if (type === 2 && view) {
+    const kind = cancelKindOf(view)
+    if (kind === "expired") return translate("Order Expired")
+    if (kind === "remainder") return translate("Remainder Auto-Cancelled")
+  }
+  if (type === 42) return translate("Settlement Expired")
+  if ((type === 1 || type === 77) && isAutoOnFillOrder(view)) {
+    return translate(type === 1 ? "Auto Order (on_fill)" : "Auto Order Update (on_fill)")
+  }
   if (OPERATIONS[type]?.slug === "fill_order") {
     if (fillKind === "force-settlement" || isForceSettlementOrderId(orderId)) return translate("Force Settlement Fill")
     if (isMarginCallOrderId(orderId)) {
@@ -418,18 +427,644 @@ export function creditRepayBits(body: Record<string, unknown>, withWho: boolean)
     : phrase("Repay {amount} on {deal}", vars)
 }
 
-export function summarizeBits(type: number, body: Record<string, unknown>): SummaryBit[] {
+
+/** Signed integer value of a raw amount, or null when it is not an integer. */
+function rawBigInt(value: unknown): bigint | null {
+  const amount = asAmount(value)
+  if (!amount) return null
+  try {
+    return BigInt(String(amount.amount).trim())
+  } catch {
+    return null
+  }
+}
+
+function signOf(value: unknown): number {
+  const raw = rawBigInt(value)
+  if (raw == null) return 0
+  return raw > 0n ? 1 : raw < 0n ? -1 : 0
+}
+
+/** The same amount with a non-negative raw value. */
+function absAmountOf(value: unknown): Amount | null {
+  const amount = asAmount(value)
+  if (!amount) return null
+  const raw = rawBigInt(value)
+  if (raw == null) return amount
+  return { amount: (raw < 0n ? -raw : raw).toString(), asset_id: amount.asset_id }
+}
+
+function isZeroAmount(value: unknown): boolean {
+  return rawBigInt(value) === 0n
+}
+
+function countOf(value: unknown): number {
+  return Array.isArray(value) ? value.length : 0
+}
+
+function listBits(value: unknown): SummaryBit[] {
+  if (!Array.isArray(value)) return []
+  const bits: SummaryBit[] = []
+  for (const item of value) {
+    if (typeof item !== "string" || !item) continue
+    if (bits.length) bits.push(", ")
+    bits.push(whoBit(item))
+  }
+  return bits
+}
+
+function extensionField(body: Record<string, unknown>, key: string): unknown {
+  const ext = body.extensions
+  if (!ext || typeof ext !== "object" || Array.isArray(ext)) return undefined
+  return (ext as Record<string, unknown>)[key]
+}
+
+/** A ratio stored in thousandths (1400 = 1.4), trimmed, e.g. "1.4x". */
+function ratioText(value: unknown): string {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN
+  if (!Number.isFinite(n) || n <= 0) return ""
+  const text = (n / 1000).toFixed(3).replace(/\.?0+$/, "")
+  return text ? `${text}x` : ""
+}
+
+/** Seconds as a compact duration: "2d", "4h", "90m", "45s", or combinations like "1d 2h". */
+export function durationText(value: unknown): string {
+  const n = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN
+  if (!Number.isFinite(n) || n < 0) return ""
+  let rest = Math.floor(n)
+  if (rest === 0) return "0s"
+  const parts: string[] = []
+  for (const [unit, size] of [["d", 86400], ["h", 3600], ["m", 60], ["s", 1]] as const) {
+    const count = Math.floor(rest / size)
+    if (count > 0) parts.push(`${count}${unit}`)
+    rest -= count * size
+    if (parts.length >= 2) break
+  }
+  return parts.join(" ")
+}
+
+function dayText(value: unknown): string {
+  return typeof value === "string" && value ? value.slice(0, 10) : ""
+}
+
+function priceNumberText(price: number): string {
+  if (price > 0 && price < 0.00000001) return price.toExponential(4)
+  return price.toLocaleString("en-US", { maximumFractionDigits: 8 })
+}
+
+/** "quote/base" price bits without a leading label, or [] when the price cannot be computed. */
+export function priceValueBits(baseValue: unknown, quoteValue: unknown): SummaryBit[] {
+  const base = asAmount(baseValue)
+  const quote = asAmount(quoteValue)
+  if (!base || !quote) return []
+  const baseAsset = peekAsset(base.asset_id)
+  const quoteAsset = peekAsset(quote.asset_id)
+  const b = toFloat(base.amount, baseAsset?.precision ?? 0)
+  const q = toFloat(quote.amount, quoteAsset?.precision ?? 0)
+  if (!(b > 0) || !(q >= 0) || !Number.isFinite(q)) return []
+  const price = q / b
+  if (!Number.isFinite(price)) return []
+  return [priceNumberText(price), " ", { kind: "asset", id: quote.asset_id }, "/", { kind: "asset", id: base.asset_id }]
+}
+
+function pairPriceBits(value: unknown): SummaryBit[] {
+  const pair = pricePair(value)
+  return pair ? priceValueBits(pair.base, pair.quote) : []
+}
+
+/** Amounts listed in an operation result's "received" (generic operation result), if any. */
+export function resultReceivedAmounts(result: OpResult | undefined): Amount[] {
+  const data = result?.data
+  if (!data || typeof data !== "object") return []
+  const received = (data as { received?: unknown }).received
+  if (!Array.isArray(received)) return []
+  return received.map(asAmount).filter((item): item is Amount => item != null)
+}
+
+function amountListBits(amounts: Amount[]): SummaryBit[] {
+  const bits: SummaryBit[] = []
+  for (const amount of amounts) {
+    if (bits.length) bits.push(", ")
+    bits.push(...moneyBits(amount))
+  }
+  return bits
+}
+
+/** Ids of objects created by the operation, from a generic operation result. */
+function resultNewObjects(result: OpResult | undefined): string[] {
+  const data = result?.data
+  if (!data || typeof data !== "object") return []
+  const list = (data as { new_objects?: unknown }).new_objects
+  return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : []
+}
+
+/** Whether the operation was applied by the chain rather than signed by the account. */
+export function opIsVirtual(op: OpView | undefined): boolean {
+  if (!op) return false
+  return op.virtual || isVirtualType(op.type) || op.trxId === ""
+}
+
+/** Virtual operations the chain applied outside any signed transaction are stored with an empty transaction id. */
+function outsideTransaction(op: OpView): boolean {
+  return !op.trxId
+}
+
+export type CancelKind = "user" | "expired" | "remainder"
+
+/**
+ * limit_order_cancel: a signed cancel is the user's; a virtual cancel outside any transaction is an
+ * expired order (or a maintenance buyback order); a virtual cancel inside a transaction is the
+ * unfilled remainder removed by the chain (fully filled orders, fill-or-kill).
+ */
+export function cancelKindOf(op: OpView | undefined): CancelKind {
+  if (!op || op.type !== 2 || !opIsVirtual(op)) return "user"
+  return outsideTransaction(op) ? "expired" : "remainder"
+}
+
+/**
+ * A virtual limit_order_create / limit_order_update placed inside a transaction is the chain's
+ * take-profit order from an on_fill action. Virtual creates outside any transaction are maintenance
+ * buyback orders, which are not on_fill orders.
+ */
+export function isAutoOnFillOrder(op: OpView | undefined): boolean {
+  if (!op || (op.type !== 1 && op.type !== 77)) return false
+  return opIsVirtual(op) && !outsideTransaction(op)
+}
+
+export type SettleKind = "zero" | "instant" | "delayed" | "plain"
+
+/** asset_settle: zero amount, immediate settlement (result lists what was received), or delayed (result creates a 1.4.x order). */
+export function settleKindOf(op: OpView): SettleKind {
+  if (op.type !== 17) return "plain"
+  if (isZeroAmount(op.body.amount)) return "zero"
+  if (resultNewObjects(op.result).some((id) => id.startsWith("1.4."))) return "delayed"
+  if (resultReceivedAmounts(op.result).length) return "instant"
+  if (asAmount(op.result?.data)) return "instant"
+  return "plain"
+}
+
+export function settleOrderId(op: OpView): string {
+  return resultNewObjects(op.result).find((id) => id.startsWith("1.4.")) ?? ""
+}
+
+function settleReceivedBits(op: OpView): SummaryBit[] {
+  const received = resultReceivedAmounts(op.result)
+  if (received.length) return amountListBits(received)
+  const amount = asAmount(op.result?.data)
+  return amount ? moneyBits(amount) : []
+}
+
+
+type MaybeOp = OpView | undefined
+
+function joinDetails(head: SummaryBit[], details: SummaryBit[][]): SummaryBit[] {
+  const bits = [...head]
+  for (const part of details) {
+    if (!part.length) continue
+    bits.push(" · ", ...part)
+  }
+  return bits
+}
+
+function withArrow(head: SummaryBit[], tail: SummaryBit[]): SummaryBit[] {
+  return tail.length ? [...head, { kind: "arrow" }, ...tail] : head
+}
+
+function returnedAmount(op: MaybeOp): Amount | null {
+  return asAmount(op?.result?.data)
+}
+
+/** op 1 limit_order_create: sell/receive, implied price, fill-or-kill, and chain auto-placement (on_fill). */
+export function limitOrderCreateBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
+  const auto = isAutoOnFillOrder(op)
+  const vars = { who: whoBit(body.seller), sell: moneyBits(body.amount_to_sell), receive: moneyBits(body.min_to_receive) }
+  const head = action
+    ? auto
+      ? phrase("Chain auto-placed an on_fill order for {who}: sell {sell} for at least {receive}", vars)
+      : phrase("{who} placed a limit order: sell {sell} for at least {receive}", vars)
+    : auto
+      ? phrase("Auto-placed on fill: sell {sell} for at least {receive}", { sell: vars.sell, receive: vars.receive })
+      : phrase("Sell {sell} for at least {receive}", { sell: vars.sell, receive: vars.receive })
+  const details: SummaryBit[][] = []
+  const price = priceValueBits(body.amount_to_sell, body.min_to_receive)
+  if (price.length) details.push([translate("Price"), " ", ...price])
+  if (body.fill_or_kill === true) details.push([translate("Fill-or-Kill")])
+  return joinDetails(head, details)
+}
+
+/** op 2 limit_order_cancel: user cancel, expired order, or remainder auto-cancelled inside a transaction. */
+export function limitOrderCancelBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
+  const kind = cancelKindOf(op)
+  const vars = { who: whoBit(body.fee_paying_account), order: whoBit(body.order) }
+  let head: SummaryBit[]
+  if (kind === "expired") {
+    head = action
+      ? phrase("Order {order} expired and was cancelled by chain", vars)
+      : phrase("Order {order} expired, cancelled by chain", vars)
+  } else if (kind === "remainder") {
+    head = action
+      ? phrase("Remainder of order {order} was auto-cancelled", vars)
+      : phrase("Remainder of {order} auto-cancelled", vars)
+  } else {
+    head = action
+      ? phrase("{who} cancelled limit order {order}", vars)
+      : phrase("Cancel order {order}", vars)
+  }
+  if (kind === "user" && !action) return head
+  const returned = returnedAmount(op)
+  return returned ? withArrow(head, moneyBits(returned)) : head
+}
+
+/** op 3 call_order_update: describe the change from the signs of the collateral and debt deltas. */
+export function callOrderUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const coll = signOf(body.delta_collateral)
+  const debt = signOf(body.delta_debt)
+  const vars = {
+    who: whoBit(body.funding_account),
+    collateral: moneyBits(coll < 0 ? absAmountOf(body.delta_collateral) : body.delta_collateral),
+    debt: moneyBits(debt < 0 ? absAmountOf(body.delta_debt) : body.delta_debt),
+  }
+  let summary: string
+  let sentence: string
+  if (coll > 0 && debt > 0) {
+    summary = "Add {collateral} collateral · borrow {debt}"
+    sentence = "{who} added {collateral} collateral and borrowed {debt}"
+  } else if (coll < 0 && debt < 0) {
+    summary = "Repay {debt} · withdraw {collateral} collateral"
+    sentence = "{who} repaid {debt} and withdrew {collateral} collateral"
+  } else if (coll > 0 && debt === 0) {
+    summary = "Add {collateral} collateral"
+    sentence = "{who} added {collateral} collateral to a debt position"
+  } else if (coll < 0 && debt === 0) {
+    summary = "Withdraw {collateral} collateral"
+    sentence = "{who} withdrew {collateral} collateral from a debt position"
+  } else if (coll === 0 && debt > 0) {
+    summary = "Borrow {debt}"
+    sentence = "{who} borrowed {debt} against a debt position"
+  } else if (coll === 0 && debt < 0) {
+    summary = "Repay {debt}"
+    sentence = "{who} repaid {debt} on a debt position"
+  } else if (coll > 0 && debt < 0) {
+    summary = "Add {collateral} collateral · repay {debt}"
+    sentence = "{who} added {collateral} collateral and repaid {debt}"
+  } else if (coll < 0 && debt > 0) {
+    summary = "Withdraw {collateral} collateral · borrow {debt}"
+    sentence = "{who} withdrew {collateral} collateral and borrowed {debt}"
+  } else {
+    summary = "Adjust collateral position"
+    sentence = "{who} adjusted a debt position"
+  }
+  const bits = phrase(action ? sentence : summary, vars)
+  const target = ratioText(extensionField(body, "target_collateral_ratio"))
+  return target ? joinDetails(bits, [phrase("target CR {ratio}", { ratio: target })]) : bits
+}
+
+/** Fill price of an order fill: fill_price when present, otherwise receives per pays. */
+export function fillPriceBits(body: Record<string, unknown>): SummaryBit[] {
+  const fromField = pairPriceBits(body.fill_price)
+  if (fromField.length) return fromField
+  return priceValueBits(body.pays, body.receives)
+}
+
+/** op 4 fill_order: paid/received plus the order id and the fill price. */
+export function fillOrderBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = {
+    who: whoBit(body.account_id),
+    order: whoBit(body.order_id),
+    pays: moneyBits(body.pays),
+    receives: moneyBits(body.receives),
+  }
+  const head = action
+    ? phrase("{who} had order {order} filled: paid {pays}, received {receives}", vars)
+    : phrase("Pays {pays} · receives {receives} · order {order}", vars)
+  const price = fillPriceBits(body)
+  return price.length ? joinDetails(head, [[translate("Price"), " ", ...price]]) : head
+}
+
+/** op 6 account_update: which parts of the account changed. */
+export function accountUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const parts: string[] = []
+  if (body.owner && typeof body.owner === "object") parts.push("owner authority")
+  if (body.active && typeof body.active === "object") parts.push("active authority")
+  const options = body.new_options && typeof body.new_options === "object" ? (body.new_options as Record<string, unknown>) : null
+  if (options) {
+    parts.push("Memo key")
+    if (Array.isArray(options.votes)) parts.push("Votes")
+    parts.push("account options")
+  }
+  const vars = { account: whoBit(body.account), parts: parts.map((part) => translate(part)).join(", ") }
+  if (!parts.length) {
+    return action
+      ? phrase("{account} updated their account settings", vars)
+      : phrase("Update {account}", vars)
+  }
+  return action
+    ? phrase("{account} updated account settings: {parts}", vars)
+    : phrase("Update {account}: {parts}", vars)
+}
+
+/** op 7 account_whitelist. */
+export function accountWhitelistBits(body: Record<string, unknown>): SummaryBit[] {
+  const listing = Number(body.new_listing)
+  const vars = { authorizer: whoBit(body.authorizing_account), account: whoBit(body.account_to_list) }
+  if (listing !== 1 && listing !== 2 && listing !== 3) {
+    return phrase("{authorizer} removed {account} from white/black lists", vars)
+  }
+  const state = listing === 1 ? "whitelisted" : listing === 2 ? "blacklisted" : "white and black listed"
+  return phrase("{authorizer} set {account} to {listing}", { ...vars, listing: translate(state) })
+}
+
+/** op 13 asset_update_feed_producers. */
+export function feedProducersBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const n = countOf(body.new_feed_producers)
+  const vars = { who: whoBit(body.issuer), asset: whoBit(body.asset_to_update), n: String(n) }
+  if (action) {
+    if (n === 0) return phrase("{who} removed all feed producers of {asset}", vars)
+    return phrase(n === 1 ? "{who} set {n} feed producer for {asset}" : "{who} set {n} feed producers for {asset}", vars)
+  }
+  if (n === 0) return phrase("Remove all feed producers of {asset}", vars)
+  return phrase(n === 1 ? "Set {n} feed producer for {asset}" : "Set {n} feed producers for {asset}", vars)
+}
+
+/** op 17 asset_settle: zero amount, immediate settlement, or delayed force settlement with its 1.4.x order. */
+export function assetSettleBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
+  const kind = op ? settleKindOf(op) : isZeroAmount(body.amount) ? "zero" : "plain"
+  const vars = {
+    who: whoBit(body.account),
+    amount: moneyBits(body.amount),
+    received: op ? settleReceivedBits(op) : [],
+    order: op ? objectBit(settleOrderId(op), "") : "",
+  }
+  if (kind === "zero") {
+    return action
+      ? phrase("{who} requested settlement of {amount} (no quantity)", vars)
+      : phrase("Settle {amount} (no quantity)", vars)
+  }
+  if (kind === "instant" && (vars.received as SummaryBit[]).length) {
+    return action
+      ? phrase("{who} instantly settled {amount} and received {received}", vars)
+      : phrase("Instant settle {amount} → {received}", vars)
+  }
+  if (kind === "delayed" && vars.order) {
+    return action
+      ? phrase("{who} submitted force settlement of {amount}, creating settlement order {order} (delayed)", vars)
+      : phrase("Force settle {amount} · order {order} (delayed)", vars)
+  }
+  return action
+    ? phrase("{who} requested settlement of {amount}", vars)
+    : phrase("Settle {amount}", vars)
+}
+
+/** op 18 asset_global_settle with its settle price. */
+export function globalSettleBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const bits = action
+    ? phrase("{who} globally settled {asset}", { who: whoBit(body.issuer), asset: whoBit(body.asset_to_settle) })
+    : phrase("Globally settle {asset}", { asset: whoBit(body.asset_to_settle) })
+  const price = pairPriceBits(body.settle_price)
+  return price.length ? joinDetails(bits, [[translate("Settlement price"), " ", ...price]]) : bits
+}
+
+/** op 19 asset_publish_feed with the published settlement price and MCR. */
+export function publishFeedBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const feed = body.feed && typeof body.feed === "object" ? (body.feed as Record<string, unknown>) : {}
+  const vars = { asset: whoBit(body.asset_id), publisher: whoBit(body.publisher) }
+  const bits = action
+    ? phrase("{publisher} published a price feed for {asset}", vars)
+    : phrase("Feed for {asset} by {publisher}", vars)
+  const details: SummaryBit[][] = []
+  const price = pairPriceBits(feed.settlement_price)
+  if (price.length) details.push(price)
+  const mcr = ratioText(feed.maintenance_collateral_ratio)
+  if (mcr) details.push(phrase("MCR {ratio}", { ratio: mcr }))
+  return joinDetails(bits, details)
+}
+
+/** op 21 witness_update: new URL and/or signing key. */
+export function witnessUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const bits = action
+    ? phrase("{who} updated witness {witness}", { who: whoBit(body.witness_account), witness: objectBit(body.witness, "") })
+    : phrase("Update witness {witness} ({account})", { witness: objectBit(body.witness, ""), account: whoBit(body.witness_account) })
+  const details: SummaryBit[][] = []
+  if (typeof body.new_url === "string" && body.new_url) details.push(phrase("new URL {url}", { url: body.new_url }))
+  if (typeof body.new_signing_key === "string" && body.new_signing_key) details.push([translate("new signing key")])
+  return joinDetails(bits, details)
+}
+
+/** op 23 proposal_update: approvals added and/or removed. */
+export function proposalUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const added = [...(Array.isArray(body.active_approvals_to_add) ? body.active_approvals_to_add : []), ...(Array.isArray(body.owner_approvals_to_add) ? body.owner_approvals_to_add : [])]
+  const removed = [...(Array.isArray(body.active_approvals_to_remove) ? body.active_approvals_to_remove : []), ...(Array.isArray(body.owner_approvals_to_remove) ? body.owner_approvals_to_remove : [])]
+  const keysAdded = countOf(body.key_approvals_to_add)
+  const keysRemoved = countOf(body.key_approvals_to_remove)
+  const proposal = whoBit(body.proposal)
+  const who = whoBit(body.fee_paying_account)
+  const parts: SummaryBit[] = []
+  const push = (bits: SummaryBit[]) => {
+    if (parts.length) parts.push(" · ")
+    parts.push(...bits)
+  }
+  if (added.length || keysAdded) {
+    const accounts = added.length ? listBits(added) : [translate(keysAdded === 1 ? "{n} key" : "{n} keys", { n: keysAdded })]
+    push(action
+      ? phrase("{who} approved proposal {proposal} ({accounts})", { who, proposal, accounts })
+      : phrase("Approve proposal {proposal} ({accounts})", { proposal, accounts }))
+  }
+  if (removed.length || keysRemoved) {
+    const accounts = removed.length ? listBits(removed) : [translate(keysRemoved === 1 ? "{n} key" : "{n} keys", { n: keysRemoved })]
+    const lead = parts.length ? "" : null
+    void lead
+    push(action
+      ? parts.length
+        ? phrase("revoked approval on {proposal} ({accounts})", { proposal, accounts })
+        : phrase("{who} revoked approval on proposal {proposal} ({accounts})", { who, proposal, accounts })
+      : phrase("Revoke approval on {proposal} ({accounts})", { proposal, accounts }))
+  }
+  if (!parts.length) {
+    return action
+      ? phrase("{who} updated proposal {id}", { who, id: proposal })
+      : phrase("Update proposal {id}", { id: proposal })
+  }
+  return parts
+}
+
+export type ProposalDeleteKind = "user" | "expired" | "executed"
+
+/** proposal_delete: virtual outside any transaction = expired; virtual inside a transaction = deleted after execution. */
+export function proposalDeleteKindOf(op: MaybeOp): ProposalDeleteKind {
+  if (!op || op.type !== 24 || !opIsVirtual(op)) return "user"
+  return outsideTransaction(op) ? "expired" : "executed"
+}
+
+/** op 24 proposal_delete. */
+export function proposalDeleteBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
+  const kind = proposalDeleteKindOf(op)
+  const vars = { who: whoBit(body.fee_paying_account), proposal: whoBit(body.proposal) }
+  if (kind === "expired") return phrase("Proposal {proposal} expired, deleted by chain", vars)
+  if (kind === "executed") return phrase("Proposal {proposal} executed, deleted by chain", vars)
+  return action
+    ? phrase("{who} deleted proposal {id}", { who: vars.who, id: vars.proposal })
+    : phrase("Delete proposal {id}", { id: vars.proposal })
+}
+
+/** op 25–28 withdraw permissions. */
+export function withdrawPermissionBits(body: Record<string, unknown>, kind: "create" | "update" | "claim" | "delete", action: boolean): SummaryBit[] {
+  const period = durationText(body.withdrawal_period_sec)
+  const vars = {
+    from: whoBit(body.withdraw_from_account),
+    authorized: whoBit(body.authorized_account),
+    to: whoBit(body.withdraw_to_account),
+    limit: moneyBits(body.withdrawal_limit),
+    amount: moneyBits(body.amount_to_withdraw),
+    period,
+    id: objectBit(body.permission_to_update ?? body.withdraw_permission ?? body.withdrawal_permission, ""),
+  }
+  if (kind === "claim") {
+    return action
+      ? phrase("{to} claimed {amount} from {from} with withdraw permission {id}", vars)
+      : phrase("{to} claimed {amount} from {from} (permission {id})", vars)
+  }
+  if (kind === "delete") {
+    return action
+      ? phrase("Withdraw permission {id} allowing {authorized} to withdraw from {from} was deleted", vars)
+      : phrase("Delete withdraw permission {id}: {authorized} from {from}", vars)
+  }
+  const verb = kind === "create" ? "authorized" : "updated authorization of"
+  if (action) {
+    return period
+      ? phrase("{from} {verb} {authorized} to withdraw up to {limit} per {period}", { ...vars, verb: translate(verb) })
+      : phrase("{from} {verb} {authorized} to withdraw up to {limit}", { ...vars, verb: translate(verb) })
+  }
+  const head = kind === "create"
+    ? phrase("{from} authorized {authorized} to withdraw up to {limit}", vars)
+    : phrase("Update withdraw permission {id}: {authorized} may withdraw up to {limit} from {from}", vars)
+  if (!period) return head
+  return kind === "create"
+    ? phrase("{from} authorized {authorized} to withdraw up to {limit} per {period}", vars)
+    : phrase("Update withdraw permission {id}: {authorized} may withdraw up to {limit} from {from} per {period}", vars)
+}
+
+/** op 32 vesting_balance_create. */
+export function vestingCreateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const same = typeof body.creator === "string" && body.creator === body.owner
+  const vars = { creator: whoBit(body.creator), owner: whoBit(body.owner), amount: moneyBits(body.amount) }
+  if (action) {
+    return same
+      ? phrase("{owner} created a vesting balance of {amount} for themselves", vars)
+      : phrase("{creator} created a vesting balance of {amount} for {owner}", vars)
+  }
+  return same
+    ? phrase("Create vesting balance {amount} for {owner}", vars)
+    : phrase("Create vesting balance {amount} for {owner} by {creator}", vars)
+}
+
+/** op 34 worker_create: name, daily pay and work period. */
+export function workerCreateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = {
+    owner: whoBit(body.owner),
+    name: typeof body.name === "string" ? body.name : "",
+    pay: moneyBits(coreAmount(body.daily_pay)),
+    begin: dayText(body.work_begin_date),
+    end: dayText(body.work_end_date),
+  }
+  const bits = action
+    ? phrase("{owner} created worker {name}", vars)
+    : phrase("Worker {name}", vars)
+  const details: SummaryBit[][] = []
+  if (coreAmount(body.daily_pay)) details.push(phrase("{pay}/day", { pay: vars.pay }))
+  if (vars.begin && vars.end) details.push([`${vars.begin} – ${vars.end}`])
+  return joinDetails(bits, details)
+}
+
+/** op 42 asset_settle_cancel: always a chain action when a delayed settlement expires unfilled. */
+export function settleCancelBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { settlement: objectBit(body.settlement, ""), amount: moneyBits(body.amount), account: whoBit(body.account) }
+  return action
+    ? phrase("Settlement {settlement} expired unfilled; chain returned {amount} to {account}", vars)
+    : phrase("Settlement {settlement} expired, returned {amount} to {account}", vars)
+}
+
+/** op 52 htlc_extend. */
+export function htlcExtendBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const duration = durationText(body.seconds_to_add)
+  const vars = { who: whoBit(body.update_issuer), htlc: objectBit(body.htlc_id, ""), duration }
+  if (!duration) {
+    return action
+      ? phrase("{who} extended HTLC {htlc}", vars)
+      : phrase("Extend HTLC {htlc}", vars)
+  }
+  return action
+    ? phrase("{who} extended HTLC {htlc} by {duration}", vars)
+    : phrase("Extend HTLC {htlc} by {duration}", vars)
+}
+
+/** op 58 ticket_update. */
+export function ticketUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const vars = { who: whoBit(body.account), ticket: whoBit(body.ticket), lock: lockLabel(body.target_type), amount: moneyBits(body.amount_for_new_target) }
+  const bits = action
+    ? phrase("{who} updated ticket {ticket} to {lock}", vars)
+    : phrase("Update ticket {ticket} → {lock}", vars)
+  return asPositiveAmount(body.amount_for_new_target) ? joinDetails(bits, [vars.amount as SummaryBit[]]) : bits
+}
+
+/** op 75 liquidity_pool_update. */
+export function poolUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const bits = action
+    ? phrase("{who} updated liquidity pool {pool}", { who: whoBit(body.account), pool: objectBit(body.pool, "") })
+    : phrase("Update pool {pool}", { pool: objectBit(body.pool, "") })
+  const details: SummaryBit[][] = []
+  if (body.taker_fee_percent != null) details.push(phrase("taker fee {fee}", { fee: protocolPercent(body.taker_fee_percent as number) }))
+  if (body.withdrawal_fee_percent != null) details.push(phrase("withdrawal fee {fee}", { fee: protocolPercent(body.withdrawal_fee_percent as number) }))
+  return joinDetails(bits, details)
+}
+
+/** op 76 credit_deal_update: auto-repay mode. */
+export function creditDealUpdateBits(body: Record<string, unknown>, action: boolean): SummaryBit[] {
+  const mode = Number(body.auto_repay)
+  const label = mode === 0 ? "auto-repay off" : mode === 1 ? "full auto-repay" : mode === 2 ? "partial auto-repay" : ""
+  const vars = { who: whoBit(body.account), deal: objectBit(body.deal_id, ""), mode: label ? translate(label) : String(body.auto_repay ?? "") }
+  if (!label && body.auto_repay == null) {
+    return action
+      ? phrase("{who} updated credit deal {deal}", vars)
+      : phrase("Update credit deal {deal}", vars)
+  }
+  return action
+    ? phrase("{who} updated credit deal {deal} · {mode}", vars)
+    : phrase("Update credit deal {deal} · {mode}", vars)
+}
+
+/** op 77 limit_order_update heading, noting chain auto-updates from on_fill. */
+export function limitOrderUpdateHeadBits(body: Record<string, unknown>, op: MaybeOp, action: boolean): SummaryBit[] {
+  const auto = isAutoOnFillOrder(op)
+  const vars = { who: whoBit(body.seller), order: whoBit(body.order) }
+  if (auto) {
+    return action
+      ? phrase("Chain auto-updated on_fill order {order} of {who}", vars)
+      : phrase("Auto-update on_fill order {order}", vars)
+  }
+  return action
+    ? phrase("{who} updated order {order}", vars)
+    : phrase("Update order {order}", vars)
+}
+
+/** op 73 credit_deal_repay: name the returned collateral instead of a bare arrow. */
+export function creditRepayReturnedBits(bits: SummaryBit[], op: MaybeOp): SummaryBit[] {
+  const received = op ? resultReceivedAmounts(op.result) : []
+  if (!received.length) return bits
+  return [...bits, { kind: "arrow" }, ...phrase("collateral returned {amount}", { amount: amountListBits(received) })]
+}
+
+export function summarizeBits(type: number, body: Record<string, unknown>, op?: OpView): SummaryBit[] {
   switch (type) {
     case 0:
       return phrase("{amount} to {to}", { amount: moneyBits(body.amount), to: whoBit(body.to) })
     case 1:
-      return phrase("Sell {sell} for at least {receive}", { sell: moneyBits(body.amount_to_sell), receive: moneyBits(body.min_to_receive) })
+      return limitOrderCreateBits(body, op, false)
     case 2:
-      return phrase("Cancel order {order}", { order: whoBit(body.order) })
+      return limitOrderCancelBits(body, op, false)
     case 3:
-      return phrase("Collateral {collateral} · debt {debt}", { collateral: moneyBits(body.delta_collateral), debt: moneyBits(body.delta_debt) })
+      return callOrderUpdateBits(body, false)
     case 4:
-      return phrase("Pays {pays} · receives {receives}", { pays: moneyBits(body.pays), receives: moneyBits(body.receives) })
+      return fillOrderBits(body, false)
     case 5:
       return phrase("{registrar} created account {name}, referrer {referrer}", {
         registrar: whoBit(body.registrar),
@@ -437,16 +1072,9 @@ export function summarizeBits(type: number, body: Record<string, unknown>): Summ
         referrer: whoBit(body.referrer),
       })
     case 6:
-      return phrase("Update {account}", { account: whoBit(body.account) })
-    case 7: {
-      const listing = Number(body.new_listing)
-      const state = listing === 1 ? "whitelisted" : listing === 2 ? "blacklisted" : listing === 3 ? "white and black listed" : "removed from lists"
-      return phrase("{authorizer} set {account} to {listing}", {
-        authorizer: whoBit(body.authorizing_account),
-        account: whoBit(body.account_to_list),
-        listing: translate(state),
-      })
-    }
+      return accountUpdateBits(body, false)
+    case 7:
+      return accountWhitelistBits(body)
     case 8:
       return phrase("{account} → {level}", { account: whoBit(body.account_to_upgrade), level: translate(body.upgrade_to_lifetime_member ? "lifetime" : "annual") })
     case 9:
@@ -459,48 +1087,84 @@ export function summarizeBits(type: number, body: Record<string, unknown>): Summ
       return phrase("Reserve {amount}", { amount: moneyBits(body.amount_to_reserve) })
     case 16:
       return phrase("Fund fee pool {amount}", { amount: moneyBits(coreAmount(body.amount)) })
+    case 11:
+      return phrase("Update options of {asset}", { asset: whoBit(body.asset_to_update) })
+    case 12:
+      return phrase("Update BitAsset parameters of {asset}", { asset: whoBit(body.asset_to_update) })
+    case 13:
+      return feedProducersBits(body, false)
     case 17:
-      return phrase("Settle {amount}", { amount: moneyBits(body.amount) })
+      return assetSettleBits(body, op, false)
+    case 18:
+      return globalSettleBits(body, false)
     case 19:
-      return phrase("Feed for {asset} by {publisher}", { asset: whoBit(body.asset_id), publisher: whoBit(body.publisher) })
-    case 22:
-      return phrase("Proposal by {account} · {n} ops", { account: whoBit(body.fee_paying_account), n: String(Array.isArray(body.proposed_ops) ? body.proposed_ops.length : 0) })
+      return publishFeedBits(body, false)
+    case 21:
+      return witnessUpdateBits(body, false)
+    case 22: {
+      const n = countOf(body.proposed_ops)
+      return phrase(n === 1 ? "Proposal by {account} · {n} op" : "Proposal by {account} · {n} ops", { account: whoBit(body.fee_paying_account), n: String(n) })
+    }
     case 23:
-      return phrase("Update proposal {id}", { id: whoBit(body.proposal) })
+      return proposalUpdateBits(body, false)
     case 24:
-      return phrase("Delete proposal {id}", { id: whoBit(body.proposal) })
+      return proposalDeleteBits(body, op, false)
+    case 25:
+      return withdrawPermissionBits(body, "create", false)
+    case 26:
+      return withdrawPermissionBits(body, "update", false)
+    case 27:
+      return withdrawPermissionBits(body, "claim", false)
+    case 28:
+      return withdrawPermissionBits(body, "delete", false)
+    case 32:
+      return vestingCreateBits(body, false)
     case 33:
       return phrase("Withdraw vesting {amount}", { amount: moneyBits(body.amount) })
     case 34:
-      return phrase("Worker {name}", { name: typeof body.name === "string" ? body.name : "" })
+      return workerCreateBits(body, false)
     case 37:
       return phrase("Claim balance {amount}", { amount: moneyBits(body.total_claimed) })
     case 38:
       return phrase("{amount} from {from} to {to}", { amount: moneyBits(body.amount), from: whoBit(body.from), to: whoBit(body.to) })
     case 39:
-      return phrase("{from} blinded {amount} · {n} outputs", {
+      return phrase(countOf(body.outputs) === 1 ? "{from} blinded {amount} · {n} output" : "{from} blinded {amount} · {n} outputs", {
         from: whoBit(body.from),
         amount: moneyBits(body.amount),
         n: listCount(body.outputs),
       })
-    case 40:
-      return phrase("Blind transfer · {inputs} inputs · {outputs} outputs", {
-        inputs: listCount(body.inputs),
-        outputs: listCount(body.outputs),
-      })
+    case 40: {
+      const inputs = countOf(body.inputs)
+      const outputs = countOf(body.outputs)
+      const template = inputs === 1
+        ? outputs === 1 ? "Blind transfer · {inputs} input · {outputs} output" : "Blind transfer · {inputs} input · {outputs} outputs"
+        : outputs === 1 ? "Blind transfer · {inputs} inputs · {outputs} output" : "Blind transfer · {inputs} inputs · {outputs} outputs"
+      return phrase(template, { inputs: String(inputs), outputs: String(outputs) })
+    }
     case 41:
-      return phrase("{amount} from blind to {to} · {n} inputs", {
+      return phrase(countOf(body.inputs) === 1 ? "{amount} from blind to {to} · {n} input" : "{amount} from blind to {to} · {n} inputs", {
         amount: moneyBits(body.amount),
         to: whoBit(body.to),
         n: listCount(body.inputs),
       })
+    case 42:
+      return settleCancelBits(body, false)
+    case 43:
+      return phrase("Claim {amount} fees", { amount: moneyBits(body.amount_to_claim) })
     case 44:
       return phrase("Fee-backed distribution {amount} to {who}", { amount: moneyBits(coreAmount(body.amount)), who: whoBit(body.account_id) })
     case 45: {
       const refund = collateralBidRefund(body)
-      if (!refund) return genericOrLabel(type, body)
-      return phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(body.bidder) })
+      if (refund) return phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(body.bidder) })
+      if (!asAmount(body.additional_collateral) && !asAmount(body.debt_covered)) return genericOrLabel(type, body)
+      return phrase("Bid {collateral} collateral for {debt} debt", { collateral: moneyBits(body.additional_collateral), debt: moneyBits(body.debt_covered) })
     }
+    case 46:
+      return phrase("Execute bid: {collateral} collateral for {debt} debt", { collateral: moneyBits(body.collateral), debt: moneyBits(body.debt) })
+    case 47:
+      return phrase("Claim {amount} from fee pool of {asset}", { amount: moneyBits(body.amount_to_claim), asset: whoBit(body.asset_id) })
+    case 48:
+      return phrase("Transfer issuer of {asset} to {new_issuer}", { asset: whoBit(body.asset_to_update), new_issuer: whoBit(body.new_issuer) })
     case 49:
       return phrase("HTLC {amount} to {to}", { amount: moneyBits(body.amount_to_transfer ?? body.amount), to: whoBit(body.to) })
     case 50:
@@ -512,15 +1176,21 @@ export function summarizeBits(type: number, body: Record<string, unknown>): Summ
         from: whoBit(body.from),
         to: whoBit(body.to),
       })
+    case 52:
+      return htlcExtendBits(body, false)
+    case 53:
+      return phrase("Refund HTLC {htlc} ({amount}) to {to}", { htlc: objectBit(body.htlc_id, ""), amount: moneyBits(body.htlc_amount ?? body.amount), to: whoBit(body.to) })
     case 57:
       return phrase("Lock {amount} as {lock}", { amount: moneyBits(body.amount), lock: lockLabel(body.target_type) })
     case 58:
-      return phrase("Update ticket {ticket} → {lock}", { ticket: whoBit(body.ticket), lock: lockLabel(body.target_type) })
+      return ticketUpdateBits(body, false)
     case 59:
       return phrase("Create pool {a}/{b}{share}", {
         a: whoBit(body.asset_a),
         b: whoBit(body.asset_b),
-        share: typeof body.share_asset_symbol === "string" ? phrase(" · share {symbol}", { symbol: assetSymbolBit(body.share_asset_symbol) }) : "",
+        share: typeof body.share_asset === "string" && body.share_asset
+          ? phrase(" · share {symbol}", { symbol: whoBit(body.share_asset) })
+          : typeof body.share_asset_symbol === "string" ? phrase(" · share {symbol}", { symbol: assetSymbolBit(body.share_asset_symbol) }) : "",
       })
     case 60:
       return phrase("Delete pool {pool}", { pool: objectBit(body.pool, "") })
@@ -528,8 +1198,13 @@ export function summarizeBits(type: number, body: Record<string, unknown>): Summ
       return phrase("Deposit {a} and {b} into {pool}", { a: moneyBits(body.amount_a), b: moneyBits(body.amount_b), pool: objectBit(body.pool, "pool") })
     case 62:
       return phrase("Withdraw {amount} from {pool}", { amount: moneyBits(body.share_amount), pool: objectBit(body.pool, "pool") })
-    case 63:
+    case 63: {
+      const received = op ? resultReceivedAmounts(op.result) : []
+      if (received.length) {
+        return phrase("Swap {sell} → {received} in pool {pool}", { sell: moneyBits(body.amount_to_sell), received: amountListBits(received), pool: objectBit(body.pool, "pool") })
+      }
       return phrase("Swap {sell} for at least {receive} in {pool}", { sell: moneyBits(body.amount_to_sell), receive: moneyBits(body.min_to_receive), pool: objectBit(body.pool, "pool") })
+    }
     case 64:
       return phrase("Create flash fund {amount} · fee {fee}", { amount: namedAmountBits(body, "balance", "asset_type"), fee: feeRatePercent(body.fee_rate as number) })
     case 65:
@@ -557,9 +1232,11 @@ export function summarizeBits(type: number, body: Record<string, unknown>): Summ
     case 74:
       return phrase("Credit deal expired {id}", { id: objectBit(body.deal_id, "") })
     case 75:
-      return phrase("Update pool {pool}", { pool: objectBit(body.pool, "") })
+      return poolUpdateBits(body, false)
+    case 76:
+      return creditDealUpdateBits(body, false)
     case 77: {
-      const bits = phrase("Update order {order}", { order: whoBit(body.order) })
+      const bits = limitOrderUpdateHeadBits(body, op, false)
       const details = limitOrderUpdateDetailBits(body)
       if (!details.length) return bits
       return [...bits, { kind: "arrow" }, ...details]
@@ -685,7 +1362,12 @@ export function limitOrderUpdateDetailBits(body: Record<string, unknown>): Summa
 }
 
 export function opSummaryBits(op: OpView): SummaryBit[] {
-  const text = summarizeBits(op.type, op.body)
+  const text = summarizeBits(op.type, op.body, op)
+  // These summaries already fold the result in (returned amount, settlement outcome, swap output, returned collateral).
+  if (op.type === 2 && cancelKindOf(op) !== "user") return text
+  if (op.type === 17 && settleKindOf(op) !== "plain") return text
+  if (op.type === 63 && resultReceivedAmounts(op.result).length) return text
+  if (op.type === 73) return creditRepayReturnedBits(text, op)
   const result = formatResultBits(op.result)
   if (!result.length) return text
   // Only proposal_create (22) surfaces its newly created object id here.

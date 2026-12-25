@@ -134,7 +134,7 @@ export function TypeBadge({ type, virtual, orderId, op }: { type: number; virtua
   if (op) rememberFillOps([op])
   return (
     <span className="inline-flex max-w-[18rem] shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-chip px-2 py-0.5 text-xs font-medium text-link">
-      {opLabel(type, orderId ?? op?.body.order_id, fillKindOf(op))}
+      {opLabel(type, orderId ?? op?.body.order_id, fillKindOf(op), op)}
       {virtual || isVirtualType(type) ? <span className="text-[10px] text-violet-600">{t("virtual")}</span> : null}
     </span>
   )
@@ -431,7 +431,7 @@ export function OpTable({ rows, groupByTx = false }: { rows: OpView[]; /** Histo
             <th className="px-3 py-2.5 font-medium">{t("Type")}</th>
             <th className="px-3 py-2.5 font-medium">{t("Block")}</th>
             <th className="px-3 py-2.5 font-medium"><TimeHead /></th>
-            <th className="px-3 py-2.5 font-medium">{t("From")}</th>
+            <th className="px-3 py-2.5 font-medium" title={t("Fee-paying account; for virtual operations, the account the chain acted for")}>{t("From")}</th>
             <th className="px-3 py-2.5 font-medium">{t("Summary")}</th>
             <th className="px-3 py-2.5 font-medium">{t("Fee")}</th>
           </tr>
@@ -510,6 +510,9 @@ function OpRow({ op, sub = false }: { op: OpView; sub?: boolean }) {
 function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops: OpView[]; open: boolean; onToggle: () => void }) {
   const { t } = useI18n()
   const head = ops[0]!
+  // Collapsed row: lead with a signed operation when the transaction also produced virtual ones
+  // (fills, remainder cancels), so the summary describes what the account actually did.
+  const lead = ops.find((op) => !(op.virtual || isVirtualType(op.type))) ?? head
   const detailId = `txops-${groupKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`
   rememberFillOps(ops)
   const types: { type: number; virtual: boolean; orderId?: unknown; count: number; op: OpView; kind: string }[] = []
@@ -571,7 +574,7 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
               </span>
             ))}
           </div>
-          <div className="mt-1 text-xs text-muted">{t("{n} ops", { n: ops.length })}</div>
+          <div className="mt-1 text-xs text-muted">{t(ops.length === 1 ? "{n} op" : "{n} ops", { n: ops.length })}</div>
         </td>
         <td className="px-3 py-3">
           <BlockCell blockNum={head.blockNum} />
@@ -590,7 +593,7 @@ function OpGroupRows({ groupKey, ops, open, onToggle }: { groupKey: string; ops:
           )}
         </td>
         <td className="min-w-[14rem] max-w-[22rem] break-words px-3 py-3 text-ink">
-          <OpSummary op={head} />
+          <OpSummary op={lead} />
           {ops.length > 1 ? <span className="ms-1 whitespace-nowrap text-xs text-muted">{" "}{t("+{n} more", { n: ops.length - 1 })}</span> : null}
         </td>
         <td className="min-w-[8.5rem] whitespace-nowrap px-3 py-3">

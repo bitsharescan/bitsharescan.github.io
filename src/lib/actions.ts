@@ -8,8 +8,30 @@ import {
   coreAmount,
   creditRepayBits,
   flashRepayBits,
-  formatResultBits,
   limitOrderUpdateDetailBits,
+  limitOrderCreateBits,
+  limitOrderCancelBits,
+  callOrderUpdateBits,
+  fillOrderBits,
+  accountUpdateBits,
+  accountWhitelistBits,
+  feedProducersBits,
+  assetSettleBits,
+  globalSettleBits,
+  publishFeedBits,
+  witnessUpdateBits,
+  proposalUpdateBits,
+  proposalDeleteBits,
+  withdrawPermissionBits,
+  vestingCreateBits,
+  workerCreateBits,
+  settleCancelBits,
+  htlcExtendBits,
+  ticketUpdateBits,
+  poolUpdateBits,
+  creditDealUpdateBits,
+  limitOrderUpdateHeadBits,
+  creditRepayReturnedBits,
   genericSummaryBits,
   lockLabel,
   moneyBits,
@@ -60,7 +82,7 @@ function genericActionBits(op: OpView, compact: boolean): SummaryBit[] {
   const who = whoBit(op.feePayer)
   const details = genericSummaryBits(op.body)
   if (!compact) {
-    const head = phrase("{op} by {who}", { op: opLabel(op.type), who })
+    const head = phrase("{op} by {who}", { op: opLabel(op.type, op.body.order_id, undefined, op), who })
     return details.length ? [...head, " · ", ...details] : head
   }
   const groups: SummaryBit[][] = [[]]
@@ -84,32 +106,13 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
     case 0:
       return phrase("Transfer {amount} from {from} to {to}", { amount: moneyBits(b.amount, btsUsd), from: whoBit(b.from), to: whoBit(b.to) })
     case 1:
-      return phrase("{who} placed a limit order: sell {sell} for at least {receive}", {
-        who: whoBit(b.seller),
-        sell: moneyBits(b.amount_to_sell),
-        receive: moneyBits(b.min_to_receive),
-      })
-    case 2: {
-      const bits = phrase("{who} cancelled limit order {order}", { who: whoBit(b.fee_paying_account), order: whoBit(b.order) })
-      const refund = formatResultBits(op.result)
-      // limit_order_cancel result is the refunded asset amount. The summary
-      // sentence already appends it with an arrow; keep the action sentence in step.
-      if (!refund.length) return bits
-      return [...bits, { kind: "arrow" }, ...refund]
-    }
+      return limitOrderCreateBits(b, op, true)
+    case 2:
+      return limitOrderCancelBits(b, op, true)
     case 3:
-      return phrase("{who} adjusted a margin position: collateral {collateral}, debt {debt}", {
-        who: whoBit(b.funding_account),
-        collateral: moneyBits(b.delta_collateral),
-        debt: moneyBits(b.delta_debt),
-      })
+      return callOrderUpdateBits(b, true)
     case 4:
-      return phrase("{who} had order {order} filled: paid {pays}, received {receives}", {
-        who: whoBit(b.account_id),
-        order: whoBit(b.order_id),
-        pays: moneyBits(b.pays),
-        receives: moneyBits(b.receives),
-      })
+      return fillOrderBits(b, true)
     case 5:
       return phrase("{registrar} created account {name}, referrer {referrer}", {
         registrar: whoBit(b.registrar),
@@ -117,16 +120,9 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         referrer: whoBit(b.referrer),
       })
     case 6:
-      return phrase("{account} updated their account settings", { account: whoBit(b.account) })
-    case 7: {
-      const listing = Number(b.new_listing)
-      const state = listing === 1 ? "whitelisted" : listing === 2 ? "blacklisted" : listing === 3 ? "white and black listed" : "removed from lists"
-      return phrase("{authorizer} set {account} to {listing}", {
-        authorizer: whoBit(b.authorizing_account),
-        account: whoBit(b.account_to_list),
-        listing: translate(state),
-      })
-    }
+      return accountUpdateBits(b, true)
+    case 7:
+      return accountWhitelistBits(b)
     case 8:
       return phrase("{account} upgraded membership to {level}", {
         account: whoBit(b.account_to_upgrade),
@@ -144,23 +140,45 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         asset: whoBit(b.asset_id),
         amount: moneyBits(coreAmount(b.amount)),
       })
+    case 11:
+      return phrase("{who} updated options of asset {asset}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update) })
+    case 12:
+      return phrase("{who} updated BitAsset parameters of {asset}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update) })
+    case 13:
+      return feedProducersBits(b, true)
     case 17:
-      return phrase("{who} requested settlement of {amount}", { who: whoBit(b.account), amount: moneyBits(b.amount) })
+      return assetSettleBits(b, op, true)
+    case 18:
+      return globalSettleBits(b, true)
     case 19:
-      return phrase("{publisher} published a price feed for {asset}", { publisher: whoBit(b.publisher), asset: whoBit(b.asset_id) })
-    case 22:
-      return phrase("{account} created a proposal with {n} operations", {
+      return publishFeedBits(b, true)
+    case 21:
+      return witnessUpdateBits(b, true)
+    case 22: {
+      const n = Array.isArray(b.proposed_ops) ? b.proposed_ops.length : 0
+      return phrase(n === 1 ? "{account} created a proposal with {n} operation" : "{account} created a proposal with {n} operations", {
         account: whoBit(b.fee_paying_account),
-        n: String(Array.isArray(b.proposed_ops) ? b.proposed_ops.length : 0),
+        n: String(n),
       })
+    }
     case 23:
-      return phrase("{who} updated proposal {id}", { who: whoBit(b.fee_paying_account), id: whoBit(b.proposal) })
+      return proposalUpdateBits(b, true)
     case 24:
-      return phrase("{who} deleted proposal {id}", { who: whoBit(b.fee_paying_account), id: whoBit(b.proposal) })
+      return proposalDeleteBits(b, op, true)
+    case 25:
+      return withdrawPermissionBits(b, "create", true)
+    case 26:
+      return withdrawPermissionBits(b, "update", true)
+    case 27:
+      return withdrawPermissionBits(b, "claim", true)
+    case 28:
+      return withdrawPermissionBits(b, "delete", true)
+    case 32:
+      return vestingCreateBits(b, true)
     case 33:
       return phrase("{owner} withdrew {amount} from a vesting balance", { owner: whoBit(b.owner), amount: moneyBits(b.amount) })
     case 34:
-      return phrase("{owner} created worker {name}", { owner: whoBit(b.owner), name: typeof b.name === "string" ? b.name : "" })
+      return workerCreateBits(b, true)
     case 37:
       return phrase("{owner} claimed balance {amount}", { owner: whoBit(b.deposit_to_account), amount: moneyBits(b.total_claimed) })
     case 38:
@@ -171,25 +189,35 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         to: whoBit(b.to),
       })
     case 39:
-      return phrase("{from} moved {amount} into {n} confidential outputs", {
+      return phrase(Array.isArray(b.outputs) && b.outputs.length === 1 ? "{from} moved {amount} into {n} confidential output" : "{from} moved {amount} into {n} confidential outputs", {
         from: whoBit(b.from),
         amount: moneyBits(b.amount),
         n: String(Array.isArray(b.outputs) ? b.outputs.length : 0),
       })
     case 41:
-      return phrase("{to} received {amount} from {n} confidential inputs", {
+      return phrase(Array.isArray(b.inputs) && b.inputs.length === 1 ? "{to} received {amount} from {n} confidential input" : "{to} received {amount} from {n} confidential inputs", {
         to: whoBit(b.to),
         amount: moneyBits(b.amount),
         n: String(Array.isArray(b.inputs) ? b.inputs.length : 0),
       })
+    case 42:
+      return settleCancelBits(b, true)
+    case 43:
+      return phrase("{who} claimed {amount} in asset fees", { who: whoBit(b.issuer), amount: moneyBits(b.amount_to_claim) })
     case 44:
       return phrase("Fee-backed distribution {amount} to {who}", { amount: moneyBits(coreAmount(b.amount)), who: whoBit(b.account_id) })
     case 45: {
       const refund = collateralBidRefund(b)
-      return refund
-        ? phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(b.bidder) })
-        : genericActionBits(op, Boolean(opts.compact))
+      if (refund) return phrase("Collateral bid refund {amount} to {who}", { amount: moneyBits(refund), who: whoBit(b.bidder) })
+      if (!asAmount(b.additional_collateral) && !asAmount(b.debt_covered)) return genericActionBits(op, Boolean(opts.compact))
+      return phrase("{who} bid {collateral} collateral for {debt} debt", { who: whoBit(b.bidder), collateral: moneyBits(b.additional_collateral), debt: moneyBits(b.debt_covered) })
     }
+    case 46:
+      return phrase("Bid executed for {who}: {collateral} collateral for {debt} debt", { who: whoBit(b.bidder), collateral: moneyBits(b.collateral), debt: moneyBits(b.debt) })
+    case 47:
+      return phrase("{who} claimed {amount} from the fee pool of {asset}", { who: whoBit(b.issuer), amount: moneyBits(b.amount_to_claim), asset: whoBit(b.asset_id) })
+    case 48:
+      return phrase("{who} transferred issuer of {asset} to {new_issuer}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update), new_issuer: whoBit(b.new_issuer) })
     case 49:
       return phrase("{from} locked {amount} in an HTLC for {to}", {
         from: whoBit(b.from),
@@ -205,10 +233,14 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         from: whoBit(b.from),
         to: whoBit(b.to),
       })
+    case 52:
+      return htlcExtendBits(b, true)
+    case 53:
+      return phrase("HTLC {htlc} refunded ({amount}) to {to}", { htlc: objectBit(b.htlc_id, ""), amount: moneyBits(b.htlc_amount ?? b.amount), to: whoBit(b.to) })
     case 57:
       return phrase("{who} locked {amount} as {lock}", { who: whoBit(b.account), amount: moneyBits(b.amount), lock: lockText(b.target_type) })
     case 58:
-      return phrase("{who} updated ticket {ticket} to {lock}", { who: whoBit(b.account), ticket: whoBit(b.ticket), lock: lockText(b.target_type) })
+      return ticketUpdateBits(b, true)
     case 59:
       return phrase("{who} created liquidity pool {a}/{b}", { who: whoBit(b.account), a: whoBit(b.asset_a), b: whoBit(b.asset_b) })
     case 60:
@@ -249,7 +281,9 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
     case 65:
       return withReturned(phrase("{who} deleted flash fund {id}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, "") }), op)
     case 66:
-      return phrase("{who} updated flash fund {id}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, "") })
+      return b.new_fee_rate != null
+        ? phrase("{who} updated flash fund {id} · fee {fee}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, ""), fee: feeRatePercent(b.new_fee_rate as number) })
+        : phrase("{who} updated flash fund {id}", { who: whoBit(b.owner_account), id: objectBit(b.fund_id, "") })
     case 67:
       return phrase("{who} flash-borrowed {amount} from fund {fund}", { who: whoBit(b.borrower), amount: moneyBits(b.borrow_amount), fund: objectBit(b.fund_id, "fund") })
     case 68:
@@ -272,13 +306,15 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         offer: objectBit(b.offer_id, "offer"),
       })
     case 73:
-      return creditRepayBits(b, true)
+      return creditRepayReturnedBits(creditRepayBits(b, true), op)
     case 74:
       return phrase("Credit deal {id} expired", { id: objectBit(b.deal_id, "") })
     case 75:
-      return phrase("{who} updated liquidity pool {pool}", { who: whoBit(b.account), pool: objectBit(b.pool, "") })
+      return poolUpdateBits(b, true)
+    case 76:
+      return creditDealUpdateBits(b, true)
     case 77: {
-      const bits = phrase("{who} updated order {order}", { who: whoBit(b.seller), order: whoBit(b.order) })
+      const bits = limitOrderUpdateHeadBits(b, op, true)
       const details = limitOrderUpdateDetailBits(b)
       if (!details.length) return bits
       return [...bits, { kind: "arrow" }, ...details]
