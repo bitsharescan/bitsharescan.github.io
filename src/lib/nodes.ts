@@ -6,7 +6,6 @@ export const API_NODES: ListedNode[] = [
   { name: "BitShares.dev", url: "wss://api.bitshares.dev/ws", location: "Unknown" },
   { name: "EU nodes", url: "wss://eu.nodes.bitshares.ws", location: "Europe" },
   { name: "US nodes", url: "wss://us.nodes.bitshares.ws", location: "United States" },
-  { name: "XBTS", url: "wss://node.xbts.io/ws", location: "Unknown" },
   { name: "XBTS public", url: "wss://public.xbts.io/ws", location: "Unknown" },
   { name: "bts.mobi", url: "wss://api.bts.mobi/ws", location: "Unknown" },
   { name: "dex.trading", url: "wss://api.dex.trading/ws", location: "Unknown" },

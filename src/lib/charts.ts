@@ -502,6 +502,7 @@ let feeHistoryJob: Promise<FeeHistoryFile> | null = null
 
 /** Monthly fees by type, precomputed offline by scripts/build-fee-history.mjs through the last full month of the build. */
 function loadFeeHistoryFile() {
+  if (currentNetwork() !== "mainnet") return Promise.reject(new Error("Fee history file is mainnet only"))
   if (!feeHistoryJob) {
     feeHistoryJob = fetch(`${import.meta.env.BASE_URL}data/fee-history/fees-monthly.json`)
       .then((response) => {
@@ -557,6 +558,11 @@ async function loadFeeTail(cutoff: string): Promise<FeeMonth[]> {
  * If the live part fails or is slow, the history is still returned with a note.
  */
 async function loadFeeMonths(): Promise<{ months: FeeMonth[]; notice: ChartNotice }> {
+  if (currentNetwork() !== "mainnet") {
+    // The precomputed file holds mainnet fees; other networks aggregate every month live from their own index.
+    const months = await withTimeout(loadFeeTail("2015-12"), 60_000)
+    return { months, notice: { text: "Loaded live from the operation index." } }
+  }
   const history = await loadFeeHistoryFile()
   const months: FeeMonth[] = history.months.map((month, index) => {
     const types: Record<string, number> = {}
@@ -751,6 +757,8 @@ type CmcSnapshot = {
 }
 
 async function loadBtsPriceFromSnapshot(range: RangeId): Promise<ChartData | null> {
+  // CoinMarketCap snapshot of the mainnet BTS price; never shown on other networks.
+  if (currentNetwork() !== "mainnet") return null
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}data/bts-price-history.json`)
     if (!response.ok) return null
@@ -821,7 +829,7 @@ async function loadRaw(id: string, range: RangeId): Promise<ChartData> {
   if (id === "bts-price") {
     const snapshot = await loadBtsPriceFromSnapshot(range)
     if (snapshot) return snapshot
-    const gecko = await fetchCoinGeckoPriceHistory(range === "1m" ? 30 : range === "6m" ? 182 : 365)
+    const gecko = currentNetwork() === "mainnet" ? await fetchCoinGeckoPriceHistory(range === "1m" ? 30 : range === "6m" ? 182 : 365) : []
     if (gecko.length) return { points: trimLeadingZeros(gecko), bucket: "day", monthlyUnique: false }
     return loadBtsPriceFromDex(range)
   }

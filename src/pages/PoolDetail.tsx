@@ -1,4 +1,5 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { coreSymbol, withCoreSymbol } from "../lib/network.ts"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, SummaryBits, TxLink, TypeBadge } from "../components/widgets.tsx"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
@@ -91,7 +92,7 @@ export default function PoolDetail() {
               <PoolSwap pool={pool} btsUsd={Number.isFinite(data.btsUsd) ? data.btsUsd : null} />
             </div>
             <div className="order-2 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4 xl:order-1 xl:grid-cols-2">
-              <Mini label={t("Est. TVL")} value={tvlUsd == null ? "—" : compactUsd(tvlUsd)} hint={tvl == null ? t("No BTS route to price it") : `${compactNumber(tvl)} BTS`} />
+              <Mini label={t("Est. TVL")} value={tvlUsd == null ? "—" : compactUsd(tvlUsd)} hint={tvl == null ? withCoreSymbol(t("No BTS route to price it")) : `${compactNumber(tvl)} ${coreSymbol()}`} />
               <Mini label={t("Price")} value={price == null ? "—" : formatDecimal(price)} hint={price == null ? "" : t("{a} in {b}", { a: assetSymbol(pool.asset_a), b: assetSymbol(pool.asset_b) })} />
               <Mini label={t("Taker fee")} value={protocolPercent(pool.taker_fee_percent)} hint={t("Withdraw {fee}", { fee: protocolPercent(pool.withdrawal_fee_percent) })} />
               <Mini label={t("Swaps, 7 days")} value={data.swaps == null ? "—" : String(data.swaps)} hint={t("Indexed exchange ops")} />
@@ -226,7 +227,7 @@ function PoolActivityPanel({ pool, tvl, btsUsd, activity, loading, error, onRetr
                 <th className="px-4 py-2.5 text-end font-medium">{t("Swaps")}</th>
                 <th className="px-4 py-2.5 text-end font-medium">{t("Volume")}</th>
                 <th className="px-4 py-2.5 text-end font-medium">{t("Fee income")}</th>
-                <th className="px-4 py-2.5 text-end font-medium">{t("Fee income (BTS)")}</th>
+                <th className="px-4 py-2.5 text-end font-medium">{withCoreSymbol(t("Fee income (BTS)"))}</th>
                 <th className="px-4 py-2.5 text-end font-medium">{t("Annualized fee yield")}</th>
               </tr>
             </thead>
@@ -248,13 +249,13 @@ function PoolActivityPanel({ pool, tvl, btsUsd, activity, loading, error, onRetr
                     <td className="px-4 py-3 text-end font-mono text-xs">
                       {yieldRow ? (
                         <>
-                          <div>≈ {compactNumber(yieldRow.feeBts)} BTS</div>
+                          <div>≈ {compactNumber(yieldRow.feeBts)} {coreSymbol()}</div>
                           {btsUsd != null ? <div className="text-muted">{compactUsd(yieldRow.feeBts * btsUsd)}</div> : null}
                         </>
                       ) : "—"}
                     </td>
                     <td className="px-4 py-3 text-end font-mono">
-                      {yieldRow ? `${(yieldRow.apr * 100).toFixed(2)}%` : <span className="text-xs text-muted" title={t("No BTS route to price it")}>—</span>}
+                      {yieldRow ? `${(yieldRow.apr * 100).toFixed(2)}%` : <span className="text-xs text-muted" title={withCoreSymbol(t("No BTS route to price it"))}>—</span>}
                       <div className="text-[11px] text-muted">{t("{window}, annualized", { window: label(window.days) })}</div>
                     </td>
                   </tr>
@@ -263,7 +264,7 @@ function PoolActivityPanel({ pool, tvl, btsUsd, activity, loading, error, onRetr
             </tbody>
           </table>
           <p className="border-t border-line px-4 py-3 text-xs text-muted">
-            {tvl == null ? `${t("No yield without a TVL: this pool has no BTS route to price it.")} ` : ""}
+            {tvl == null ? `${withCoreSymbol(t("No yield without a TVL: this pool has no BTS route to price it."))} ` : ""}
             {activity.capped ? t("Stopped after {n} operations; the longest window is incomplete.", { n: formatInt(activity.scanned) }) : t("{n} operations read since {time} UTC.", { n: formatInt(activity.scanned), time: activity.since.replace("T", " ") })}
           </p>
         </TableScroll>
@@ -280,7 +281,7 @@ function PoolDailyChart({ pool, tvl, activity }: { pool: Pool; tvl: number | nul
     return (
       <div className="border-t border-line px-4 py-4">
         <h3 className="text-sm font-semibold">{t("Daily volume and fee income")}</h3>
-        <p className="mt-2 text-sm text-muted">{t("No BTS route to price this pool, so daily volume and fees cannot be shown in BTS.")}</p>
+        <p className="mt-2 text-sm text-muted">{withCoreSymbol(t("No BTS route to price this pool, so daily volume and fees cannot be shown in BTS."))}</p>
       </div>
     )
   }
@@ -296,12 +297,12 @@ function PoolDailyChart({ pool, tvl, activity }: { pool: Pool; tvl: number | nul
     <div className="border-t border-line px-4 py-4">
       <h3 className="text-sm font-semibold">{t("Daily volume and fee income")}</h3>
       <p className="mt-1 mb-3 text-xs text-muted">
-        {t("Daily estimated BTS volume and pool taker fee income, priced at the current TVL. Volume adds both swap directions and is then halved so one trade is not counted twice. The latest day is still in progress. This is not LP profit after impermanent loss.")}
+        {withCoreSymbol(t("Daily estimated BTS volume and pool taker fee income, priced at the current TVL. Volume adds both swap directions and is then halved so one trade is not counted twice. The latest day is still in progress. This is not LP profit after impermanent loss."))}
       </p>
       {hasData ? (
         <div className="grid gap-4 xl:grid-cols-2">
-          <MultiSeriesChart series={[{ id: "volume", label: "Volume (BTS)", points: volume, unit: "BTS", digits: 0 }]} />
-          <MultiSeriesChart series={[{ id: "fees", label: "Fee income (BTS)", points: fees, unit: "BTS", digits: 2 }]} />
+          <MultiSeriesChart series={[{ id: "volume", label: withCoreSymbol(t("Volume (BTS)")), points: volume, unit: coreSymbol(), digits: 0 }]} />
+          <MultiSeriesChart series={[{ id: "fees", label: withCoreSymbol(t("Fee income (BTS)")), points: fees, unit: coreSymbol(), digits: 2 }]} />
         </div>
       ) : (
         <p className="py-6 text-center text-sm text-muted">{t("No chart data")}</p>

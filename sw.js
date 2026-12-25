@@ -77,6 +77,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request))
     return
   }
+  // Exchange logos (exchanges/<slug>.png) are unhashed static images: refresh them from the network, keep a copy for offline use.
+  if (path.startsWith("exchanges/")) {
+    event.respondWith(networkFirst(request, DATA_CACHE, 3000))
+    return
+  }
   if (path.startsWith("data/") || path === "notice.json") {
     event.respondWith(networkFirst(request, DATA_CACHE, 6000))
     return

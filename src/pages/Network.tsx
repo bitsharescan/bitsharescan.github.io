@@ -5,11 +5,11 @@ import { FormatTime } from "../components/Now.tsx"
 import { asBig, formatDuration, formatInt, formatRaw, percentFromScale } from "../lib/format.ts"
 import { opLabel } from "../lib/ops.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
-import { useI18n } from "../lib/i18n.tsx"
+import { translate, useI18n } from "../lib/i18n.tsx"
 import { ChainParameterHistory } from "../components/ChangeHistory.tsx"
 import { chainPropertyRows, useChainProperties } from "../components/ChainIdentity.tsx"
 import { UnclaimedBalances } from "../components/UnclaimedBalances.tsx"
-import { currentNetwork } from "../lib/network.ts"
+import { currentNetwork, coreSymbol, withCoreSymbol } from "../lib/network.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 
 const CORE_KEYS = new Set(["witness_pay_per_block", "worker_budget_per_day", "cashback_vesting_threshold", "fee_liquidation_threshold"])
@@ -53,15 +53,15 @@ export default function Network() {
                 { label: "Next maintenance", value: <FormatTime time={query.data.dynamic.next_maintenance_time} /> },
                 { label: "Active witnesses", value: query.data.global.active_witnesses.length },
                 { label: "Active committee", value: query.data.global.active_committee_members.length },
-                { label: "Witness budget left", value: `${formatRaw(query.data.dynamic.witness_budget ?? 0, 5)} BTS` },
+                { label: "Witness budget left", value: `${formatRaw(query.data.dynamic.witness_budget ?? 0, 5)} ${coreSymbol()}` },
                 { label: "Last budget time", hint: "When the chain last refilled the witness and worker budgets from the reserve (once per maintenance interval).", value: timeOrDash(query.data.dynamic.last_budget_time) },
                 { label: "Last vote tally time", hint: "When votes were last counted at maintenance.", value: timeOrDash(query.data.dynamic.last_vote_tally_time) },
                 { label: "Accounts registered this interval", value: formatInt(query.data.dynamic.accounts_registered_this_interval ?? 0) },
                 { label: "Recently missed blocks", hint: "The chain's running count of recently missed blocks; it rises on a miss and falls as blocks are produced.", value: formatInt(query.data.dynamic.recently_missed_count ?? 0) },
                 { label: "Current absolute slot", hint: "Slots since genesis, counting slots with and without a block.", value: formatInt(query.data.dynamic.current_aslot ?? 0) },
                 { label: "Recent slots filled", hint: "How many of the last 128 block slots produced a block.", value: slotsFilled(query.data.dynamic.recent_slots_filled) },
-                { label: "Total PoB", hint: "Chain-wide total of BTS in proof-of-burn (permanent lock) tickets.", value: `${formatRaw(query.data.dynamic.total_pob ?? 0, 5)} BTS` },
-                { label: "Total inactive", hint: "Chain-wide total of inactive BTS in voting tickets (total_inactive).", value: `${formatRaw(query.data.dynamic.total_inactive ?? 0, 5)} BTS` },
+                { label: "Total PoB", hint: withCoreSymbol(translate("Chain-wide total of BTS in proof-of-burn (permanent lock) tickets.")), value: `${formatRaw(query.data.dynamic.total_pob ?? 0, 5)} ${coreSymbol()}` },
+                { label: "Total inactive", hint: withCoreSymbol(translate("Chain-wide total of inactive BTS in voting tickets (total_inactive).")), value: `${formatRaw(query.data.dynamic.total_inactive ?? 0, 5)} ${coreSymbol()}` },
               ]}
             />
           </Panel>
@@ -135,7 +135,7 @@ export default function Network() {
 function formatParam(key: string, value: unknown): string {
   if (typeof value === "number" && TIME_KEYS.has(key) && key !== "maintenance_skip_slots") return formatDuration(value)
   if (typeof value === "number" && PERCENT_KEYS.has(key)) return percentFromScale(value)
-  if ((typeof value === "number" || typeof value === "string") && CORE_KEYS.has(key)) return `${formatRaw(value, 5)} BTS`
+  if ((typeof value === "number" || typeof value === "string") && CORE_KEYS.has(key)) return `${formatRaw(value, 5)} ${coreSymbol()}`
   if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value)
   return JSON.stringify(value)
 }
@@ -149,7 +149,7 @@ function scaledFee(amount: unknown, scale: number): bigint | null {
 
 function formatFee(amount: unknown, scale: number): string {
   const scaled = scaledFee(amount, scale)
-  return scaled == null ? JSON.stringify(amount) : `${formatRaw(scaled, 5)} BTS`
+  return scaled == null ? JSON.stringify(amount) : `${formatRaw(scaled, 5)} ${coreSymbol()}`
 }
 
 /** Residual after lifetime-member cashback, matching bitshares-ui Fees.jsx. */
@@ -161,7 +161,7 @@ function formatLtmFee(amount: unknown, scale: number, networkPercent: number, op
   const residual = opId === 10
     ? (scaled * (10000n + share)) / (20000n)
     : (scaled * share) / 10000n
-  return `${formatRaw(residual, 5)} BTS`
+  return `${formatRaw(residual, 5)} ${coreSymbol()}`
 }
 
 function timeOrDash(time: string | undefined): ReactNode {

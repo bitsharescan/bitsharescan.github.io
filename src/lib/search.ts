@@ -7,7 +7,7 @@ import { db } from "./node.ts"
 import { formatRaw } from "./format.ts"
 import { routeForObject } from "./utils.ts"
 
-function isPublicKey(value: string) {
+export function isPublicKey(value: string) {
   return value.startsWith(addressPrefix()) && value.length >= addressPrefix().length + 40
 }
 
@@ -49,11 +49,8 @@ export async function quickRoute(raw: string): Promise<string | null> {
     if (rows.length === 1) return `/object/${rows[0]!.id}`
     return null
   }
-  if (isPublicKey(q)) {
-    const ids = await lookupKey(q)
-    if (ids.length === 1) return `/account/${accountLabel(ids[0]).startsWith("1.2.") ? ids[0] : accountLabel(ids[0])}`
-    return null
-  }
+  // A public key opens the key lookup page, which lists every account using it and the role (owner/active/memo).
+  if (isPublicKey(q)) return `/key/${encodeURIComponent(q)}`
   const lower = q.toLowerCase()
   const [accounts, assets] = await Promise.all([
     db<Array<[string, string]>>("lookup_accounts", [lower, 1]).catch(() => [] as Array<[string, string]>),
@@ -73,7 +70,7 @@ export async function searchDirectory(raw: string) {
   const txPrefix = txPrefixOf(q)
   const address = isAddress(q)
   const [accounts, assets, keys, txs, balances] = await Promise.all([
-    q && !address ? lookupAccountPrefix(q, 12) : Promise.resolve([]),
+    q && !address && !isPublicKey(q) ? lookupAccountPrefix(q, 12) : Promise.resolve([]),
     q ? lookupAssetPrefix(q, 12) : Promise.resolve([]),
     isPublicKey(q) ? lookupKey(q) : Promise.resolve([]),
     txPrefix ? searchTxIdPrefix(txPrefix).catch(() => [] as string[]) : Promise.resolve([] as string[]),
@@ -84,7 +81,7 @@ export async function searchDirectory(raw: string) {
     resolveAssets(assets.map((asset) => asset.id)),
   ])
   // Curated exchange and system accounts come first ("gate" -> the Gate wallets), then the index matches.
-  const curated = q && !address ? knownAccountsMatching(q).map((row): [string, string] => [row.name, row.id]) : []
+  const curated = q && !address && !isPublicKey(q) ? knownAccountsMatching(q).map((row): [string, string] => [row.name, row.id]) : []
   const curatedNames = new Set(curated.map(([name]) => name))
   return {
     accounts: [...curated, ...accounts.filter(([name]) => name.startsWith(q.toLowerCase()) && !curatedNames.has(name))],

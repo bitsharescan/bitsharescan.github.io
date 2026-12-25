@@ -25,7 +25,6 @@ type RpcMessage = {
 export const FALLBACK_NODES: Record<NetworkId, string[]> = {
   mainnet: [
     "wss://api.bitshares.dev/ws",
-    "wss://node.xbts.io/ws",
     "wss://api.bts.mobi/ws",
     "wss://api.dex.trading/ws",
     "wss://dex.iobanker.com/ws",

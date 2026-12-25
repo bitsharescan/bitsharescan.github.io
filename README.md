@@ -151,7 +151,7 @@ deed.page 只能整包上传，但不必重新执行 `npm run build`：改好 `d
 
 | 用途 | 地址 |
 | --- | --- |
-| 主网节点（WebSocket） | 默认 `wss://api.bitshares.dev/ws`；连不上或连续超时会自动切换到 `wss://node.xbts.io/ws`、`wss://api.bts.mobi/ws`、`wss://api.dex.trading/ws`、`wss://dex.iobanker.com/ws` |
+| 主网节点（WebSocket） | 默认 `wss://api.bitshares.dev/ws`；连不上或连续超时会自动切换到 `wss://api.bts.mobi/ws`、`wss://api.dex.trading/ws`、`wss://dex.iobanker.com/ws` |
 | 测试网节点 | `wss://testnet.dex.trading/ws`，备用 `wss://testnet.xbts.io/ws` |
 | 操作历史、持有人、提案、图表 | 公开 Elasticsearch `https://es.bitshares.dev`（主网 `bitshares-*` / `objects-*`，测试网 `testnet-*` / `testnetobjs-*`） |
 | 首页 BTS 价格 | 首选随站点发布的 CoinMarketCap 快照 `public/data/bts-price-history.json`（含自 2014 年起的日价，由 `scripts/cmc-price-history.py` 生成）；快照不可用时用 [CoinGecko](https://www.coingecko.com/en/coins/bitshares) 并附链上 DEX 加权价对比，再不行则只用 DEX 价格并注明成交量 |
@@ -357,7 +357,7 @@ There is also an automatic mode: if the connected API node's head-block time lag
 
 | Use | Endpoint |
 | --- | --- |
-| Mainnet node (WebSocket) | Default `wss://api.bitshares.dev/ws`; on connection failure or repeated timeouts it fails over to `wss://node.xbts.io/ws`, `wss://api.bts.mobi/ws`, `wss://api.dex.trading/ws`, `wss://dex.iobanker.com/ws` |
+| Mainnet node (WebSocket) | Default `wss://api.bitshares.dev/ws`; on connection failure or repeated timeouts it fails over to `wss://api.bts.mobi/ws`, `wss://api.dex.trading/ws`, `wss://dex.iobanker.com/ws` |
 | Testnet node | `wss://testnet.dex.trading/ws`, fallback `wss://testnet.xbts.io/ws` |
 | Operation history, holders, proposals, charts | Public Elasticsearch `https://es.bitshares.dev` (mainnet `bitshares-*` / `objects-*`, testnet `testnet-*` / `testnetobjs-*`) |
 | Home page BTS price | The CoinMarketCap snapshot shipped with the site, `public/data/bts-price-history.json` (daily prices since 2014, made by `scripts/cmc-price-history.py`); if it is missing, [CoinGecko](https://www.coingecko.com/en/coins/bitshares) with the on-chain DEX volume-weighted price shown for comparison, then the DEX price alone (with its 24h volume) |

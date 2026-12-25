@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { displayUnit } from "../lib/network.ts"
 import { formatDecimal, formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 
@@ -174,7 +175,7 @@ export function MultiSeriesChart({
           {aligned.map((row) => (
             <div key={row.id}>
               {t(row.label)}: {formatValue(row.values[hover] ?? 0, row.digits ?? tickDigits, integer && row.digits == null)}
-              {row.unit ? ` ${row.unit}` : ""}
+              {row.unit ? ` ${displayUnit(row.unit)}` : ""}
             </div>
           ))}
         </div>

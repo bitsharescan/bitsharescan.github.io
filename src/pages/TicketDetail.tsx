@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom"
+import { coreSymbol } from "../lib/network.ts"
 import { AccountLink, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { FormatTime, TimeDetail } from "../components/Now.tsx"
 import { fetchTicket, lockInfo } from "../lib/defi.ts"
@@ -46,10 +47,10 @@ export default function TicketDetail() {
         <Panel title="Ticket">
           <KeyValue rows={[
             { label: "Account", value: <AccountLink id={ticket.account} /> },
-            { label: "Amount", value: `${formatRaw(ticket.amount?.amount, asset?.precision ?? 5)} ${asset?.symbol ?? "BTS"}` },
+            { label: "Amount", value: `${formatRaw(ticket.amount?.amount, asset?.precision ?? 5)} ${asset?.symbol ?? coreSymbol()}` },
             { label: "Current lock", value: `${current.label} · ${t("{power} voting power", { power: current.power })}` },
             { label: "Target lock", value: target.label },
-            { label: "Voting power", value: `${formatRaw(ticket.value, 5)} BTS` },
+            { label: "Voting power", value: `${formatRaw(ticket.value, 5)} ${coreSymbol()}` },
             { label: "Status", value: ticket.status === "stable" ? t("Stable") : t(ticket.status) },
             { label: "Next auto update", value: isNeverTime(ticket.next_auto_update_time) ? t("Never") : <TimeDetail time={ticket.next_auto_update_time} /> },
             { label: "Next downgrade", value: isNeverTime(ticket.next_type_downgrade_time) ? t("Never") : <FormatTime time={ticket.next_type_downgrade_time} /> },

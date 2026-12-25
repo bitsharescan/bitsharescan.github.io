@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { AccountLink, Crumbs, Empty, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { accountLabel, peekAsset } from "../lib/directory.ts"
 import { formatRaw } from "../lib/format.ts"
-import { quickRoute, searchDirectory } from "../lib/search.ts"
+import { isPublicKey, quickRoute, searchDirectory } from "../lib/search.ts"
 import { linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -19,7 +19,7 @@ export default function SearchPage() {
   // the same as the search bar does.
   useEffect(() => {
     const raw = q.trim()
-    if (!/^\d+$|^(0x)?[0-9a-fA-F]{40}$|^\d+\.\d+\.\d+$/.test(raw)) return
+    if (!/^\d+$|^(0x)?[0-9a-fA-F]{40}$|^\d+\.\d+\.\d+$/.test(raw) && !isPublicKey(raw)) return
     let stop = false
     void quickRoute(raw).then((route) => {
       if (!stop && route) navigate(route, { replace: true })
@@ -91,6 +91,21 @@ export default function SearchPage() {
           </ul>
         </Panel>
       ) : null}
+      {showKeys && data?.keys.length ? (
+        <Panel
+          title={t("Key references")}
+          extra={<Link to={`/key/${encodeURIComponent(q.trim())}`} className={`${linkClass} text-xs`}>{t("Show key roles")}</Link>}
+        >
+          <ul className="divide-y divide-line">
+            {data.keys.map((id) => (
+              <li key={id} className="px-4 py-3 text-sm">
+                <AccountLink id={id} />
+                <span className="ms-2 font-mono text-xs text-muted">{accountLabel(id) === id ? "" : id}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
       {showAccounts && data?.accounts.length ? (
         <Panel title={t("Accounts")} className="mb-4">
           <ul className="divide-y divide-line">
@@ -110,21 +125,6 @@ export default function SearchPage() {
               <li key={asset.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <Link to={`/asset/${asset.symbol}`} className={linkClass}>{asset.symbol}</Link>
                 <span className="font-mono text-xs text-muted">{asset.id}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      ) : null}
-      {showKeys && data?.keys.length ? (
-        <Panel
-          title={t("Key references")}
-          extra={<Link to={`/key/${encodeURIComponent(q.trim())}`} className={`${linkClass} text-xs`}>{t("Show key roles")}</Link>}
-        >
-          <ul className="divide-y divide-line">
-            {data.keys.map((id) => (
-              <li key={id} className="px-4 py-3 text-sm">
-                <AccountLink id={id} />
-                <span className="ms-2 font-mono text-xs text-muted">{accountLabel(id) === id ? "" : id}</span>
               </li>
             ))}
           </ul>

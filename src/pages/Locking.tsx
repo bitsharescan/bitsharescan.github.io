@@ -1,4 +1,5 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { coreSymbol, withCoreSymbol } from "../lib/network.ts"
 import { Link } from "react-router-dom"
 import { AccountLink, Crumbs, DirArrow, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { fetchAllTickets, fetchRecentOps, lockInfo } from "../lib/defi.ts"
@@ -62,11 +63,11 @@ export default function Locking() {
         <CopyLinkButton iconOnly />
       </div>
       <p className="mb-4 mt-1 max-w-3xl text-sm text-muted">
-        {t("Tickets (1.18.x) lock core BTS for voting power: 180 days is 2×, 360 days is 4×, and 720 days or forever is 8×. Vesting balances are a separate lock and show on each account.")}
+        {withCoreSymbol(t("Tickets (1.18.x) lock core BTS for voting power: 180 days is 2×, 360 days is 4×, and 720 days or forever is 8×. Vesting balances are a separate lock and show on each account."))}
       </p>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Mini label={t("Tickets")} value={data ? String(data.total) : "—"} hint={t("Including upgrades in progress")} />
-        <Mini label={t("BTS locked")} value={data ? compactNumber(data.locked) : "—"} hint={t("Sum of ticket amounts")} />
+        <Mini label={withCoreSymbol(t("BTS locked"))} value={data ? compactNumber(data.locked) : "—"} hint={t("Sum of ticket amounts")} />
         <Mini label={t("Voting power")} value={data ? compactNumber(data.power) : "—"} hint={t("Amount × lock multiplier")} />
         <Mini label={t("Forever locks")} value={data ? String(data.byType.find((row) => row.type === "lock_forever")?.count ?? 0) : "—"} hint={t("Forever")} />
       </div>
@@ -79,7 +80,7 @@ export default function Locking() {
               <tr>
                 <th className="px-4 py-2.5 font-medium">{t("Lock")}</th>
                 <th className="px-4 py-2.5 font-medium">{t("Tickets")}</th>
-                <th className="px-4 py-2.5 font-medium">BTS</th>
+                <th className="px-4 py-2.5 font-medium">{coreSymbol()}</th>
                 <th className="px-4 py-2.5 font-medium">{t("Voting power")}</th>
                 <th className="px-4 py-2.5 font-medium">{t("Multiplier")}</th>
               </tr>
@@ -143,7 +144,7 @@ function TicketTable({ rows }: { rows: Ticket[] }) {
               <tr key={ticket.id} className="hover:bg-row">
                 <td className="px-4 py-3"><Link to={`/ticket/${ticket.id}`} className={`${linkClass} font-mono text-xs`}>{ticket.id}</Link></td>
                 <td className="px-4 py-3"><AccountLink id={ticket.account} /></td>
-                <td className="px-4 py-3">{formatRaw(ticket.amount?.amount, asset?.precision ?? 5)} {asset?.symbol ?? "BTS"}</td>
+                <td className="px-4 py-3">{formatRaw(ticket.amount?.amount, asset?.precision ?? 5)} {asset?.symbol ?? coreSymbol()}</td>
                 <td className="px-4 py-3">{info.label}{ticket.target_type !== ticket.current_type ? <> <DirArrow /> {lockInfo(ticket.target_type).label}</> : ""}</td>
                 <td className="px-4 py-3">{formatRaw(ticket.value, 5)} <span className="text-muted">{info.power}</span></td>
                 <td className="px-4 py-3">{ticket.status === "stable" ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-success">{t("Stable")}</span> : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">{t(ticket.status)}</span>}</td>

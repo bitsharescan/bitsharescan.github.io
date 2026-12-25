@@ -1,7 +1,12 @@
 export type CsvRows = Array<Array<string | number | null | undefined>>
 
+/** Plain numbers (including negatives and exponents) are never treated as formulas. */
+const PLAIN_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+
 function cell(value: string | number | null | undefined): string {
-  const text = value == null ? "" : String(value)
+  let text = value == null ? "" : String(value)
+  // Spreadsheet formula injection: a text cell starting with = + - @ tab or CR can execute as a formula.
+  if (typeof value !== "number" && /^[=+\-@\t\r]/.test(text) && !PLAIN_NUMBER.test(text)) text = "'" + text
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 

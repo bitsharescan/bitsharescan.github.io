@@ -144,3 +144,14 @@ export function switchNetwork(id: NetworkId) {
   else url.searchParams.delete("network")
   window.location.assign(url.toString())
 }
+
+/** Swap the mainnet ticker "BTS" in an already translated label for the current network's core symbol (e.g. TEST). */
+export function withCoreSymbol(text: string): string {
+  const core = coreSymbol()
+  return core === "BTS" ? text : text.replace(/(^|[^A-Za-z0-9])BTS(?![A-Za-z0-9])/g, (_m, pre: string) => pre + core)
+}
+
+/** Chart units use "BTS" for amounts of the core asset; show the current network's core symbol instead. */
+export function displayUnit(unit: string): string {
+  return unit === "BTS" ? coreSymbol() : unit
+}

@@ -6,8 +6,8 @@ import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { networkNotice } from "../lib/charts.ts"
 import { compactNumber, formatCount, formatInt, formatTime } from "../lib/format.ts"
 import { localeTag } from "../lib/locale.ts"
-import { useI18n } from "../lib/i18n.tsx"
-import { coreSymbol, networkHasEs } from "../lib/network.ts"
+import { translate, useI18n } from "../lib/i18n.tsx"
+import { coreSymbol, networkHasEs, withCoreSymbol } from "../lib/network.ts"
 import { fetchSupplyBreakdown, fetchSupplyHead, fetchSupplyLiquid, type SupplyBreakdown, type SupplyKey } from "../lib/supplyBreakdown.ts"
 import { linkClass } from "../lib/utils.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -72,7 +72,7 @@ const LOCK_LABEL: Record<string, string> = {
 
 export default function SupplyComposition() {
   const { t } = useI18n()
-  useTitle("BTS supply composition")
+  useTitle(withCoreSymbol(translate("BTS supply composition")))
   const missingIndex = !networkHasEs()
   // Three queries so the top cards fill in as soon as their own data arrives: supply (one node call), liquid balances
   // (one index aggregation), and the full breakdown (the slow one: call orders, tickets, pools, offers).
@@ -89,10 +89,10 @@ export default function SupplyComposition() {
 
   return (
     <div>
-      <Crumbs items={[{ label: "Home", to: "/" }, { label: "Charts", to: "/charts" }, { label: "BTS supply composition" }]} />
-      <h1 className="text-2xl font-semibold tracking-tight">{t("BTS supply composition")}</h1>
+      <Crumbs items={[{ label: "Home", to: "/" }, { label: "Charts", to: "/charts" }, { label: withCoreSymbol(translate("BTS supply composition")) }]} />
+      <h1 className="text-2xl font-semibold tracking-tight">{withCoreSymbol(t("BTS supply composition"))}</h1>
       <p className="mt-1 max-w-3xl text-sm text-muted">
-        {t("Where is BTS? The current supply split into liquid balances, open orders, tickets, smartcoin collateral, DeFi and the rest. Each part is read from its own source, so the remainder is shown as unclassified.")}
+        {withCoreSymbol(t("Where is BTS? The current supply split into liquid balances, open orders, tickets, smartcoin collateral, DeFi and the rest. Each part is read from its own source, so the remainder is shown as unclassified."))}
       </p>
       <PageTools
         className="mt-3"
@@ -114,7 +114,7 @@ export default function SupplyComposition() {
       {query.loading && !data ? <div className="mt-4"><LoadingBlock lines={10} onRetry={query.reload} /></div> : null}
       {data ? <Body data={data} /> : null}
       <p className="mt-4 text-sm text-muted">
-        <Link to="/asset/BTS?tab=holders" className={linkClass}>{t("BTS holder concentration")}</Link>
+        <Link to={`/asset/${core}?tab=holders`} className={linkClass}>{withCoreSymbol(t("BTS holder concentration"))}</Link>
         {" · "}
         <Link to="/flows" className={linkClass}>{t("Exchange flows")}</Link>
         {" · "}
@@ -166,7 +166,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
             <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">{t("Where")}</th>
-                <th className="px-4 py-2.5 text-end font-medium">{t("Amount (BTS)")}</th>
+                <th className="px-4 py-2.5 text-end font-medium">{withCoreSymbol(t("Amount (BTS)"))}</th>
                 <th className="px-4 py-2.5 text-end font-medium">{t("Share of supply")}</th>
               </tr>
             </thead>
@@ -178,7 +178,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
                       <span className="me-2 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: group.color }} />
                       {t(group.label)}
                       {group.parts.length === 1 && group.parts[0]!.note ? <Note kind={group.parts[0]!.note!} /> : null}
-                      {group.parts.length === 1 && PART_HINT[group.parts[0]!.key] ? <div className="ms-[18px] max-w-2xl text-xs font-normal text-muted">{t(PART_HINT[group.parts[0]!.key]!)}</div> : null}
+                      {group.parts.length === 1 && PART_HINT[group.parts[0]!.key] ? <div className="ms-[18px] max-w-2xl text-xs font-normal text-muted">{withCoreSymbol(t(PART_HINT[group.parts[0]!.key]!))}</div> : null}
                     </td>
                     <td className="px-4 py-2.5 text-end font-mono tabular-nums">{whole(group.amount)}</td>
                     <td className="px-4 py-2.5 text-end font-mono tabular-nums">{pct(group.amount, data.supply)}</td>
@@ -186,7 +186,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
                   {group.parts.length > 1
                     ? group.parts.map((part) => (
                         <tr key={part.key} className="text-muted">
-                          <td className="py-1.5 pe-4 ps-10 text-xs" title={PART_HINT[part.key] ? t(PART_HINT[part.key]!) : undefined}>
+                          <td className="py-1.5 pe-4 ps-10 text-xs" title={PART_HINT[part.key] ? withCoreSymbol(t(PART_HINT[part.key]!)) : undefined}>
                             {t(PART_LABEL[part.key])}
                             {part.note ? <Note kind={part.note} /> : null}
                           </td>
@@ -212,7 +212,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
         </TableScroll>
         {negative ? <p className="border-t border-line px-4 py-2.5 text-xs text-danger">{t("The parts add up to more than the current supply, so the unclassified remainder is negative: sources are read at slightly different times.")}</p> : null}
         <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-          {t("Shares use the current supply as denominator. The holder concentration on the BTS Holders tab uses indexed liquid balances instead, which cover only {n} of the supply.", { n: pct(byKey.get("liquid")?.amount ?? 0, data.supply) })}
+          {withCoreSymbol(t("Shares use the current supply as denominator. The holder concentration on the BTS Holders tab uses indexed liquid balances instead, which cover only {n} of the supply.", { n: pct(byKey.get("liquid")?.amount ?? 0, data.supply) }))}
         </p>
       </Panel>
 
@@ -241,7 +241,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
                     </tr>
                   ))}
                   <tr className="bg-canvas font-medium">
-                    <td className="px-4 py-2.5" colSpan={4}>{t("All BTS-backed smartcoins ({n})", { n: String(data.collateral.length) })}</td>
+                    <td className="px-4 py-2.5" colSpan={4}>{withCoreSymbol(t("All BTS-backed smartcoins ({n})", { n: String(data.collateral.length) }))}</td>
                     <td className="px-4 py-2.5 text-end font-mono tabular-nums">{compactNumber(collateralTotal)}</td>
                   </tr>
                 </tbody>
@@ -251,14 +251,14 @@ function Body({ data }: { data: SupplyBreakdown }) {
             <p className="px-4 py-8 text-center text-sm text-muted">{t("No collateral found.")}</p>
           )}
           <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-            {t("Per smartcoin: collateral in call orders, plus settlement funds and accumulated collateral fees in the total. Only smartcoins backed by BTS are included.")}
+            {withCoreSymbol(t("Per smartcoin: collateral in call orders, plus settlement funds and accumulated collateral fees in the total. Only smartcoins backed by BTS are included."))}
             {data.failedCollateral ? ` ${t("{n} call order lookups failed, so the totals may be short.", { n: String(data.failedCollateral) })}` : ""}
           </p>
         </Panel>
 
         <Panel title={t("Tickets")}>
           <div className="grid grid-cols-2 gap-3 px-4 py-3 sm:grid-cols-3">
-            <Stat label={t("Tickets")} value={formatInt(data.tickets.count)} hint={t("{n} BTS locked", { n: compactNumber(byKey.get("tickets")?.amount ?? 0) })} />
+            <Stat label={t("Tickets")} value={formatInt(data.tickets.count)} hint={withCoreSymbol(t("{n} BTS locked", { n: compactNumber(byKey.get("tickets")?.amount ?? 0) }))} />
             <Stat label={t("Share of supply")} value={pct(byKey.get("tickets")?.amount ?? 0, data.supply)} />
           </div>
           <TableScroll>
@@ -267,7 +267,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{t("Lock")}</th>
                   <th className="px-4 py-2.5 text-end font-medium">{t("Tickets")}</th>
-                  <th className="px-4 py-2.5 text-end font-medium">{t("Amount (BTS)")}</th>
+                  <th className="px-4 py-2.5 text-end font-medium">{withCoreSymbol(t("Amount (BTS)"))}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -288,7 +288,7 @@ function Body({ data }: { data: SupplyBreakdown }) {
                   <tr>
                     <th className="px-4 py-2.5 font-medium">{t("Year")}</th>
                     <th className="px-4 py-2.5 text-end font-medium">{t("Tickets created")}</th>
-                    <th className="px-4 py-2.5 text-end font-medium">{t("BTS locked")}</th>
+                    <th className="px-4 py-2.5 text-end font-medium">{withCoreSymbol(t("BTS locked"))}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -325,7 +325,7 @@ function ticketNote(data: SupplyBreakdown, t: (key: string, vars?: Record<string
   if (!last.length) return t("No ticket creation history in the operation index.")
   const parts = last.map((row) => `${row.year}: ${formatInt(row.created)} / ${compactNumber(row.amount)}`).join(" · ")
   const peak = years.reduce((best, row) => (row.created > best.created ? row : best), years[0]!)
-  return t("Ticket trend (created / BTS locked): {parts}. Most tickets were created in {year} ({n}).", { parts, year: peak.year, n: formatInt(peak.created) })
+  return withCoreSymbol(t("Ticket trend (created / BTS locked): {parts}. Most tickets were created in {year} ({n}).", { parts, year: peak.year, n: formatInt(peak.created) }))
 }
 
 function Note({ kind }: { kind: "snapshot" | "lowerBound" | "residual" }) {

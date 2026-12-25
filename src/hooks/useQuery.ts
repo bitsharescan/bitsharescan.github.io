@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useI18n } from "../lib/i18n.tsx"
 import { forgetInflight, getCached, makeQueryKey, setCached, sharedFetch } from "../lib/queryCache.ts"
 import { cleanError } from "../lib/utils.ts"
@@ -42,7 +42,13 @@ export function useDeadline(active: boolean, ms = SLOW_AFTER_MS): boolean {
 
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], options?: { timeoutMs?: number }) {
   const timeoutMs = options?.timeoutMs ?? QUERY_TIMEOUT_MS
-  const key = makeQueryKey(fn, deps)
+  // A fetcher written inline (`() => ...`) is recreated on every render; only a fetcher passed by
+  // reference (a module-level function) has a stable identity that can key the cache safely.
+  const firstFn = useRef(fn)
+  const stable = useRef<boolean | null>(null)
+  if (stable.current === null) stable.current = true
+  else if (fn !== firstFn.current) stable.current = false
+  const key = makeQueryKey(fn, deps, stable.current)
   const [data, setData] = useState<T | null>(() => getCached<T>(key) ?? null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(() => getCached<T>(key) === undefined)
@@ -80,9 +86,10 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], options?: { t
     return () => {
       cancel = true
     }
-    // Caller-supplied deps are the refetch inputs; key already encodes them.
+    // Caller-supplied deps are the refetch inputs. The key is derived from fn and deps, and a key change
+    // caused only by detecting an inline fetcher must not trigger a second fetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, reloadToken, key])
+  }, [...deps, reloadToken])
 
   const slow = useDeadline(loading && data === null)
   return { data, error, loading, slow, reload: () => setReloadToken((value) => value + 1) }

@@ -6,7 +6,7 @@ import { RANGES, chartById, loadChart, type ChartNotice, type LineSeries, type P
 import { compactNumber, formatDecimal, formatInt, formatTime } from "../lib/format.ts"
 import { useFormatTime, useTimeMode } from "../components/Now.tsx"
 import { timeZoneSuffix } from "../lib/timePref.ts"
-import { coreSymbol } from "../lib/network.ts"
+import { coreSymbol, displayUnit } from "../lib/network.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
 import { useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -360,7 +360,7 @@ function seriesDigits(row: LineSeries, fallback: number) {
 function formatSeriesValue(row: LineSeries, value: number, fallback: number) {
   const digits = seriesDigits(row, fallback)
   const text = digits ? formatDecimal(value, digits) : formatInt(Math.round(value))
-  return row.unit ? `${text} ${row.unit}` : text
+  return row.unit ? `${text} ${displayUnit(row.unit)}` : text
 }
 
 function summaryStats(row: LineSeries) {

@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react"
+import { coreSymbol, withCoreSymbol } from "../lib/network.ts"
 import { Link, useSearchParams } from "react-router-dom"
 import { PageTools } from "../components/PageTools.tsx"
 import { CardValue, Crumbs, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
@@ -110,11 +111,11 @@ export default function Pools() {
         ] } : null} />
       </div>
       <p className="mb-4 mt-1 max-w-3xl text-sm text-muted">
-        {t("On-chain constant-product pools. Swaps, deposits, and withdrawals are liquidity_pool operations. Estimated TVL doubles the BTS side of pools that pair with BTS; other pools are priced through the deepest BTS pool of their assets.")}
+        {withCoreSymbol(t("On-chain constant-product pools. Swaps, deposits, and withdrawals are liquidity_pool operations. Estimated TVL doubles the BTS side of pools that pair with BTS; other pools are priced through the deepest BTS pool of their assets."))}
       </p>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Mini label={t("Pools")} value={<CardValue loading={poolsQ.loading} onRetry={poolsQ.reload} value={all ? String(all.length) : null} />} hint={t("1.19.x objects")} />
-        <Mini label={t("Est. TVL")} value={<CardValue loading={tvlQ.loading || (quoteQ.loading && tvlUsd == null)} onRetry={retryAll} value={tvlUsd == null ? null : compactUsd(tvlUsd)} />} hint={tvlBts != null && priced != null ? t("{tvl} BTS · {n} priced pools", { tvl: compactNumber(tvlBts), n: priced }) : t("Estimate")} />
+        <Mini label={t("Est. TVL")} value={<CardValue loading={tvlQ.loading || (quoteQ.loading && tvlUsd == null)} onRetry={retryAll} value={tvlUsd == null ? null : compactUsd(tvlUsd)} />} hint={tvlBts != null && priced != null ? withCoreSymbol(t("{tvl} BTS · {n} priced pools", { tvl: compactNumber(tvlBts), n: priced })) : t("Estimate")} />
         <Mini label={t("24h Pool Exchanges")} value={<CardValue loading={volumesQ.loading} onRetry={volumesQ.reload} value={volumes ? formatCount(volumes.swaps) : null} />} hint={t("Last 24 hours, from the operation index")} />
         <Mini label={t("Share assets")} value="1.3.x" hint={t("Pool tokens are user-issued assets")} />
       </div>
@@ -185,7 +186,7 @@ export default function Pools() {
           unit={t("pools")}
         />
       </Panel>
-      <p className="mb-4 text-xs text-muted">{t("24h volume adds both directions of every pool swap in the last 24 hours.")} {t("Fee APY (7d) is fee income over the last {n} days ÷ current TVL, annualized with a simple rate, not compounded, and not net of impermanent loss. Pools without a BTS pricing route have no APY.", { n: POOL_LIST_YIELD_DAYS })}</p>
+      <p className="mb-4 text-xs text-muted">{t("24h volume adds both directions of every pool swap in the last 24 hours.")} {withCoreSymbol(t("Fee APY (7d) is fee income over the last {n} days ÷ current TVL, annualized with a simple rate, not compounded, and not net of impermanent loss. Pools without a BTS pricing route have no APY.", { n: POOL_LIST_YIELD_DAYS }))}</p>
       <Panel title={t("Recent pool operations")}>
         {recentQ.loading && !recentQ.data ? <LoadingBlock lines={3} onRetry={recentQ.reload} /> : null}
         {recentQ.error ? <div className="p-4"><ErrorBox message={recentQ.error} onRetry={recentQ.reload} /></div> : null}
@@ -233,7 +234,7 @@ function PoolRow({ pool, btsUsd, volumes, volumesPending, tvl, tvlPending, yield
       <td className={num}>{volumes ? formatCount(activity?.swaps ?? 0) : <Pending on={volumesPending} />}</td>
       <td className={num}>
         {yieldRow ? `${(yieldRow.apr * 100).toLocaleString(localeTag(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : <Pending on={yieldPending} />}
-        {yieldRow ? <div className="text-[11px] text-muted">≈ {compactNumber(yieldRow.feeBts)} BTS</div> : null}
+        {yieldRow ? <div className="text-[11px] text-muted">≈ {compactNumber(yieldRow.feeBts)} {coreSymbol()}</div> : null}
       </td>
       <td className="px-4 py-3">
         <Link to={`/asset/${assetSymbol(pool.share_asset)}`} className={linkClass}>{assetSymbol(pool.share_asset)}</Link>
