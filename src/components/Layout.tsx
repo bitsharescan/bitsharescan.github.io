@@ -491,7 +491,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <span />
         </div>
         <NoticeBanner />
-        <div className="border-b border-line bg-canvas black:bg-black">
+        <div className="border-b border-line bg-page">
           <div className="shell flex items-center justify-between gap-x-3 gap-y-1 py-1 text-xs text-muted max-md:min-h-9 md:flex-wrap">
             <span className="inline-flex min-w-0 items-center gap-2">
               <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
@@ -659,11 +659,11 @@ export function Layout({ children }: { children: ReactNode }) {
         <main id="main-content" tabIndex={-1} className="shell w-full flex-1 py-3 outline-none">
           {children}
         </main>
-        <footer className="site-footer mt-8 text-sm text-[#c5d0dc]">
+        <footer className="site-footer mt-8 text-sm">
           <div className="shell grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <div className="text-base font-semibold text-white">BitSharesScan</div>
-              <p className="footer-muted mt-2 text-[#9aabbd]">
+              <div className="footer-brand text-base font-semibold">BitSharesScan</div>
+              <p className="footer-muted mt-2">
                 {t("A static BitShares explorer. Blocks, accounts, and markets come from the public node. Operation history, charts, and holders come from Elasticsearch.")}
               </p>
             </div>
@@ -713,22 +713,22 @@ export function Layout({ children }: { children: ReactNode }) {
               <FooterLink to="/network">{t("Parameters & fees")}</FooterLink>
             </FooterCol>
             <FooterCol title={t("Data sources")}>
-              <a className="hover:text-white" href="https://api.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://api.bitshares.dev" target="_blank" rel="noreferrer">
                 api.bitshares.dev
               </a>
-              <a className="hover:text-white" href="https://es.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://es.bitshares.dev" target="_blank" rel="noreferrer">
                 es.bitshares.dev
               </a>
-              <a className="hover:text-white" href="https://kibana.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://kibana.bitshares.dev" target="_blank" rel="noreferrer">
                 kibana.bitshares.dev
               </a>
-              <a className="hover:text-white" href="https://docs.bitshares.dev" target="_blank" rel="noreferrer">
+              <a className="footer-link" href="https://docs.bitshares.dev" target="_blank" rel="noreferrer">
                 {t("BitShares docs")}
               </a>
             </FooterCol>
           </div>
-          <div className="footer-rule border-t border-white/10">
-            <div className="footer-muted shell flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-[#8ea0b3]">
+          <div className="footer-rule border-t">
+            <div className="footer-muted shell flex flex-wrap items-center justify-between gap-2 py-4 text-xs">
               <span>{t("BitSharesScan reads public chain data. It does not broadcast transactions.")}</span>
               <span>{t("Press / to search")}</span>
             </div>
@@ -798,7 +798,7 @@ function TimeModeButton() {
 function FooterCol({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="font-semibold text-white">{title}</div>
+      <div className="footer-heading font-semibold">{title}</div>
       {children}
     </div>
   )
@@ -806,7 +806,7 @@ function FooterCol({ title, children }: { title: string; children: ReactNode }) 
 
 function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <NavLink to={to} className="hover:text-white" onMouseEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)}>
+    <NavLink to={to} className="footer-link" onMouseEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)}>
       {children}
     </NavLink>
   )

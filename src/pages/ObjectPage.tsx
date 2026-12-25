@@ -69,7 +69,7 @@ export default function ObjectPage() {
       ) : null}
       {value && typeof value === "object" ? (
         <Tabs value={tab} onValueChange={(next) => setTab(next as (typeof OBJECT_TABS)[number])}>
-          <TabsList className="mb-4 flex-wrap gap-1.5 rounded-xl border border-line bg-card px-3 py-3">
+          <TabsList className="mb-4 flex-wrap gap-1.5 px-0 py-1">
             <TabsTrigger value="overview" className={RAW_TAB_PILL}>{t("Overview")}</TabsTrigger>
             <TabsTrigger value="raw" className={RAW_TAB_PILL}>{t("Raw / JSON")}</TabsTrigger>
           </TabsList>

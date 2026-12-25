@@ -12,7 +12,7 @@ export function HeroAd({ creative = heroAd }: { creative?: AdCreative }) {
 
   if (!image && !html) {
     return (
-      <div className={`${frame} flex items-center justify-center border border-dashed border-[#c5d0dc] bg-card/50 px-3 text-center text-xs text-muted dim:border-[#46556c] dim:bg-card/30 black:border-[#2f3336] black:bg-black`}>
+      <div className={`${frame} flex items-center justify-center border border-dashed border-line bg-card/50 px-3 text-center text-xs text-muted dim:bg-card/30 black:bg-canvas`}>
         {t("Advertise here")}
       </div>
     )

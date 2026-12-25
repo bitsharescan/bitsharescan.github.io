@@ -8,51 +8,103 @@
   --font-sans: "Inter", "Noto Sans Arabic", "Vazirmatn", "Segoe UI", "Tahoma", "Geeza Pro", ui-sans-serif, system-ui, sans-serif;
   --color-link: #0784c3;
   --color-link-dark: #066a9c;
-  --color-ink: #08131f;
+  --color-ink: #212529;
   --color-muted: #6c757d;
-  --color-line: #e7eaf3;
+  --color-line: #e9ecef;
   --color-canvas: #f8f9fa;
   --color-card: #ffffff;
   --color-page: #ffffff;
   --color-tint: #e8f4fb;
   --color-chip: #eef6fb;
-  --color-row: #f8fbff;
+  --color-row: #f8f9fa;
   --color-success: #00a186;
-  --color-danger: #d32f2f;
+  --color-danger: #dc3545;
+}
+
+/* Theme tokens follow Etherscan's Light / Dim / Dark palettes. The "black" key is kept so saved
+   bitscan.theme values keep working; it renders Etherscan's Dark palette. */
+:root {
+  --bx-primary: #0784c3;
+  --bx-primary-hover: #066a9c;
+  --bx-grad-from: #fafbfd;
+  --bx-grad-to: rgba(246, 247, 248, 0);
+  --bx-card-shadow: 0 0.5rem 1.2rem rgba(189, 197, 209, 0.2);
+  --bx-surface: #f8f9fa;
+  --bx-pill-bg: #e9ecef;
+  --bx-pill-hover: #dee2e6;
+  --bx-pill-text: #081d35;
+  --bx-footer-bg: #f8f9fa;
+  --bx-footer-text: #212529;
+  --bx-footer-muted: #6c757d;
+  --bx-footer-link: #081d35;
+  --bx-footer-link-hover: #0784c3;
+  --bx-footer-line: #e9ecef;
+  --bx-scroll-thumb: #d5dde8;
+  --bx-divider: rgba(233, 236, 239, 0.75);
 }
 
 [data-theme="dim"] {
   color-scheme: dark;
-  --color-link: #4da2ff;
-  --color-link-dark: #8ec4ff;
-  --color-ink: #e7ecf3;
-  --color-muted: #8b98a9;
-  --color-line: #2c3340;
-  --color-canvas: #121a26;
-  --color-card: #1a2230;
-  --color-page: #0e141d;
-  --color-tint: #1c3148;
-  --color-chip: #1b3044;
-  --color-row: #212b3b;
-  --color-success: #3dccb4;
-  --color-danger: #ff6b6b;
+  --color-link: #0784c3;
+  --color-link-dark: #066a9c;
+  --color-ink: #e3e9f1;
+  --color-muted: #93a3b8;
+  --color-line: #273343;
+  --color-canvas: #162138;
+  --color-card: #111a2e;
+  --color-page: #111a2e;
+  --color-tint: #162138;
+  --color-chip: #1b2a45;
+  --color-row: #162138;
+  --color-success: #00a186;
+  --color-danger: #ea868f;
+  --bx-grad-from: #162138;
+  --bx-grad-to: rgba(255, 255, 255, 0);
+  --bx-card-shadow: 0 0.5rem 1.2rem rgba(82, 85, 92, 0.15);
+  --bx-surface: #162138;
+  --bx-pill-bg: #273343;
+  --bx-pill-hover: #47566a;
+  --bx-pill-text: #cbd5e1;
+  --bx-footer-bg: #162138;
+  --bx-footer-text: #e3e9f1;
+  --bx-footer-muted: #93a3b8;
+  --bx-footer-link: #e3e9f1;
+  --bx-footer-link-hover: #0784c3;
+  --bx-footer-line: #273343;
+  --bx-scroll-thumb: #3a4759;
+  --bx-divider: rgba(39, 51, 67, 0.75);
 }
 
 [data-theme="black"] {
   color-scheme: dark;
-  --color-link: #1d9bf0;
-  --color-link-dark: #8ecdf8;
-  --color-ink: #e7e9ea;
-  --color-muted: #71767b;
-  --color-line: #2f3336;
-  --color-canvas: #16181c;
-  --color-card: #000000;
-  --color-page: #000000;
-  --color-tint: #16181c;
-  --color-chip: #16181c;
-  --color-row: #16181c;
-  --color-success: #00ba7c;
-  --color-danger: #f4212e;
+  --color-link: #6ab5db;
+  --color-link-dark: #9ccee7;
+  --color-ink: #f5f5f5;
+  --color-muted: #bbbbbb;
+  --color-line: #222222;
+  --color-canvas: #151515;
+  --color-card: #111111;
+  --color-page: #111111;
+  --color-tint: #181818;
+  --color-chip: #1c1c1c;
+  --color-row: #151515;
+  --color-success: #00a186;
+  --color-danger: #ea868f;
+  --bx-grad-from: #181818;
+  --bx-grad-to: rgba(255, 255, 255, 0);
+  --bx-card-shadow: 0 0.5rem 1.2rem rgba(82, 85, 92, 0.15);
+  --bx-surface: #151515;
+  --bx-pill-bg: #222222;
+  --bx-pill-hover: #333333;
+  --bx-pill-text: #cccccc;
+  --bx-footer-bg: #151515;
+  --bx-footer-text: #f5f5f5;
+  --bx-footer-muted: #bbbbbb;
+  --bx-footer-link: #f5f5f5;
+  --bx-footer-link-hover: #0784c3;
+  --bx-footer-line: #222222;
+  --bx-scroll-thumb: #333333;
+  --bx-divider: rgba(34, 34, 34, 0.75);
 }
 
 html {
@@ -92,7 +144,9 @@ html:lang(bn) {
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--color-page);
+  background-color: var(--color-page);
+  background-image: linear-gradient(var(--bx-grad-from) 0, var(--bx-grad-to) 85rem);
+  background-repeat: no-repeat;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -132,40 +186,94 @@ code,
 }
 
 .hero-band {
-  background: linear-gradient(180deg, #f3f8fc 0%, var(--color-card) 78%);
-}
-
-[data-theme="dim"] .hero-band {
-  background: linear-gradient(180deg, #152033 0%, var(--color-card) 78%);
-}
-
-[data-theme="black"] .hero-band {
-  background: #000000;
+  background: linear-gradient(180deg, var(--bx-grad-from) 0%, var(--color-card) 78%);
+  box-shadow: var(--bx-card-shadow);
 }
 
 .site-footer {
-  background: #1a2332;
+  background: var(--bx-footer-bg);
+  color: var(--bx-footer-text);
+  border-top: 1px solid var(--bx-footer-line);
 }
 
-[data-theme="dim"] .site-footer {
-  background: #070b11;
+.site-footer .footer-brand,
+.site-footer .footer-heading {
+  color: var(--bx-footer-text);
 }
 
-[data-theme="black"] .site-footer {
-  background: #000000;
-  color: #e7e9ea;
+.site-footer .footer-muted {
+  color: var(--bx-footer-muted);
 }
 
-[data-theme="black"] .site-footer .footer-muted {
-  color: #71767b;
+.site-footer .footer-link {
+  color: var(--bx-footer-link);
 }
 
-[data-theme="black"] .site-footer .footer-rule {
-  border-color: #2f3336;
+.site-footer .footer-link:hover,
+.site-footer .footer-link:focus-visible {
+  color: var(--bx-footer-link-hover);
 }
 
+.site-footer .footer-rule {
+  border-color: var(--bx-footer-line);
+}
+
+/* Etherscan cards: 1px theme border plus a soft shadow. */
+.rounded-xl.border.border-line,
+.rounded-xl.border.bg-card {
+  box-shadow: var(--bx-card-shadow);
+}
+
+/* Sticky header: Etherscan's faint navbar shadow under the bottom border. */
+header.sticky {
+  box-shadow: 0 5px 10px rgba(151, 164, 175, 0.05);
+}
+
+/* Pill tabs: active is Etherscan primary blue with white text in every theme; inactive is a subtle pill. */
+[role="tab"].rounded-lg {
+  background-color: var(--bx-pill-bg);
+  color: var(--bx-pill-text);
+}
+[role="tab"].rounded-lg:hover {
+  background-color: var(--bx-pill-hover);
+  color: var(--bx-pill-text);
+}
+[role="tab"].rounded-lg[data-state="active"],
+[role="tab"].rounded-lg[data-state="active"]:hover {
+  background-color: var(--bx-primary);
+  color: #ffffff;
+}
+button.rounded-lg.bg-link.text-white {
+  background-color: var(--bx-primary);
+  color: #ffffff;
+}
+
+/* Detail rows (key/value lists) have no rules between them on Etherscan. */
+dl.divide-y > :not(:last-child) {
+  border-bottom-width: 0;
+}
+
+/* Softer rules elsewhere, like Etherscan's hr at 75% opacity. */
+.divide-line > :not(:last-child) {
+  border-color: var(--bx-divider);
+}
+
+/* Success / status badges: translucent green with a matching hairline border. */
+.bg-emerald-50 {
+  background-color: rgba(0, 161, 134, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(0, 161, 134, 0.25);
+  color: #00a186;
+}
 .dark .bg-emerald-50 {
-  background-color: rgb(6 78 59 / 0.35);
+  background-color: rgba(0, 161, 134, 0.1);
+  color: #00a186;
+}
+
+/* Neutral chips. */
+.bg-slate-100 {
+  background-color: rgba(173, 181, 189, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(173, 181, 189, 0.25);
+  color: var(--color-ink);
 }
 
 .dark .bg-amber-50,
@@ -217,23 +325,8 @@ code,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d5dde8;
+  background: var(--bx-scroll-thumb);
   border-radius: 999px;
-}
-
-[data-theme="dim"] ::-webkit-scrollbar-thumb {
-  background: #3a4556;
-}
-
-[data-theme="black"] input,
-[data-theme="black"] select,
-[data-theme="black"] textarea {
-  background-color: #000000;
-  border-color: #2f3336;
-}
-
-[data-theme="black"] ::-webkit-scrollbar-thumb {
-  background: #2f3336;
 }
 
 /* Wider page search so the placeholder is not cut mid-word; ellipsis when it still does not fit. */
@@ -474,4 +567,16 @@ html {
   .bx-tablewrap {
     scroll-margin-bottom: 96px;
   }
+}
+
+/* Dark theme links are Etherscan's light blue (#6ab5db); solid primary fills keep #0784c3 so white labels stay legible. */
+[data-theme="black"] .bg-link {
+  background-color: var(--bx-primary);
+}
+[data-theme="black"] .hover\:bg-link:hover,
+[data-theme="black"] .hover\:bg-link-dark:hover {
+  background-color: var(--bx-primary-hover);
+}
+[data-theme="black"] .bg-link-dark {
+  background-color: var(--bx-primary-hover);
 }
