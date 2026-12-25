@@ -52,9 +52,12 @@ export const CHARTS: ChartDef[] = [
   { id: "daily-ops", category: "Blockchain Data", title: "Daily operations", description: "Unique operations per day, counted once even when several accounts are touched.", unit: "operations", digits: 0 },
   { id: "ops-by-type", category: "Blockchain Data", title: "Operations by type", description: "Daily unique counts for transfers, limit orders, fills, pool exchanges, and accepted credit offers.", unit: "operations", digits: 0 },
   { id: "blocks-per-day", category: "Blockchain Data", title: "Blocks per day", description: "Distinct block numbers seen in the operation index each day.", unit: "blocks", digits: 0 },
+  { id: "block-utilization", category: "Blockchain Data", title: "Daily non-empty block share", description: "Share of each day's blocks containing at least one operation (distinct blocks in the operation index divided by the 28,800 theoretical 3-second blocks per UTC day, capped at 100%).", unit: "%", digits: 2 },
   { id: "ops-per-block", category: "Blockchain Data", title: "Average operations per block", description: "Unique operations divided by distinct blocks that day.", unit: "operations", digits: 2 },
   { id: "active-accounts", category: "Network", title: "Daily active accounts", description: "Accounts that appear in at least one operation that day.", unit: "accounts", digits: 0 },
   { id: "new-accounts", category: "Network", title: "Daily new accounts", description: "Account create operations per day.", unit: "accounts", digits: 0 },
+  { id: "daily-ltm-upgrades", category: "Network", title: "Daily LTM upgrades", description: "Daily unique account upgrades to Lifetime Member (op 8, upgrade_to_lifetime_member = true).", unit: "accounts", digits: 0 },
+  { id: "daily-locking-tickets", category: "Network", title: "Daily locking tickets", description: "Daily unique locking ticket creations (op 57) and target updates (op 58), plus BTS locked in new tickets.", unit: "tickets", digits: 0 },
   { id: "daily-fees", category: "Network", title: "Daily BTS fees", description: "BTS network fees summed once per operation, only when the indexed account is the fee payer. Virtual operations such as fill market fees are excluded. The All range is monthly.", unit: "BTS", digits: 2 },
   { id: "bts-supply", category: "Network", title: "BTS supply and reserve", description: "Current BTS supply and the reserve pool (maximum supply minus current supply), from the chain's hourly budget records (2.13.x). Each day shows the last record of that day, UTC.", unit: "BTS", digits: 0 },
   { id: "bts-budget", category: "Network", title: "Daily budget and supply change", description: "Daily sums of the chain's hourly budget records (2.13.x): witness budget, worker budget, fees returned to the reserve, and the net supply change (witness and worker budgets minus returned fees, unused witness budget, and leftover worker funds).", unit: "BTS", digits: 2 },
@@ -62,11 +65,17 @@ export const CHARTS: ChartDef[] = [
   { id: "transfers", category: "Market Data", title: "Daily transfers", description: "Unique transfer operations per day.", unit: "transfers", digits: 0 },
   { id: "transfer-volume", category: "Market Data", title: "Daily BTS transfer volume", description: "Sum of transfer amounts denominated in BTS, counted once per operation.", unit: "BTS", digits: 0 },
   { id: "fills", category: "Market Data", title: "Daily DEX fills", description: "Unique fill-order operations per day.", unit: "fills", digits: 0 },
+  { id: "dex-order-flow", category: "Market Data", title: "Daily DEX order flow", description: "Daily unique limit orders created (op 1), user-initiated cancellations (op 2, excluding virtual expirations), and matched DEX trades (op 4, maker side only so each trade counts once).", unit: "operations", digits: 0 },
   { id: "bts-price", category: "Market Data", title: "BTS price", description: "Daily BTS price in USD from a CoinMarketCap snapshot, covering the full daily record since July 2014. The current price is also from CoinMarketCap, as of the snapshot update. CoinGecko or the on-chain DEX is used only if the snapshot is unavailable.", unit: "USD", digits: 5 },
   { id: "flash-loans", category: "DeFi", title: "Daily flash loans / BTS borrowed", description: "Flash loans per day: SameT borrow operations (op 67), each repaid with a SameT repay operation (op 68) in the same transaction. Counted once per operation, for the borrower. The second series is the BTS borrowed; other assets appear in the breakdown below. All covers the full history in the operation index.", unit: "amount", digits: 0 },
   { id: "flash-loan-fees", category: "DeFi", title: "Daily flash loan fees", description: "Fees that flash loan borrowers paid to SameT funds: the fund fee on each repay operation (op 68), in BTS, counted once per operation. Network fees and the borrower's trading profit are not included. All covers the full history in the operation index.", unit: "amount", digits: 2 },
   { id: "pool-exchanges", category: "DeFi", title: "Daily pool exchanges", description: "Unique liquidity-pool exchange operations per day.", unit: "exchanges", digits: 0 },
   { id: "credit-deals", category: "DeFi", title: "Daily credit offers accepted", description: "Unique credit-offer accept operations per day. That is when a new credit deal opens.", unit: "deals", digits: 0 },
+  { id: "pool-volume-fees", category: "DeFi", title: "Daily pool volume / LP fees (BTS)", description: "Daily BTS volume traded through liquidity pools (BTS sold plus BTS received on op 63, BTS-pair pools only) and estimated LP taker fees collected in BTS on BTS-receiving swaps using each pool's current taker fee rate. Non-BTS legs and fees in other assets are excluded.", unit: "BTS", digits: 0 },
+  { id: "pool-liquidity-flow", category: "DeFi", title: "Daily pool liquidity flow", description: "Daily unique liquidity pool deposits (op 61) vs withdrawals (op 62).", unit: "operations", digits: 0 },
+  { id: "daily-settlements", category: "DeFi", title: "Daily force settlements", description: "Daily unique force settlements initiated (op 17), settlement fills executed (op 4 on 1.4.x orders), and expired or canceled settlements (op 42).", unit: "operations", digits: 0 },
+  { id: "daily-margin-updates", category: "DeFi", title: "Daily margin position updates", description: "Daily unique call order update operations (op 3): adding collateral, borrowing debt, or closing margin positions.", unit: "operations", digits: 0 },
+  { id: "credit-repayments", category: "DeFi", title: "Daily credit repayments & expirations", description: "Daily unique credit deal repayments (op 73) vs expired unpaid deals (op 74).", unit: "deals", digits: 0 },
   { id: "op-type-share", category: "Blockchain Data", title: "Operation type share", description: "Share of unique operations by type. All uses the past year.", unit: "operations", digits: 0, view: "share" },
   { id: "ops-heatmap", category: "Blockchain Data", title: "Operations by hour", description: "Unique operations per hour over the last 7 days, UTC.", unit: "operations", digits: 0, view: "heatmap" },
   { id: "top-accounts", category: "Network", title: "Top accounts by operations", description: "Accounts that appear in the most operations.", unit: "operations", digits: 0, view: "rank" },
@@ -76,6 +85,7 @@ export const CHARTS: ChartDef[] = [
   { id: "top-assets", category: "Market Data", title: "Top assets transferred", description: "Transfer amounts by asset, counted once for the fee payer. All uses the past year.", unit: "amount", digits: 2, view: "rank" },
   { id: "fills-by-pair", category: "Market Data", title: "Fills by market", description: "Unique maker fill operations by market. Each trade is counted once (maker side only), and A/B is merged with B/A. All uses the past year.", unit: "fills", digits: 0, view: "rank" },
   { id: "defi-activity", category: "DeFi", title: "Pool and credit activity", description: "Liquidity pool, credit, and SameT operations. All uses the past year.", unit: "operations", digits: 0, view: "rank" },
+  { id: "top-pools", category: "DeFi", title: "Top liquidity pools", description: "Most active liquidity pools by unique exchange operations (op 63). All uses the past year.", unit: "operations", digits: 0, view: "rank" },
 ]
 
 export const CATEGORIES: ChartCategory[] = ["Blockchain Data", "Market Data", "Network", "DeFi"]
@@ -103,6 +113,7 @@ const PAYER = {
 // fill_order is always virtual. Older monthly indexes often omit is_virtual, so a
 // term filter on true would drop 2020–2023 margin-call fees. Exclude only explicit false.
 const NOT_REAL = { bool: { must_not: [{ term: { "operation_history.is_virtual": false } }] } }
+const NOT_VIRTUAL = { bool: { must_not: [{ term: { "operation_history.is_virtual": true } }] } }
 
 const MARGIN_CALL = [
   { term: { operation_type: 4 } },
@@ -133,6 +144,9 @@ type DayBucket = {
   bts?: { metric?: { value?: number } }
   kinds?: { buckets?: Record<string, { ops?: { value?: number } }> }
   types?: { buckets?: Array<{ key?: string | number; fee?: { value?: number } }> }
+  sell_bts?: { metric?: { value?: number } }
+  recv_bts?: { metric?: { value?: number }; by_pool?: { buckets?: Array<{ key?: string; metric?: { value?: number } }> } }
+  bts_locked?: { metric?: { value?: number } }
 }
 
 const memory = new Map<string, ChartData>()
@@ -690,6 +704,44 @@ async function loadRank(id: string, range: RangeId): Promise<ChartData> {
       rows: (data.rows?.buckets ?? []).map((bucket) => ({ key: String(bucket.key), label: typeLabel(Number(bucket.key)), value: bucket.ops?.value ?? 0 })),
     }
   }
+  if (id === "top-pools") {
+    const data = await termAgg(range, [{ term: { operation_type: 63 } }], {
+      rows: {
+        terms: { field: "operation_history.op_object.pool.keyword", size: 12 },
+        aggs: { ops: { cardinality: { field: "operation_id_num" } } },
+      },
+    })
+    const top = (data.rows?.buckets ?? [])
+      .map((bucket) => ({ key: String(bucket.key), value: bucket.ops?.value ?? bucket.doc_count ?? 0 }))
+      .filter((row) => row.key && row.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 8)
+    const poolIds = top.map((row) => row.key)
+    const poolMap = new Map<string, { asset_a?: string; asset_b?: string }>()
+    if (poolIds.length) {
+      try {
+        const objects = await db<Array<{ id?: string; asset_a?: string; asset_b?: string } | null>>("get_objects", [poolIds])
+        const assetIds: string[] = []
+        for (const obj of objects ?? []) {
+          if (!obj?.id) continue
+          poolMap.set(obj.id, obj)
+          if (obj.asset_a) assetIds.push(obj.asset_a)
+          if (obj.asset_b) assetIds.push(obj.asset_b)
+        }
+        if (assetIds.length) await resolveAssets(assetIds)
+      } catch {
+        /* fallback to pool id labels */
+      }
+    }
+    return {
+      ...empty,
+      rows: top.map((row) => {
+        const pool = poolMap.get(row.key)
+        const pair = pool?.asset_a && pool?.asset_b ? assetSymbol(pool.asset_a) + "/" + assetSymbol(pool.asset_b) + " (" + row.key + ")" : row.key
+        return { key: row.key, label: pair, value: row.value }
+      }),
+    }
+  }
   throw new Error("Unknown chart")
 }
 
@@ -775,9 +827,12 @@ async function loadRaw(id: string, range: RangeId): Promise<ChartData> {
   }
   if (!networkHasEs()) throw new Error("This network has no public operation index. Blocks and accounts still load from the node.")
   if (chartById(id)?.view && chartById(id)?.view !== "line") return loadRank(id, range)
-  if (id === "daily-ops" || id === "blocks-per-day" || id === "ops-per-block") {
+  if (id === "daily-ops" || id === "blocks-per-day" || id === "ops-per-block" || id === "block-utilization") {
     const buckets = await loadChainBuckets(range)
     if (id === "blocks-per-day") return finish(range, pointsFrom(buckets, (bucket) => bucket.blocks?.value ?? 0))
+    if (id === "block-utilization") {
+      return finish(range, pointsFrom(buckets, (bucket) => Math.min(100, ((bucket.blocks?.value ?? 0) / 28800) * 100)))
+    }
     if (id === "ops-per-block") {
       return finish(range, pointsFrom(buckets, (bucket) => {
         const blocks = bucket.blocks?.value ?? 0
@@ -822,6 +877,208 @@ async function loadRaw(id: string, range: RangeId): Promise<ChartData> {
   }
   if (id === "credit-deals") {
     const buckets = await histogram(range, [{ term: { operation_type: 72 } }], { ops: { cardinality: { field: "operation_id_num", ...card } } })
+    return finish(range, pointsFrom(buckets, (bucket) => bucket.ops?.value ?? 0))
+  }
+  if (id === "dex-order-flow") {
+    const buckets = await histogram(range, [{ terms: { operation_type: [1, 2, 4] } }], {
+      kinds: {
+        filters: {
+          filters: {
+            create: { term: { operation_type: 1 } },
+            cancel: { bool: { filter: [{ term: { operation_type: 2 } }, NOT_VIRTUAL] } },
+            fill: { bool: { filter: [{ term: { operation_type: 4 } }, { term: { "operation_history.op_object.is_maker": true } }] } },
+          },
+        },
+        aggs: { ops: { cardinality: { field: "operation_id_num", ...card } } },
+      },
+    })
+    const created = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.create?.ops?.value ?? 0)
+    const canceled = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.cancel?.ops?.value ?? 0)
+    const filled = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.fill?.ops?.value ?? 0)
+    const series: LineSeries[] = [
+      { id: "create", label: "Orders created", points: created },
+      { id: "cancel", label: "Orders canceled", points: canceled },
+      { id: "fill", label: "Matched fills", points: filled },
+    ]
+    return finish(range, created, series)
+  }
+  if (id === "pool-liquidity-flow") {
+    const buckets = await histogram(range, [{ terms: { operation_type: [61, 62] } }], {
+      kinds: {
+        filters: {
+          filters: {
+            deposit: { term: { operation_type: 61 } },
+            withdraw: { term: { operation_type: 62 } },
+          },
+        },
+        aggs: { ops: { cardinality: { field: "operation_id_num", ...card } } },
+      },
+    })
+    const deposits = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.deposit?.ops?.value ?? 0)
+    const withdrawals = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.withdraw?.ops?.value ?? 0)
+    const series: LineSeries[] = [
+      { id: "deposit", label: "Deposits", points: deposits },
+      { id: "withdraw", label: "Withdrawals", points: withdrawals },
+    ]
+    return finish(range, deposits, series)
+  }
+  if (id === "pool-volume-fees") {
+    const buckets = await histogram(range, [PAYER, { term: { operation_type: 63 } }, NOT_VIRTUAL], {
+      sell_bts: {
+        filter: { term: { "operation_history.op_object.amount_to_sell.asset_id.keyword": "1.3.0" } },
+        aggs: { metric: { sum: { field: "operation_history.op_object.amount_to_sell.amount" } } },
+      },
+      recv_bts: {
+        filter: { term: { "operation_history.operation_result_object.data_object.received.asset_id.keyword": "1.3.0" } },
+        aggs: {
+          metric: { sum: { field: "operation_history.operation_result_object.data_object.received.amount" } },
+          by_pool: {
+            terms: { field: "operation_history.op_object.pool.keyword", size: 80 },
+            aggs: { metric: { sum: { field: "operation_history.operation_result_object.data_object.received.amount" } } },
+          },
+        },
+      },
+    })
+    const poolIds = new Set<string>()
+    for (const bucket of buckets) {
+      for (const p of bucket.recv_bts?.by_pool?.buckets ?? []) {
+        if (p.key) poolIds.add(p.key)
+      }
+    }
+    const feeRateByPool = new Map<string, number>()
+    const idList = [...poolIds]
+    for (let i = 0; i < idList.length; i += 100) {
+      const chunk = idList.slice(i, i + 100)
+      try {
+        const objects = await db<Array<{ id?: string; taker_fee_percent?: number } | null>>("get_objects", [chunk])
+        for (const obj of objects ?? []) {
+          if (obj?.id && typeof obj.taker_fee_percent === "number") {
+            feeRateByPool.set(obj.id, obj.taker_fee_percent)
+          }
+        }
+      } catch {
+        /* ignore RPC failures for fee estimation */
+      }
+    }
+    const volumePoints = pointsFrom(buckets, (bucket) => ((bucket.sell_bts?.metric?.value ?? 0) + (bucket.recv_bts?.metric?.value ?? 0)) / 1e5)
+    const feePoints = pointsFrom(buckets, (bucket) => {
+      let totalFee = 0
+      for (const p of bucket.recv_bts?.by_pool?.buckets ?? []) {
+        const rate = p.key ? (feeRateByPool.get(p.key) ?? 0) : 0
+        if (rate > 0 && rate < 10000) {
+          totalFee += ((p.metric?.value ?? 0) / 1e5) * (rate / (10000 - rate))
+        }
+      }
+      return totalFee
+    })
+    const series: LineSeries[] = [
+      { id: "volume", label: "BTS pool volume", points: volumePoints, unit: "BTS", digits: 0, axis: "left" },
+      { id: "fees", label: "LP taker fees (BTS)", points: feePoints, unit: "BTS", digits: 2, axis: "right" },
+    ]
+    return finish(range, volumePoints, series)
+  }
+  if (id === "daily-settlements") {
+    const buckets = await histogram(
+      range,
+      [
+        {
+          bool: {
+            should: [
+              { term: { operation_type: 17 } },
+              { term: { operation_type: 42 } },
+              { bool: { filter: [{ term: { operation_type: 4 } }, { prefix: { "operation_history.op_object.order_id.keyword": "1.4." } }] } },
+            ],
+            minimum_should_match: 1,
+          },
+        },
+      ],
+      {
+        kinds: {
+          filters: {
+            filters: {
+              initiated: { term: { operation_type: 17 } },
+              filled: { bool: { filter: [{ term: { operation_type: 4 } }, { prefix: { "operation_history.op_object.order_id.keyword": "1.4." } }] } },
+              canceled: { term: { operation_type: 42 } },
+            },
+          },
+          aggs: { ops: { cardinality: { field: "operation_id_num", ...card } } },
+        },
+      },
+    )
+    const initiated = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.initiated?.ops?.value ?? 0)
+    const filled = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.filled?.ops?.value ?? 0)
+    const canceled = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.canceled?.ops?.value ?? 0)
+    const series: LineSeries[] = [
+      { id: "initiated", label: "Initiated", points: initiated },
+      { id: "filled", label: "Settlement fills", points: filled },
+      { id: "canceled", label: "Canceled / expired", points: canceled },
+    ]
+    return finish(range, initiated, series)
+  }
+  if (id === "daily-margin-updates") {
+    const buckets = await histogram(range, [{ term: { operation_type: 3 } }], { ops: { cardinality: { field: "operation_id_num", ...card } } })
+    return finish(range, pointsFrom(buckets, (bucket) => bucket.ops?.value ?? 0))
+  }
+  if (id === "credit-repayments") {
+    const buckets = await histogram(range, [{ terms: { operation_type: [73, 74] } }], {
+      kinds: {
+        filters: {
+          filters: {
+            repaid: { term: { operation_type: 73 } },
+            expired: { term: { operation_type: 74 } },
+          },
+        },
+        aggs: { ops: { cardinality: { field: "operation_id_num", ...card } } },
+      },
+    })
+    const repaid = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.repaid?.ops?.value ?? 0)
+    const expired = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.expired?.ops?.value ?? 0)
+    const series: LineSeries[] = [
+      { id: "repaid", label: "Repayments", points: repaid },
+      { id: "expired", label: "Expired (unpaid)", points: expired },
+    ]
+    return finish(range, repaid, series)
+  }
+  if (id === "daily-locking-tickets") {
+    const buckets = await histogram(range, [{ terms: { operation_type: [57, 58] } }], {
+      kinds: {
+        filters: {
+          filters: {
+            create: { term: { operation_type: 57 } },
+            update: { term: { operation_type: 58 } },
+          },
+        },
+        aggs: { ops: { cardinality: { field: "operation_id_num", ...card } } },
+      },
+      bts_locked: {
+        filter: {
+          bool: {
+            filter: [
+              PAYER,
+              { term: { operation_type: 57 } },
+              { term: { "operation_history.op_object.amount_.asset_id.keyword": "1.3.0" } },
+            ],
+          },
+        },
+        aggs: { metric: { sum: { field: "operation_history.op_object.amount_.amount" } } },
+      },
+    })
+    const created = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.create?.ops?.value ?? 0)
+    const updated = pointsFrom(buckets, (bucket) => bucket.kinds?.buckets?.update?.ops?.value ?? 0)
+    const locked = pointsFrom(buckets, (bucket) => (bucket.bts_locked?.metric?.value ?? 0) / 1e5)
+    const series: LineSeries[] = [
+      { id: "create", label: "Tickets created", points: created, digits: 0, axis: "left" },
+      { id: "update", label: "Tickets updated", points: updated, digits: 0, axis: "left" },
+      { id: "bts", label: "BTS locked", points: locked, unit: "BTS", digits: 0, axis: "right" },
+    ]
+    return finish(range, created, series)
+  }
+  if (id === "daily-ltm-upgrades") {
+    const buckets = await histogram(
+      range,
+      [{ term: { operation_type: 8 } }, { term: { "operation_history.op_object.upgrade_to_lifetime_member": true } }],
+      { ops: { cardinality: { field: "operation_id_num", ...card } } },
+    )
     return finish(range, pointsFrom(buckets, (bucket) => bucket.ops?.value ?? 0))
   }
   if (id === "bts-supply" || id === "bts-budget") return loadBudget(id, range)

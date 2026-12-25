@@ -291,6 +291,7 @@ function RankView({ chartId, view, rows, grid, digits, unit }: { chartId: string
 
 function rowLink(chartId: string, row: RankRow, t: (text: string) => string) {
   if (chartId === "top-accounts" || chartId === "registrars") return <AccountLink id={row.label} />
+  if (chartId === "top-pools") return <Link to={"/pool/" + row.key} className="text-link">{row.label}</Link>
   if (chartId === "top-assets" || chartId === "daily-margin-call-fees" || chartId === "flash-loans" || chartId === "flash-loan-fees") return <Link to={`/asset/${row.label}`} className="text-link">{row.label}</Link>
   return t(row.label)
 }
