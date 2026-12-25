@@ -165,13 +165,13 @@ export default function TxDetail() {
     ? [t("Estimate at the current BTS price"), priceHint(data.quote, t) || data.quote.source].filter(Boolean).join(" · ")
     : t("Estimate at the current BTS price")
 
-  // The "Transaction Action" row. Transfer transactions show it at the top of the overview card;
-  // every other transaction keeps it in the middle section, under the fee payer.
+  // The "Transaction Action" row. Transfer transactions show it in its own card above the overview card,
+  // like Etherscan's action summary; every other transaction keeps it in the middle section, under the fee payer.
   const actionRow = data ? (
     <div
       className={`grid gap-1 px-4 py-3 sm:grid-cols-[220px_1fr] sm:items-start sm:gap-4${allTransfers ? "" : " border-t border-line"}`}
       data-tx-actions-inline=""
-      data-tx-actions-placement={allTransfers ? "top" : "middle"}
+      data-tx-actions-placement={allTransfers ? "above" : "middle"}
     >
       <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted sm:pt-0.5">
         <span>{t("Transaction Action")}</span>
@@ -207,8 +207,11 @@ export default function TxDetail() {
             <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
           </OpScrollBox>
         ) : (
-          <div className="min-w-0 rounded-lg border border-line bg-card" data-tx-action-single="">
-            <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed />
+          <div
+            className={allTransfers ? "min-w-0" : "min-w-0 rounded-lg border border-line bg-card"}
+            data-tx-action-single=""
+          >
+            <ActionList ops={data.ops} allTransfers={allTransfers} btsUsd={btsUsd} usdHint={usdHint} boxed={!allTransfers} flush={allTransfers} />
           </div>
         )}
       </div>
@@ -261,13 +264,13 @@ export default function TxDetail() {
             </Panel>
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
+          {/* Transfer transactions lead with what moved, in a separate card above the overview card. */}
+          {allTransfers ? (
+            <Panel className="mb-1">
+              <div data-tx-section="transfer-action">{actionRow}</div>
+            </Panel>
+          ) : null}
           <Panel className="mb-4">
-            {/* Transfer transactions lead with what moved, above the transaction id. */}
-            {allTransfers ? (
-              <div className="border-b border-line" data-tx-section="transfer-action">
-                {actionRow}
-              </div>
-            ) : null}
             {/* Section 1: transaction identity and inclusion. */}
             <div data-tx-section="identity">
               <KeyValue
@@ -614,19 +617,22 @@ function ActionList({
   btsUsd,
   usdHint,
   boxed = false,
+  flush = false,
 }: {
   ops: OpView[]
   allTransfers: boolean
   btsUsd: number | null
   usdHint: string
   boxed?: boolean
+  /** Drop the row padding so the action lines up with the overview values when it sits in its own card. */
+  flush?: boolean
 }) {
   return (
     <ul className="divide-y divide-line">
       {ops.map((op, index) => (
         <li
           key={op.key}
-          className={`flex flex-wrap items-start gap-x-3 gap-y-1 text-sm ${boxed ? "px-3 py-2.5" : "px-4 py-3"}`}
+          className={`flex flex-wrap items-start gap-x-3 gap-y-1 text-sm ${flush ? "py-0.5" : boxed ? "px-3 py-2.5" : "px-4 py-3"}`}
         >
           <TypeBadge type={op.type} virtual={op.virtual} orderId={op.body.order_id} op={op} />
           <span className="min-w-0 flex-1 break-words">
