@@ -14,6 +14,19 @@ const POLL_MS = 12_000
 const MAX_ACCOUNTS = 25
 /** transfer and fill_order; a fill_order on a call order (1.8.x) is a margin call. */
 const WATCH_TYPES = new Set([0, 4])
+/** Optional governance/security operations: account_update (6), proposal_create (22), credit_deal_expired (74). */
+const SECURITY_TYPES = new Set([6, 22, 74])
+const MAX_NOTIFIED = 500
+
+/** Remember a notification key, dropping the oldest keys once the set grows past MAX_NOTIFIED. */
+function remember(notified: Set<string>, key: string) {
+  notified.add(key)
+  while (notified.size > MAX_NOTIFIED) {
+    const oldest = notified.values().next().value
+    if (oldest === undefined) break
+    notified.delete(oldest)
+  }
+}
 
 /**
  * Polls the node in use while a BitSharesScan tab is open: each watched account's newest history entries, and every
@@ -51,7 +64,8 @@ export function startAlertEngine(): () => void {
       const seen = lastSeen.get(id)
       lastSeen.set(id, Math.max(newest, seen ?? 0))
       if (seen == null) continue
-      const fresh = rows.filter((row) => opNum(row.id) > seen && WATCH_TYPES.has(row.op?.[0])).reverse()
+      const security = getAlertSettings().security
+      const fresh = rows.filter((row) => opNum(row.id) > seen && (WATCH_TYPES.has(row.op?.[0]) || (security && SECURITY_TYPES.has(row.op?.[0])))).reverse()
       if (!fresh.length) continue
       const ops = fresh.map((row, index) => ({ row, view: fromSignedOp(row.block_num ?? 0, "", "", 0, index, row.op) }))
       const accountsRef = new Set<string>()
@@ -60,7 +74,7 @@ export function startAlertEngine(): () => void {
       await Promise.all([resolveAccounts([...accountsRef, id]), resolveAssets([...assetsRef])]).catch(() => undefined)
       for (const { row, view } of ops.slice(-5)) {
         if (notified.has(row.id)) continue
-        notified.add(row.id)
+        remember(notified, row.id)
         const margin = view.type === 4 && isMarginCallOrderId(view.body.order_id)
         const title = `${margin ? "⚠ " : ""}${accountLabel(id)} · ${opLabel(view.type, view.body.order_id)}`
         showNotification(title, opSummary(view), `/op/${row.id}`, row.id)
@@ -96,7 +110,7 @@ export function startAlertEngine(): () => void {
         if (value < threshold) continue
         const key = `${num}-${trx}-${index}`
         if (notified.has(key)) continue
-        notified.add(key)
+        remember(notified, key)
         const view = fromSignedOp(num, "", "", trx, index, op)
         await resolveAccounts([String(op[1].from ?? ""), String(op[1].to ?? "")]).catch(() => undefined)
         showNotification(
@@ -120,7 +134,6 @@ export function startAlertEngine(): () => void {
     } catch {
       /* node hiccup: try again next tick */
     }
-    if (notified.size > 5000) notified.clear()
     if (!stopped) timer = window.setTimeout(tick, POLL_MS)
   }
 

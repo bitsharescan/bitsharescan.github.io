@@ -58,6 +58,15 @@ export function AlertSettingsPanel() {
             <input type="checkbox" checked={settings.watchlist} onChange={(event) => setAlertSettings({ watchlist: event.target.checked })} />
             {t("Watched accounts: transfers, order fills and margin calls")}
           </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={settings.security}
+              disabled={!settings.watchlist}
+              onChange={(event) => setAlertSettings({ security: event.target.checked })}
+            />
+            {t("Watched accounts: account permission updates, created proposals and expired credit deals")}
+          </label>
           <label className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={settings.largeTransfers} onChange={(event) => setAlertSettings({ largeTransfers: event.target.checked })} />
             {t("Any transfer worth at least")}

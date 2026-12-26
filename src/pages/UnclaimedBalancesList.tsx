@@ -1,6 +1,7 @@
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { FormatTime } from "../components/Now.tsx"
 import { Crumbs, Empty, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
+import { useMemo, useState } from "react"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { formatInt, formatRaw } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -39,12 +40,37 @@ export default function UnclaimedBalancesList() {
   const mainnet = currentNetwork() === "mainnet"
   const query = useQuery(() => (mainnet ? loadRanking() : Promise.resolve(null)), [mainnet])
   const data = query.data
-  const total = data?.rows.length ?? 0
+  const [params, setParams] = useSearchParams()
+  const queryText = (params.get("q") ?? "").trim()
+  const [draft, setDraft] = useState(queryText)
+  // Keep the original rank of each row so filtered results still show their place in the full list.
+  const matched = useMemo(() => {
+    const all = data?.rows ?? []
+    const indexed = all.map((row, index) => ({ row, rank: index + 1 }))
+    if (!queryText) return indexed
+    const needle = queryText.toLowerCase()
+    const idNeedle = needle.replace(/^1\.15\./, "")
+    const idSearch = /^\d+$/.test(idNeedle) && (needle.startsWith("1.15.") || !needle.startsWith("bts"))
+    return indexed.filter(({ row }) => {
+      if (row[1].toLowerCase().includes(needle)) return true
+      if (!idSearch) return false
+      return needle.startsWith("1.15.") ? String(row[0]) === idNeedle : String(row[0]).includes(idNeedle)
+    })
+  }, [data, queryText])
+  const total = matched.length
   const { page: requestedPage, pageSize, setPage, setPageSize } = useUrlPaging(PAGE_SIZE)
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const page = Math.min(pages, requestedPage)
   const offset = (page - 1) * pageSize
-  const rows = data ? data.rows.slice(offset, offset + pageSize) : []
+  const rows = matched.slice(offset, offset + pageSize)
+
+  function applySearch(value: string) {
+    const copy = new URLSearchParams(params)
+    if (value.trim()) copy.set("q", value.trim())
+    else copy.delete("q")
+    copy.delete("page")
+    setParams(copy, { replace: true })
+  }
 
 
   return (
@@ -67,6 +93,33 @@ export default function UnclaimedBalancesList() {
                 <span>{t("block {n}", { n: formatInt(data.headBlock) })}</span>
                 <span>{t("{n} objects", { n: formatInt(total) })}</span>
               </p>
+              <form
+                className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3"
+                role="search"
+                data-unclaimed-search=""
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  applySearch(draft)
+                }}
+              >
+                <input
+                  value={draft}
+                  onChange={(event) => {
+                    setDraft(event.target.value)
+                    applySearch(event.target.value)
+                  }}
+                  placeholder={t("Filter by owner address or 1.15.x id")}
+                  aria-label={t("Filter by owner address or 1.15.x id")}
+                  className="h-9 w-full max-w-sm rounded-lg border border-line bg-card px-2 font-mono text-sm text-ink"
+                />
+                {queryText ? (
+                  <button type="button" onClick={() => { setDraft(""); applySearch("") }} className="h-9 rounded-lg border border-line px-2 text-xs text-ink hover:text-link">
+                    {t("Clear filters")}
+                  </button>
+                ) : null}
+                {queryText ? <span className="text-xs text-muted">{t("{n} matching rows", { n: formatInt(total) })}</span> : null}
+              </form>
+              {queryText && !total ? <p className="px-4 py-8 text-center text-sm text-muted">{t("No unclaimed balance matches this filter.")}</p> : null}
               <TableScroll data-unclaimed-ranking="">
                 <table className="w-full min-w-[820px] text-start text-sm">
                   <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
@@ -79,11 +132,11 @@ export default function UnclaimedBalancesList() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {rows.map((row, index) => {
+                    {rows.map(({ row }, index) => {
                       const id = `1.15.${row[0]}`
                       return (
                         <tr key={row[0]}>
-                          <td className="px-4 py-2 text-end font-mono text-xs text-muted">{formatInt(offset + index + 1)}</td>
+                          <td className="px-4 py-2 text-end font-mono text-xs text-muted">{formatInt(rows[index]!.rank)}</td>
                           <td className="px-4 py-2"><Link to={`/object/${id}`} className={`${linkClass} font-mono text-xs`}>{id}</Link></td>
                           <td className="px-4 py-2 font-mono text-xs text-muted">{row[1]}</td>
                           <td className="px-4 py-2 text-end font-mono text-xs">{formatRaw(row[2], data.precision)}</td>

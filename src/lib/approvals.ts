@@ -434,3 +434,16 @@ export function shortKey(key: string, keep = 8): string {
 export function isVoteWeighted(id?: string) {
   return id === COMMITTEE || id === WITNESS
 }
+
+/**
+ * Nested authority tree of one account's owner or active authority, for display without any proposal approvals.
+ * Follows account_auths recursively (depth-limited, cycle-safe).
+ */
+export async function loadAuthorityTree(accountId: string, role: "active" | "owner"): Promise<AuthTree | null> {
+  if (!/^1\.2\.\d+$/.test(accountId)) return null
+  const accounts = await loadAuthorities([accountId])
+  const account = accounts.get(accountId)
+  if (!account) return null
+  const auth = role === "owner" ? account.owner : account.active
+  return buildTree(accountId, role, auth, emptyApprovals(), accounts, 0, new Set([accountId]))
+}

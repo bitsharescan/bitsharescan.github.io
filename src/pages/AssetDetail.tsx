@@ -8,7 +8,7 @@ import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.
 import { fetchAssetPage, formatCallPrice, formatCollateralRatio, globallySettled, individuallySettled, priceText, settled } from "../lib/assetPage.ts"
 import type { AssetPageData, CallRow } from "../lib/assetPage.ts"
 import { assetSymbol, flagNames, peekAsset, resolveAccounts, supplyShare } from "../lib/directory.ts"
-import { FormatTime, TimeAgo, TimeHead } from "../components/Now.tsx"
+import { FormatTime, TimeAgo, TimeHead, useNow } from "../components/Now.tsx"
 import { asBig, compactNumber, compactUsd, formatDecimal, formatDuration, formatRaw, parseChainTime, percentFromScale, toFloat } from "../lib/format.ts"
 import { fetchFeedOps, fetchHolders, type FeedWindow } from "../lib/history.ts"
 import { coreSymbol } from "../lib/network.ts"
@@ -276,6 +276,7 @@ function Holders({ assetId, symbol, assetPrecision, supply, page, pageSize, hold
 
 function Feeds({ data }: { data: AssetPageData }) {
   const { t } = useI18n()
+  const now = useNow()
   const bit = data.bitasset!
   const feed = bit.current_feed
   const ext = bit.options?.extensions ?? {}
@@ -317,7 +318,7 @@ function Feeds({ data }: { data: AssetPageData }) {
               const [publisher, entry] = row
               const [time, body] = entry
               const lifetime = Number(bit.options?.feed_lifetime_sec ?? 0)
-              const expired = lifetime > 0 && Date.now() - parseChainTime(time) > lifetime * 1000
+              const expired = lifetime > 0 && now - parseChainTime(time) > lifetime * 1000
               return (
                 <tr key={publisher} className={expired ? "text-muted" : ""}>
                   <td className="px-4 py-2"><AccountLink id={publisher} className={expired ? "text-muted hover:text-muted" : undefined} />{expired ? <span className="ms-2 text-xs uppercase tracking-wide">{t("Expired")}</span> : null}</td>
@@ -423,7 +424,7 @@ function FeedHistory({ assetId, backingId, globallySettled }: { assetId: string;
   )
 }
 
-type PositionSort = { key: "debt" | "collateral" | "ratio" | "call"; dir: "asc" | "desc" }
+type PositionSort = { key: "debt" | "collateral" | "ratio" | "tcr" | "drop" | "call"; dir: "asc" | "desc" }
 
 function Positions({ data }: { data: AssetPageData }) {
   const { t } = useI18n()
@@ -437,13 +438,15 @@ function Positions({ data }: { data: AssetPageData }) {
   }
   return (
     <TableScroll>
-      <table className="w-full min-w-[760px] text-start text-sm">
+      <table className="w-full min-w-[960px] text-start text-sm" data-positions-table="">
         <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
           <tr>
             <th className="px-4 py-2 font-medium">{t("Account")}</th>
             <SortHead label={t("Debt")} active={sort.key === "debt"} dir={sort.dir} align="right" onClick={() => toggle("debt")} />
             <SortHead label={t("Collateral")} active={sort.key === "collateral"} dir={sort.dir} align="right" onClick={() => toggle("collateral")} />
             <SortHead label={t("Collateral ratio")} active={sort.key === "ratio"} dir={sort.dir} align="right" onClick={() => toggle("ratio")} />
+            <SortHead label={t("Target CR")} active={sort.key === "tcr"} dir={sort.dir} align="right" onClick={() => toggle("tcr")} />
+            <SortHead label={t("Drop to margin call")} active={sort.key === "drop"} dir={sort.dir} align="right" onClick={() => toggle("drop")} />
             <SortHead label={t("Call price")} active={sort.key === "call"} dir={sort.dir} align="left" onClick={() => toggle("call")} />
           </tr>
         </thead>
@@ -454,6 +457,8 @@ function Positions({ data }: { data: AssetPageData }) {
               <td className="px-4 py-2 text-end font-mono tabular-nums">{formatRaw(row.debt, data.asset.precision)} {data.asset.symbol}</td>
               <td className="px-4 py-2 text-end font-mono tabular-nums">{formatRaw(row.collateral, collPrec)} {assetSymbol(backing)}</td>
               <td className="px-4 py-2 text-end font-mono tabular-nums">{formatCollateralRatio(row.ratio)}</td>
+              <td className="px-4 py-2 text-end font-mono tabular-nums">{row.tcr == null ? <span className="text-muted">—</span> : formatCollateralRatio(row.tcr)}</td>
+              <td className="px-4 py-2 text-end font-mono tabular-nums" title={t("How far the collateral price can fall before this position reaches the margin-call line (MCR).")}>{dropText(row.dropToCall)}</td>
               <td className="px-4 py-2">{formatCallPrice(row.callPrice, assetSymbol(backing), data.asset.symbol)}</td>
             </tr>
           ))}
@@ -463,11 +468,18 @@ function Positions({ data }: { data: AssetPageData }) {
   )
 }
 
+function dropText(drop: number | null): string {
+  if (drop == null || !Number.isFinite(drop)) return "—"
+  if (drop <= 0) return "0%"
+  return "−" + (drop * 100).toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + "%"
+}
+
 function compareCalls(a: CallRow, b: CallRow, sort: PositionSort): number {
   const dir = sort.dir === "asc" ? 1 : -1
-  if (sort.key === "ratio" || sort.key === "call") {
-    const av = sort.key === "ratio" ? a.ratio : a.callPrice
-    const bv = sort.key === "ratio" ? b.ratio : b.callPrice
+  if (sort.key === "ratio" || sort.key === "call" || sort.key === "tcr" || sort.key === "drop") {
+    const pick = (row: CallRow) => (sort.key === "ratio" ? row.ratio : sort.key === "tcr" ? row.tcr : sort.key === "drop" ? row.dropToCall : row.callPrice)
+    const av = pick(a)
+    const bv = pick(b)
     if (av == null && bv == null) return 0
     if (av == null) return 1
     if (bv == null) return 1
@@ -504,6 +516,7 @@ function Settlements({ data }: { data: AssetPageData }) {
         { label: "Force settlement fee", hint: "Charged on the collateral a force settlement pays out (force_settle_fee_percent).", value: bit.options?.extensions?.force_settle_fee_percent == null ? "—" : percentFromScale(Number(bit.options.extensions.force_settle_fee_percent)) },
         { label: "Black swan response", value: Number.isFinite(method) ? t(BSRM[method] ?? `Method ${method}`) : "—" },
       ]} />
+      <SettlementQuota data={data} />
       <h3 className="border-t border-line px-4 py-3 text-sm font-semibold">{t("Pending force settlements")}</h3>
       {data.settles.length ? (
         <ul className="divide-y divide-line">
@@ -529,6 +542,50 @@ function Settlements({ data }: { data: AssetPageData }) {
         </ul>
       ) : <p className="px-4 pb-4 text-sm text-muted">{t("No collateral bids.")}</p>}
       <SettlementTimeline assetId={data.asset.id} />
+    </div>
+  )
+}
+
+/**
+ * Daily force-settlement quota: at most maximum_force_settlement_volume (1/10000 of the current supply)
+ * can be force settled per maintenance interval. force_settled_volume is what has been used in the current interval.
+ */
+function SettlementQuota({ data }: { data: AssetPageData }) {
+  const { t } = useI18n()
+  const bit = data.bitasset!
+  const precision = data.asset.precision
+  const supply = asBig(data.dynamic.current_supply ?? 0)
+  const maxPercent = Number(bit.options?.maximum_force_settlement_volume ?? 0)
+  const quota = (supply * BigInt(Math.max(0, Math.round(maxPercent)))) / 10000n
+  const used = asBig(bit.force_settled_volume ?? 0)
+  const remaining = quota > used ? quota - used : 0n
+  const share = quota > 0n ? Math.min(1, Number((used * 1000000n) / quota) / 1000000) : used > 0n ? 1 : 0
+  const pct = `${(share * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`
+  const tone = share >= 0.9 ? "bg-danger" : share >= 0.6 ? "bg-amber-500" : "bg-link"
+  return (
+    <div className="border-t border-line px-4 py-4" data-settlement-quota="">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t("Daily force settlement quota")}</h3>
+        <span className="font-mono text-xs tabular-nums text-muted">{t("{p} used", { p: pct })}</span>
+      </div>
+      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-canvas" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Daily force settlement quota")}>
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(share > 0 ? 1 : 0, share * 100)}%` }} />
+      </div>
+      <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-xs text-muted">{t("Settled in the current interval")}</dt>
+          <dd className="font-mono tabular-nums">{formatRaw(used, precision)} {data.asset.symbol}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">{t("Daily quota")}</dt>
+          <dd className="font-mono tabular-nums">{formatRaw(quota, precision)} {data.asset.symbol} <span className="text-xs text-muted">({percentFromScale(maxPercent)})</span></dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">{t("Remaining today")}</dt>
+          <dd className="font-mono tabular-nums">{formatRaw(remaining, precision)} {data.asset.symbol}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-xs text-muted">{t("The quota is the maximum force settlement volume as a share of the current supply. The used volume resets at each maintenance interval.")}</p>
     </div>
   )
 }

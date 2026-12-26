@@ -66,8 +66,12 @@ export type CallRow = {
   /** Debt asset per 1 unit of collateral at the call threshold. */
   callPrice: number | null
   ratio: number | null
-  /** Maintenance or target collateral ratio used for the call price, as a multiple (1.75 = 175%). */
+  /** Maintenance collateral ratio of the feed, as a multiple (1.75 = 175%). The margin call triggers at this ratio. */
   mcr: number | null
+  /** Target collateral ratio set by the borrower (how far a margin call refills the position), or null when unset. */
+  tcr: number | null
+  /** How far the collateral price can fall before the position reaches the margin-call line, 0..1. */
+  dropToCall: number | null
 }
 
 export type SettleRow = {
@@ -177,9 +181,12 @@ export function mapCallOrder(
   const coll = toFloat(collateral, params.collPrec)
   const debtFloat = toFloat(debt, params.debtPrec)
   const ratio = params.feedRate && debtFloat ? coll / (debtFloat * params.feedRate) : null
-  const target = ratioScale(row.target_collateral_ratio)
-  const mcr = target ?? params.feedMcr
+  // A margin call triggers at the feed MCR. The borrower's target ratio only sets how far the call refills the
+  // position afterwards, so it must not move the call price (same rule as the collateral-risk page).
+  const mcr = params.feedMcr
   const callPrice = mcr != null && coll > 0 && debtFloat > 0 ? (debtFloat * mcr) / coll : null
+  const tcr = ratioScale(row.target_collateral_ratio)
+  const dropToCall = ratio != null && ratio > 0 && mcr != null ? Math.max(0, 1 - mcr / ratio) : null
   return {
     id: String(row.id ?? ""),
     borrower: String(row.borrower ?? ""),
@@ -188,8 +195,11 @@ export function mapCallOrder(
     callPrice,
     ratio,
     mcr,
+    tcr,
+    dropToCall,
   }
 }
+
 
 export function settled(price: Price | undefined): boolean {
   const base = asBig(price?.base?.amount ?? 0)

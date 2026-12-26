@@ -2,10 +2,11 @@ import { lookupAccountPrefix, lookupAssetPrefix, lookupBalanceObjects, lookupKey
 import { searchTxIdPrefix } from "./history.ts"
 import { isKnownAccount, knownAccountsMatching } from "./labels.ts"
 import { accountLabel, peekAsset, resolveAccounts, resolveAssets } from "./directory.ts"
-import { addressPrefix } from "./network.ts"
+import { addressPrefix, currentNetwork } from "./network.ts"
 import { db } from "./node.ts"
 import { formatRaw } from "./format.ts"
 import { routeForObject } from "./utils.ts"
+import { registerCacheClearer } from "./queryCache.ts"
 
 export function isPublicKey(value: string) {
   return value.startsWith(addressPrefix()) && value.length >= addressPrefix().length + 40
@@ -24,14 +25,17 @@ export function warmSearch() {
 }
 
 const routeCache = new Map<string, { at: number; value: Promise<string | null> }>()
+registerCacheClearer(() => routeCache.clear())
 
 /** quickRoute with a short memory: typing starts the lookup, Enter then reuses it instead of starting over. */
 export function quickRouteCached(raw: string): Promise<string | null> {
   const q = raw.trim()
-  const hit = routeCache.get(q)
+  // The same text can resolve differently on mainnet and testnet, so the network is part of the key.
+  const key = `${currentNetwork()}:${q}`
+  const hit = routeCache.get(key)
   if (hit && Date.now() - hit.at < 30_000) return hit.value
   const value = quickRoute(q).catch(() => null)
-  routeCache.set(q, { at: Date.now(), value })
+  routeCache.set(key, { at: Date.now(), value })
   if (routeCache.size > 40) routeCache.delete(routeCache.keys().next().value as string)
   return value
 }

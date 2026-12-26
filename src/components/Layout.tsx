@@ -56,14 +56,10 @@ const NAV: NavItem[] = [
     label: "Assets",
     children: [
       { label: "Assets", to: "/assets" },
-      { label: "Smart asset risk", to: "/assets?view=risk" },
-      { label: "Collateral risk distribution", to: "/collateral-risk" },
       { label: "Smartcoins & prediction markets", to: "/smartcoins" },
-      { label: "Feed health", to: "/feeds" },
-      { label: "Force settlements", to: "/settlements" },
-      { label: "Open interest", to: "/open-interest" },
-      { label: "Margin activity", to: "/margin-activity" },
+      { label: "Smartcoin risk & collateral", to: "/collateral-risk" },
       { label: "Issuer income", to: "/issuer-income" },
+      { label: "Unclaimed balances", to: "/unclaimed-balances" },
     ],
   },
   {
@@ -657,6 +653,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         ) : null}
         <main id="main-content" tabIndex={-1} className="shell w-full flex-1 py-3 outline-none">
+          <SmartcoinTabs />
           {children}
         </main>
         <footer className="site-footer mt-8 text-sm">
@@ -1009,5 +1006,40 @@ function Field({
       />
       {error ? <span role="alert" className="mt-1 block text-xs text-danger">{error}</span> : null}
     </label>
+  )
+}
+
+/** Pages about smartcoins and their collateral risk, linked by one shared tab bar. Every route stays reachable directly. */
+const SMARTCOIN_TABS: { label: string; to: string; match: (pathname: string, search: string) => boolean }[] = [
+  { label: "Smartcoins & prediction markets", to: "/smartcoins", match: (pathname) => pathname === "/smartcoins" },
+  { label: "Smart asset risk", to: "/assets?view=risk", match: (pathname, search) => pathname === "/assets" && new URLSearchParams(search).get("view") === "risk" },
+  { label: "Collateral risk distribution", to: "/collateral-risk", match: (pathname) => pathname === "/collateral-risk" },
+  { label: "Feed health", to: "/feeds", match: (pathname) => pathname === "/feeds" },
+  { label: "Force settlements", to: "/settlements", match: (pathname) => pathname === "/settlements" },
+  { label: "Open interest", to: "/open-interest", match: (pathname) => pathname === "/open-interest" },
+  { label: "Margin activity", to: "/margin-activity", match: (pathname) => pathname === "/margin-activity" },
+]
+
+function SmartcoinTabs() {
+  const { t } = useI18n()
+  const location = useLocation()
+  if (!SMARTCOIN_TABS.some((tab) => tab.match(location.pathname, location.search))) return null
+  return (
+    <nav className="mb-3 flex gap-1 overflow-x-auto rounded-lg border border-line bg-card px-2" aria-label={t("Smartcoin risk pages")} data-smartcoin-tabs="">
+      {SMARTCOIN_TABS.map((tab) => {
+        const active = tab.match(location.pathname, location.search)
+        return (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            aria-current={active ? "page" : undefined}
+            onMouseEnter={() => preloadRoute(tab.to)}
+            className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-link text-link" : "border-transparent text-muted hover:text-link"}`}
+          >
+            {t(tab.label)}
+          </NavLink>
+        )
+      })}
+    </nav>
   )
 }

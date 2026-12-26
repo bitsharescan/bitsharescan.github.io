@@ -753,7 +753,8 @@ export type WitnessRow = {
   url: string
   signingKey: string
   active: boolean
-  voteId: string
+  voteId: string  /** Vesting balance (1.13.x) that collects this witness's block pay until it is claimed. */
+  payVb: string
 }
 
 export async function fetchWitnesses(): Promise<{ rows: WitnessRow[]; activeCount: number; total: number }> {
@@ -784,6 +785,7 @@ export async function fetchWitnesses(): Promise<{ rows: WitnessRow[]; activeCoun
         signingKey: typeof row.signing_key === "string" ? row.signing_key : "",
         active: active.has(String(row.id)),
         voteId: typeof row.vote_id === "string" ? row.vote_id : "",
+        payVb: typeof row.pay_vb === "string" ? row.pay_vb : "",
       }
     })
     .sort((a, b) => (asBig(b.votes) > asBig(a.votes) ? 1 : -1))

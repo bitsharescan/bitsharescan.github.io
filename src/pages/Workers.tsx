@@ -10,6 +10,7 @@ import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { fetchWorkerBudgets, type WorkerBudget } from "../lib/workerBudget.ts"
 
 type Tab = "active" | "proposed" | "expired"
 
@@ -23,6 +24,8 @@ export default function Workers() {
   const btsUsd = price.data?.price ?? null
   const core = coreSymbol()
   const all = query.data?.rows ?? []
+  const budgetKey = all.map((row) => `${row.id}:${row.vestingId}`).join(",")
+  const budgets = useQuery(() => (all.length ? fetchWorkerBudgets(all) : Promise.resolve(new Map<string, WorkerBudget>())), [budgetKey])
   const rows = all.filter((row) => inTab(row, tab))
   const counts = {
     active: all.filter((row) => inTab(row, "active")).length,
@@ -63,7 +66,7 @@ export default function Workers() {
         {query.data && !rows.length ? <p className="px-4 py-8 text-center text-sm text-muted">{t("No workers in this tab.")}</p> : null}
         {rows.length ? (
           <TableScroll>
-            <table className="w-full min-w-[1100px] text-start text-sm">
+            <table className="w-full min-w-[1400px] text-start text-sm">
               <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{t("ID")}</th>
@@ -75,11 +78,14 @@ export default function Workers() {
                   <th className="px-4 py-2.5 text-end font-medium">{t("Votes against")}</th>
                   <th className="px-4 py-2.5 font-medium">{t("Status")}</th>
                   <th className="px-4 py-2.5 font-medium">{t("Type")}</th>
+                  <th className="px-4 py-2.5 text-end font-medium" title={t("Unclaimed worker pay sitting in the worker's vesting balance.")}>{t("Unpaid balance")}</th>
+                  <th className="px-4 py-2.5 text-end font-medium" title={t("Days elapsed and days left in the worker period.")}>{t("Days (elapsed / left)")}</th>
+                  <th className="px-4 py-2.5 text-end font-medium" title={t("Daily pay × days left in the period. An estimate: actual pay depends on votes in each maintenance interval.")}>{t("Est. remaining budget")}</th>
                   <th className="px-4 py-2.5 font-medium">{t("Vesting balance")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((row) => <WorkerLine key={row.id} row={row} btsUsd={btsUsd} core={core} />)}
+                {rows.map((row) => <WorkerLine key={row.id} row={row} btsUsd={btsUsd} core={core} budget={budgets.data?.get(row.id)} />)}
               </tbody>
             </table>
           </TableScroll>
@@ -95,7 +101,7 @@ function inTab(row: WorkerRow, tab: Tab): boolean {
   return row.state === "pending" || (row.state === "active" && row.funding === "unfunded")
 }
 
-function WorkerLine({ row, btsUsd, core }: { row: WorkerRow; btsUsd: number | null; core: string }) {
+function WorkerLine({ row, btsUsd, core, budget }: { row: WorkerRow; btsUsd: number | null; core: string; budget?: WorkerBudget }) {
   const { t } = useI18n()
   const href = safeUrl(row.url)
   const pay = toFloat(row.dailyPay, 5)
@@ -117,6 +123,9 @@ function WorkerLine({ row, btsUsd, core }: { row: WorkerRow; btsUsd: number | nu
       <td className="px-4 py-3 text-end font-mono tabular-nums">{asBig(row.votesAgainst) === 0n ? "—" : `${formatStake(row.votesAgainst)} ${core}`}</td>
       <td className="px-4 py-3"><Status row={row} /></td>
       <td className="px-4 py-3">{t(row.type)}</td>
+      <td className="px-4 py-3 text-end font-mono tabular-nums">{budget?.unpaid == null ? <span className="text-muted">—</span> : `${formatRaw(budget.unpaid, 5)} ${core}`}</td>
+      <td className="px-4 py-3 text-end font-mono text-xs tabular-nums">{budget ? `${formatDecimal(budget.elapsedDays, 1)} / ${formatDecimal(budget.remainingDays, 1)}` : "—"}</td>
+      <td className="px-4 py-3 text-end font-mono tabular-nums">{budget ? `${formatRaw(budget.remainingBudget, 5)} ${core}` : "—"}</td>
       <td className="px-4 py-3">{row.vestingId ? <Link to={`/object/${row.vestingId}`} className={`${linkClass} font-mono text-xs`}>{row.vestingId}</Link> : "—"}</td>
     </tr>
   )

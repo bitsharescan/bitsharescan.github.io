@@ -2,7 +2,9 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link } from "react-router-dom"
 import { AccountLink, Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { fetchWitnesses } from "../lib/chain.ts"
-import { formatInt, formatStake, shortHash } from "../lib/format.ts"
+import { formatInt, formatRaw, formatStake, shortHash } from "../lib/format.ts"
+import { fetchWitnessFeedCoverage } from "../lib/witnessFeeds.ts"
+import { db } from "../lib/node.ts"
 import { coreSymbol, networkHasEs } from "../lib/network.ts"
 import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -18,6 +20,20 @@ export default function Witnesses() {
   useTitle("Witnesses")
   const query = useQuery(() => fetchWitnesses(), [])
   const schedule = useLiveWitnessSchedule()
+  const feeds = useQuery(() => fetchWitnessFeedCoverage(), [])
+  const payIds = (query.data?.rows ?? []).map((row) => row.payVb).filter(Boolean).sort().join(",")
+  const unpaid = useQuery(async () => {
+    const ids = payIds ? payIds.split(",") : []
+    const out = new Map<string, { amount: string | number; asset: string }>()
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50)
+      const rows = await db<Array<{ id?: string; balance?: { amount?: string | number; asset_id?: string } } | null>>("get_objects", [chunk])
+      for (const row of rows ?? []) {
+        if (row?.id) out.set(row.id, { amount: row.balance?.amount ?? 0, asset: row.balance?.asset_id ?? "1.3.0" })
+      }
+    }
+    return out
+  }, [payIds])
   const [activeOnly, setActiveOnly] = useUrlFlag("active", true)
   const snapshots = useMissedSnapshots()
   const weekBase = baselineSnapshot(snapshots.data ?? [], 7)
@@ -55,7 +71,7 @@ export default function Witnesses() {
         {query.loading && !query.data ? <LoadingBlock /> : null}
         {query.error ? <div className="p-4"><ErrorBox message={query.error} onRetry={query.reload} /></div> : null}
         <TableScroll>
-          <table className="w-full min-w-[760px] text-start text-sm">
+          <table className="w-full min-w-[960px] text-start text-sm" data-witness-table="">
             <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">#</th>
@@ -64,6 +80,8 @@ export default function Witnesses() {
                 <th className="px-4 py-2.5 font-medium">{t("Missed")}</th>
                 {weekBase ? <th className="px-4 py-2.5 font-medium" title={t("Missed since {date}", { date: weekBase.date })}>{t("Missed since {date}", { date: weekBase.date.slice(5) })}</th> : null}
                 <th className="px-4 py-2.5 font-medium">{t("Last block")}</th>
+                {feeds.data ? <th className="px-4 py-2.5 text-end font-medium" title={t("BitAssets this witness publishes a price feed for: feeds still within the feed lifetime / feeds that have expired.")}>{t("Feeds (active / expired)")}</th> : null}
+                <th className="px-4 py-2.5 text-end font-medium" title={t("Block pay collected in the witness pay vesting balance (pay_vb) and not yet claimed.")}>{t("Unpaid block pay")}</th>
                 <th className="px-4 py-2.5 font-medium">{t("Signing key")}</th>
               </tr>
             </thead>
@@ -91,6 +109,28 @@ export default function Witnesses() {
                   ) : null}
                   <td className="px-4 py-3">
                     {row.lastBlock ? <Link className={linkClass} to={`/block/${row.lastBlock}`}>{formatInt(row.lastBlock)}</Link> : "—"}
+                  </td>
+                  {feeds.data ? (
+                    <td className="px-4 py-3 text-end font-mono tabular-nums">
+                      {(() => {
+                        const cover = feeds.data.get(row.account)
+                        if (!cover) return <span className="text-muted">—</span>
+                        return (
+                          <span>
+                            {formatInt(cover.active)}
+                            <span className="text-muted"> / </span>
+                            <span className={cover.expired ? "text-amber-700" : "text-muted"}>{formatInt(cover.expired)}</span>
+                          </span>
+                        )
+                      })()}
+                    </td>
+                  ) : null}
+                  <td className="px-4 py-3 text-end font-mono tabular-nums">
+                    {(() => {
+                      const pay = row.payVb ? unpaid.data?.get(row.payVb) : undefined
+                      if (!pay) return <span className="text-muted">—</span>
+                      return <Link className={linkClass} to={`/object/${row.payVb}`}>{formatRaw(pay.amount, 5)} {coreSymbol()}</Link>
+                    })()}
                   </td>
                   <td className="px-4 py-3">
                     <span className="font-mono text-xs" title={row.signingKey}>{shortHash(row.signingKey, 8, 6)}</span>

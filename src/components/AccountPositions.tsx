@@ -12,7 +12,6 @@ import {
   fetchAccountWithdrawPermissions,
   lockInfo,
   type Htlc,
-  poolTvlBts,
 } from "../lib/defi.ts"
 import { fetchAccountCustomAuthorities, isAuthorityActive, summarizeAuthority } from "../lib/customAuthority.ts"
 import { assetSymbol, peekAsset, resolveAssets } from "../lib/directory.ts"
@@ -24,7 +23,9 @@ import { useI18n } from "../lib/i18n.tsx"
 import { vestingClaimable, vestingPolicyLabel, vestingTypeLabel, type VestingObject } from "./VestingDetail.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
 import { formatCollateralRatio } from "../lib/assetPage.ts"
+import { coreSymbol } from "../lib/network.ts"
 import { fetchPositionRatios, positionRatioKey, type PositionRatio } from "../lib/positionRatio.ts"
+import { fetchHeldLpPositions } from "../lib/lpHoldings.ts"
 
 type Vesting = VestingObject
 
@@ -62,7 +63,7 @@ export function AccountPositions({
 }) {
   const { t } = useI18n()
   const query = useQuery(async () => {
-    const [pools, offers, deals, funds, tickets, htlcs, permissions, authorities] = await Promise.all([
+    const [pools, offers, deals, funds, tickets, htlcs, permissions, authorities, heldLp] = await Promise.all([
       fetchAccountPools(accountId),
       fetchAccountOffers(accountId),
       fetchAccountDeals(accountId),
@@ -71,6 +72,7 @@ export function AccountPositions({
       fetchAccountHtlcs(accountId),
       fetchAccountWithdrawPermissions(accountId),
       fetchAccountCustomAuthorities(accountId).catch(() => []),
+      fetchHeldLpPositions(accountId).catch(() => []),
     ])
     const [ratios] = await Promise.all([
       callOrders.length ? fetchPositionRatios(callOrders) : Promise.resolve(new Map<string, PositionRatio>()),
@@ -80,7 +82,7 @@ export function AccountPositions({
         ...vesting.map((row) => row.balance?.asset_id),
       ]),
     ])
-    return { pools, offers, deals, funds, tickets, htlcs, permissions, authorities, ratios }
+    return { pools, offers, deals, funds, tickets, htlcs, permissions, authorities, heldLp, ratios }
   }, [accountId, callOrders.map((row) => row.id).join(","), settleOrders.map((row) => row.id).join(",")])
   const data = query.data
 
@@ -97,9 +99,23 @@ export function AccountPositions({
                 <Link key="id" className={`${linkClass} font-mono text-xs`} to={`/pool/${pool.id}`}>{pool.id}</Link>,
                 `${assetSymbol(pool.asset_a)}/${assetSymbol(pool.asset_b)}`,
                 `${formatRaw(pool.balance_a, peekAsset(pool.asset_a)?.precision ?? 5)} / ${formatRaw(pool.balance_b, peekAsset(pool.asset_b)?.precision ?? 5)}`,
-                poolTvlBts(pool) == null ? protocolPercent(pool.taker_fee_percent) : `${protocolPercent(pool.taker_fee_percent)} taker`,
+                `${protocolPercent(pool.taker_fee_percent)} ${t("Taker fee").toLocaleLowerCase()}`,
               ])}
             />
+          </Section>
+          <Section title={t("Held LP positions")} empty={!data.heldLp.length} emptyText={t("This account holds no liquidity pool shares.")}>
+            <div data-held-lp="">
+              <SimpleTable
+                headers={[t("Pool"), t("Pair"), t("Share balance"), t("Pool share"), t("Redeemable (before withdrawal fee)")]}
+                rows={data.heldLp.map((row) => [
+                  <Link key="id" className={`${linkClass} font-mono text-xs`} to={`/pool/${row.pool.id}`}>{row.pool.id}</Link>,
+                  <Link key="pair" className={linkClass} to={`/pool/${row.pool.id}`}>{assetSymbol(row.pool.asset_a)}/{assetSymbol(row.pool.asset_b)}</Link>,
+                  `${formatRaw(row.shares, peekAsset(row.pool.share_asset)?.precision ?? 5)} ${assetSymbol(row.pool.share_asset)}`,
+                  row.share == null ? "—" : `${(row.share * 100).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`,
+                  `${formatRaw(row.redeemA, peekAsset(row.pool.asset_a)?.precision ?? 5)} ${assetSymbol(row.pool.asset_a)} + ${formatRaw(row.redeemB, peekAsset(row.pool.asset_b)?.precision ?? 5)} ${assetSymbol(row.pool.asset_b)}`,
+                ])}
+              />
+            </div>
           </Section>
           <Section title={t("Credit offers")} empty={!data.offers.length} emptyText={t("No credit offers from this account.")}>
             <SimpleTable
@@ -138,7 +154,7 @@ export function AccountPositions({
               headers={[t("Ticket"), t("Amount"), t("Lock"), t("Voting power")]}
               rows={data.tickets.map((ticket) => [
                 <Link key="id" className={`${linkClass} font-mono text-xs`} to={`/ticket/${ticket.id}`}>{ticket.id}</Link>,
-                `${formatRaw(ticket.amount?.amount, peekAsset(ticket.amount?.asset_id)?.precision ?? 5)} ${peekAsset(ticket.amount?.asset_id)?.symbol ?? "BTS"}`,
+                `${formatRaw(ticket.amount?.amount, peekAsset(ticket.amount?.asset_id)?.precision ?? 5)} ${peekAsset(ticket.amount?.asset_id)?.symbol ?? coreSymbol()}`,
                 lockInfo(ticket.current_type).label,
                 `${formatRaw(ticket.value, 5)} · ${lockInfo(ticket.current_type).power}`,
               ])}

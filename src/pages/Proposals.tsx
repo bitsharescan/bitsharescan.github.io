@@ -6,7 +6,8 @@ import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { networkHasEs } from "../lib/network.ts"
-import { fetchProposals, PROPOSAL_PAGE_SIZE, type ProposalTab } from "../lib/proposals.ts"
+import { fetchProposals, PROPOSAL_PAGE_SIZE, type ProposalFilter, type ProposalTab } from "../lib/proposals.ts"
+import { opLabel, OPERATIONS } from "../lib/ops.ts"
 import { linkClass } from "../lib/utils.ts"
 import { AccountList, ApprovalProgress, ProposalStatus, ProposalTypes } from "./proposalWidgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -21,12 +22,24 @@ export default function Proposals() {
   const tab: ProposalTab = search.get("tab") === "all" ? "all" : "open"
   const { page, pageSize, setPage, setPageSize } = useUrlPaging(PROPOSAL_PAGE_SIZE)
   const hasEs = networkHasEs()
-  const query = useQuery(() => (hasEs ? fetchProposals(tab, page, pageSize) : Promise.resolve(null)), [tab, page, pageSize, hasEs])
+  const committee = search.get("committee") === "1"
+  const opRaw = search.get("op")
+  const opType = opRaw != null && opRaw !== "" && Number.isInteger(Number(opRaw)) && Number(opRaw) >= 0 && Number(opRaw) < OPERATIONS.length ? Number(opRaw) : null
+  const filter: ProposalFilter = { committee, opType }
+  const query = useQuery(() => (hasEs ? fetchProposals(tab, page, pageSize, filter) : Promise.resolve(null)), [tab, page, pageSize, hasEs, committee, opType])
   const rows = query.data?.rows ?? []
 
   function setTab(next: ProposalTab) {
     const params = new URLSearchParams(search)
     params.set("tab", next)
+    params.delete("page")
+    setSearch(params, { replace: true })
+  }
+
+  function setFilter(key: "committee" | "op", value: string | null) {
+    const params = new URLSearchParams(search)
+    if (value) params.set(key, value)
+    else params.delete(key)
     params.delete("page")
     setSearch(params, { replace: true })
   }
@@ -68,6 +81,27 @@ export default function Proposals() {
                     : ""}
               </button>
             ))}
+            <div className="flex flex-wrap items-center gap-2 px-2 py-2 sm:ms-auto" data-proposal-filters="">
+              <button
+                type="button"
+                aria-pressed={committee}
+                onClick={() => setFilter("committee", committee ? null : "1")}
+                className={`h-8 rounded-md border px-2.5 text-xs font-medium ${committee ? "border-link bg-tint text-link" : "border-line text-ink"}`}
+              >
+                {t("Needs committee (1.2.0)")}
+              </button>
+              <select
+                value={opType == null ? "" : String(opType)}
+                onChange={(event) => setFilter("op", event.target.value || null)}
+                className="h-8 max-w-full rounded-md border border-line bg-card px-2 text-xs text-ink"
+                aria-label={t("Proposed operation type")}
+              >
+                <option value="">{t("Any proposed operation")}</option>
+                {OPERATIONS.map((op, index) => (
+                  <option key={op.slug} value={index}>{opLabel(index)}</option>
+                ))}
+              </select>
+            </div>
           </div>
           {query.loading ? <LoadingBlock /> : null}
           {query.error ? (
@@ -76,7 +110,7 @@ export default function Proposals() {
             </div>
           ) : null}
           {query.data && !rows.length && !query.loading ? (
-            <p className="px-4 py-8 text-center text-sm text-muted">{t("No proposals in this tab.")}</p>
+            <p className="px-4 py-8 text-center text-sm text-muted">{committee || opType != null ? t("No proposals match these filters.") : t("No proposals in this tab.")}</p>
           ) : null}
           {rows.length && !query.loading ? (
             <>

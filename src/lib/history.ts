@@ -349,6 +349,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * One account's operations, newest first. Reads the operation index; when there is none for this network
  * or it fails, falls back to the node's history API (see accountHistoryNode.ts). `source: "node"` forces that.
  */
+/** Optional Elasticsearch-only filters for one account's operations. */
+export type AccountOpsFilter = {
+  /** Asset id (1.3.x). Matches operations that name this asset in one of their amount fields. */
+  assetId?: string | null
+  /** Inclusive start, chain time "YYYY-MM-DDTHH:mm:ss" (UTC). */
+  from?: string | null
+  /** Exclusive end, chain time "YYYY-MM-DDTHH:mm:ss" (UTC). */
+  to?: string | null
+}
+
+function hasOpsFilter(filter: AccountOpsFilter | undefined): boolean {
+  return Boolean(filter && (filter.assetId || filter.from || filter.to))
+}
+
 export async function fetchAccountOps(
   accountId: string,
   page: number,
@@ -356,14 +370,18 @@ export async function fetchAccountOps(
   type: number | null,
   source: "auto" | "node" = "auto",
   kind: OpKind = "all",
+  filter?: AccountOpsFilter,
 ): Promise<OpPage> {
   const fallback = async (reason: NonNullable<OpPage["fallback"]>) => ({ ...(await fetchAccountOpsFromNode(accountId, page, pageSize, type, kind)), fallback: reason })
   if (source === "node") return fallback("forced")
   if (!networkHasEs()) return fallback("no-index")
-  if (Date.now() < indexDownUntil) return fallback("error")
+  // Asset and date filters only exist in the index; do not silently drop them by falling back to the node.
+  const filtered = hasOpsFilter(filter)
+  if (Date.now() < indexDownUntil && !filtered) return fallback("error")
   try {
-    return await withTimeout(fetchAccountOpsFromIndex(accountId, page, pageSize, type, kind), INDEX_TIMEOUT_MS)
+    return await withTimeout(fetchAccountOpsFromIndex(accountId, page, pageSize, type, kind, filter), INDEX_TIMEOUT_MS)
   } catch (error) {
+    if (filtered) throw error
     indexDownUntil = Date.now() + 60000
     try {
       return await fallback("error")
@@ -379,10 +397,26 @@ async function fetchAccountOpsFromIndex(
   pageSize: number,
   type: number | null,
   kind: OpKind,
+  extra?: AccountOpsFilter,
 ): Promise<OpPage> {
   const kindClauses = operationKindClauses(kind)
   const baseFilter: Record<string, unknown>[] = [{ term: { "account_history.account": accountId } }, ...kindClauses.filter]
   if (type != null) baseFilter.push({ term: { operation_type: type } })
+  if (extra?.assetId) {
+    baseFilter.push({
+      bool: {
+        should: ASSET_OP_FIELDS.map((field) => ({ term: { [field]: extra.assetId } })),
+        minimum_should_match: 1,
+      },
+    })
+  }
+  if (extra?.from || extra?.to) {
+    const range: Record<string, string> = {}
+    if (extra.from) range.gte = extra.from
+    if (extra.to) range.lt = extra.to
+    baseFilter.push({ range: { "block_data.block_time": range } })
+  }
+  const narrowed = type != null || hasOpsFilter(extra)
   const kindQuery = (filter: Record<string, unknown>[]) =>
     kindClauses.mustNot.length ? { bool: { filter, must_not: kindClauses.mustNot } } : { bool: { filter } }
   let total: { value: number; relation: "eq" | "gte" } | null = null
@@ -399,7 +433,7 @@ async function fetchAccountOpsFromIndex(
     const hits = data.hits?.hits ?? []
     return { rows: rowsFrom(data), done: hits.length < size }
   }
-  const cacheKey = `${currentNetwork()}|acct|${accountId}|${type ?? "all"}|${kind}|${pageSize}`
+  const cacheKey = `${currentNetwork()}|acct|${accountId}|${type ?? "all"}|${kind}|${pageSize}|${extra?.assetId ?? ""}|${extra?.from ?? ""}|${extra?.to ?? ""}`
   const countPromise =
     page > 1
       ? esSearch<never>(allOpIndexes(), { size: 0, track_total_hits: true, query: kindQuery(baseFilter) }).then((d) => esTotal(d))
@@ -414,7 +448,7 @@ async function fetchAccountOpsFromIndex(
       const fetchFrom = Math.max(0, offset - 1)
       const rawSize = Math.min(500, Math.max(limit * 4, 150)) + (offset > 0 ? 1 : 0)
       const data =
-        fetchFrom + rawSize > MAX_RESULT_WINDOW && type == null
+        fetchFrom + rawSize > MAX_RESULT_WINDOW && !narrowed
           ? await accountOpsBySequence(baseFilter, fetchFrom, rawSize, kind)
           : await esSearchDeep<EsOp>(
               allOpIndexes(),

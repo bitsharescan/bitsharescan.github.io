@@ -3,12 +3,14 @@ export type AlertSettings = {
   enabled: boolean
   watchlist: boolean
   largeTransfers: boolean
+  /** Watched accounts: also notify on account permission updates (6), created proposals (22) and expired credit deals (74). */
+  security: boolean
   /** Minimum transfer value in the core asset (BTS) for a large-transfer alert. */
   threshold: number
 }
 
 const KEY = "bitscan.alerts"
-export const DEFAULT_ALERTS: AlertSettings = { enabled: false, watchlist: true, largeTransfers: false, threshold: 1_000_000 }
+export const DEFAULT_ALERTS: AlertSettings = { enabled: false, watchlist: true, largeTransfers: false, security: false, threshold: 1_000_000 }
 
 const listeners = new Set<() => void>()
 let cache: AlertSettings | null = null
@@ -21,6 +23,7 @@ export function getAlertSettings(): AlertSettings {
       enabled: raw?.enabled === true,
       watchlist: raw?.watchlist !== false,
       largeTransfers: raw?.largeTransfers === true,
+      security: raw?.security === true,
       threshold: Number.isFinite(raw?.threshold) && (raw?.threshold ?? 0) > 0 ? Number(raw?.threshold) : DEFAULT_ALERTS.threshold,
     }
   } catch {

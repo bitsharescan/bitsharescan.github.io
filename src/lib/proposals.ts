@@ -54,10 +54,32 @@ function proposalIndex() {
   return objectIndex("proposal")
 }
 
-function tabQuery(tab: ProposalTab) {
-  return tab === "open"
-    ? { range: { expiration_time: { gte: new Date().toISOString().slice(0, 19) } } }
-    : { match_all: {} }
+export type ProposalFilter = {
+  /** Only proposals that need the committee account (1.2.0) to approve. */
+  committee?: boolean
+  /** Only proposals whose proposed transaction contains this operation type. */
+  opType?: number | null
+}
+
+function tabQuery(tab: ProposalTab, filter: ProposalFilter = {}) {
+  const clauses: Record<string, unknown>[] = []
+  if (tab === "open") clauses.push({ range: { expiration_time: { gte: new Date().toISOString().slice(0, 19) } } })
+  if (filter.committee) {
+    clauses.push({
+      bool: {
+        should: [
+          { term: { "required_active_approvals.keyword": "1.2.0" } },
+          { term: { "required_owner_approvals.keyword": "1.2.0" } },
+        ],
+        minimum_should_match: 1,
+      },
+    })
+  }
+  if (filter.opType != null && Number.isInteger(filter.opType) && filter.opType >= 0) {
+    clauses.push({ term: { "proposed_transaction.operations_object.which": filter.opType } })
+  }
+  if (!clauses.length) return { match_all: {} }
+  return clauses.length === 1 ? clauses[0] : { bool: { filter: clauses } }
 }
 
 export function proposalOpen(row: ProposalRow | null | undefined): boolean {
@@ -74,12 +96,12 @@ export function approvalCount(row: ProposalRow): number {
 }
 
 /** One page of proposals from the Elasticsearch object index, newest first. */
-export async function fetchProposals(tab: ProposalTab, page: number, pageSize = PROPOSAL_PAGE_SIZE) {
+export async function fetchProposals(tab: ProposalTab, page: number, pageSize = PROPOSAL_PAGE_SIZE, filter: ProposalFilter = {}) {
   const body = {
     size: pageSize,
     track_total_hits: true,
     sort: [{ block_time: "desc" }, { "id.keyword": "desc" }],
-    query: tabQuery(tab),
+    query: tabQuery(tab, filter),
     _source: LIST_FIELDS,
   }
   const [data, open] = await Promise.all([

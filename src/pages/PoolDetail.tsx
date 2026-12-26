@@ -6,6 +6,8 @@ import { TimeAgo, TimeHead } from "../components/Now.tsx"
 import { MultiSeriesChart } from "../components/MultiSeriesChart.tsx"
 import { countPoolSwaps, estimatePoolTvls, fetchAllPools, fetchPool, fetchPoolActivity, fetchPoolHistoryPage, poolFeeYield, type PoolHistoryKind, poolPrice, poolTvlBts, poolVolumeBts, type Pool, type PoolActivity } from "../lib/defi.ts"
 import { assetSymbol, peekAsset } from "../lib/directory.ts"
+import { fetchLpHolders } from "../lib/lpHoldings.ts"
+import { networkHasEs } from "../lib/network.ts"
 import { compactNumber, compactUsd, formatDecimal, formatInt, formatRaw, protocolPercent } from "../lib/format.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
 import { opSummaryBits } from "../lib/ops.ts"
@@ -42,6 +44,12 @@ export default function PoolDetail() {
   }, [poolId])
   const activity = useQuery(() => fetchPoolActivity(poolId), [poolId])
   const history = useQuery(() => fetchPoolHistoryPage(poolId, page, pageSize, kind), [poolId, page, pageSize, kind])
+  const shareAsset = query.data?.pool.share_asset ?? ""
+  const holders = useQuery(async () => {
+    const current = query.data?.pool
+    if (!current || !networkHasEs()) return null
+    return fetchLpHolders(current, 20).catch(() => null)
+  }, [poolId, shareAsset])
   function setKind(next: PoolHistoryKind) {
     const copy = new URLSearchParams(params)
     if (next === "all") copy.delete("type")
@@ -107,6 +115,49 @@ export default function PoolDetail() {
               { label: t("Virtual value"), value: <span className="font-mono text-xs">{String(pool.virtual_value)}</span> },
             ]} />
           </Panel>
+          {networkHasEs() ? (
+            <Panel title={t("Top LP holders")} className="mb-4">
+              {holders.loading && !holders.data ? <LoadingBlock lines={3} /> : null}
+              {!holders.loading && !holders.data ? (
+                <p className="px-4 py-4 text-sm text-muted">{t("LP holders are not available right now because the balance index did not respond.")}</p>
+              ) : null}
+              {holders.data ? (
+                <div data-lp-holders="">
+                  <p className="border-b border-line px-4 py-2 text-xs text-muted">
+                    {t("{n} accounts hold this pool's share asset. Amounts are each holder's share of the current reserves, before the withdrawal fee.", { n: formatInt(holders.data.holders) })}
+                  </p>
+                  {holders.data.rows.length ? (
+                    <TableScroll>
+                      <table className="w-full min-w-[720px] text-start text-sm">
+                        <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
+                          <tr>
+                            <th className="px-4 py-2 font-medium">#</th>
+                            <th className="px-4 py-2 font-medium">{t("Account")}</th>
+                            <th className="px-4 py-2 text-end font-medium">{t("Share balance")}</th>
+                            <th className="px-4 py-2 text-end font-medium">{t("Pool share")}</th>
+                            <th className="px-4 py-2 text-end font-medium">{assetSymbol(pool.asset_a)}</th>
+                            <th className="px-4 py-2 text-end font-medium">{assetSymbol(pool.asset_b)}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          {holders.data.rows.map((row, index) => (
+                            <tr key={`${row.owner}-${index}`}>
+                              <td className="px-4 py-2 text-muted">{index + 1}</td>
+                              <td className="px-4 py-2"><AccountLink id={row.owner} /></td>
+                              <td className="px-4 py-2 text-end font-mono tabular-nums">{formatRaw(row.shares, peekAsset(pool.share_asset)?.precision ?? 5)}</td>
+                              <td className="px-4 py-2 text-end font-mono tabular-nums">{row.share == null ? "—" : `${(row.share * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`}</td>
+                              <td className="px-4 py-2 text-end font-mono tabular-nums">{formatRaw(row.amountA, precA)}</td>
+                              <td className="px-4 py-2 text-end font-mono tabular-nums">{formatRaw(row.amountB, precB)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TableScroll>
+                  ) : <p className="px-4 py-4 text-sm text-muted">{t("No account holds this pool's share asset.")}</p>}
+                </div>
+              ) : null}
+            </Panel>
+          ) : null}
           <Panel
             title={t("Recent deposits, withdrawals, and swaps")}
             extra={

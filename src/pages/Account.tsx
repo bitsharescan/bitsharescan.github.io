@@ -32,7 +32,7 @@ import {
 import { assetTitle, peekAsset, resolveAssets } from "../lib/directory.ts"
 import type { AssetInfo } from "../lib/directory.ts"
 import { asBig, compactUsd, formatFeePercent, formatInt, formatRaw, membershipExpirationDisplay, membershipOf, toFloat } from "../lib/format.ts"
-import { fetchAccountOps, type OpPage } from "../lib/history.ts"
+import { fetchAccountOps, type AccountOpsFilter, type OpPage } from "../lib/history.ts"
 import { OpKindToggle } from "../components/OpKindToggle.tsx"
 import { parseOpKind } from "../lib/ops.ts"
 import { opLabel, OPERATIONS } from "../lib/ops.ts"
@@ -40,10 +40,11 @@ import { linkClass, pool } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { systemAccountRole } from "../lib/labels.ts"
-import { coreSymbol } from "../lib/network.ts"
+import { coreSymbol, networkHasEs } from "../lib/network.ts"
 import { fetchBtsUsd } from "../lib/usd.ts"
 import { fetchAccountExtras, type AccountExtras, type ExtraCategory } from "../lib/accountValue.ts"
 import { accountApprovalKeys } from "../lib/proposals.ts"
+import { loadAuthorityTree, type AuthMember, type AuthTree } from "../lib/approvals.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { RawJsonButton } from "../components/RawJsonButton.tsx"
 import { db } from "../lib/node.ts"
@@ -73,9 +74,33 @@ export default function AccountPage() {
   const systemRole = systemAccountRole(account.data?.account.id, account.data?.account.name, id)
   const forceNode = search.get("source") === "node"
   const kind = parseOpKind(search.get("kind"))
+  const assetFilter = (search.get("asset") ?? "").trim()
+  const fromDate = validDay(search.get("from"))
+  const toDate = validDay(search.get("to"))
+  const resolvedAsset = useQuery(async () => {
+    if (!assetFilter) return null
+    const key = /^1\.3\.\d+$/.test(assetFilter) ? assetFilter : assetFilter.toUpperCase()
+    await resolveAssets([key])
+    const asset = peekAsset(key)
+    return asset?.id ? { id: asset.id, symbol: asset.symbol } : { id: "", symbol: assetFilter }
+  }, [assetFilter])
+  const assetId = assetFilter ? resolvedAsset.data?.id ?? null : null
+  const assetMissing = Boolean(assetFilter && resolvedAsset.data && !resolvedAsset.data.id)
+  const opsFilter: AccountOpsFilter = {
+    assetId: assetId || null,
+    from: fromDate ? `${fromDate}T00:00:00` : null,
+    // The "to" day is inclusive in the UI; the query end is the next midnight.
+    to: toDate ? `${nextDay(toDate)}T00:00:00` : null,
+  }
+  const filterKey = `${opsFilter.assetId ?? ""}|${opsFilter.from ?? ""}|${opsFilter.to ?? ""}|${assetMissing ? "missing" : ""}`
   const ops = useQuery(
-    () => (accountId ? fetchAccountOps(accountId, page, pageSize, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto", kind) : Promise.resolve(null)),
-    [accountId, page, pageSize, type, forceNode, kind],
+    () => {
+      if (!accountId) return Promise.resolve(null)
+      if (assetFilter && !resolvedAsset.data) return Promise.resolve(null)
+      if (assetMissing) return Promise.resolve({ rows: [], total: 0, relation: "eq" as const, hasNext: false } as OpPage)
+      return fetchAccountOps(accountId, page, pageSize, Number.isFinite(type) ? type : null, forceNode ? "node" : "auto", kind, opsFilter)
+    },
+    [accountId, page, pageSize, type, forceNode, kind, filterKey, resolvedAsset.data],
   )
   const [orders, setOrders] = useState<LimitOrder[] | null>(null)
   const [balances, setBalances] = useState<PricedBalance[] | null>(null)
@@ -401,8 +426,27 @@ export default function AccountPage() {
                       <option key={op.slug} value={index}>{opLabel(index)}</option>
                     ))}
                   </select>
+                  {networkHasEs() && !forceNode && ops.data?.source !== "node" ? (
+                    <HistoryFilters
+                      asset={assetFilter}
+                      from={fromDate}
+                      to={toDate}
+                      missing={assetMissing}
+                      onApply={(next) => {
+                        const copy = new URLSearchParams(search)
+                        for (const key of ["asset", "from", "to"] as const) {
+                          if (next[key]) copy.set(key, next[key])
+                          else copy.delete(key)
+                        }
+                        copy.set("page", "1")
+                        copy.set("tab", "operations")
+                        setSearch(copy)
+                      }}
+                    />
+                  ) : null}
                   </div>
                 </div>
+                {assetMissing ? <p className="border-b border-line px-4 py-2 text-xs text-amber-800">{t("Asset {asset} was not found.", { asset: assetFilter })}</p> : null}
                 {ops.loading && !ops.data ? <LoadingBlock /> : null}
                 {ops.error ? <div className="p-4"><ErrorBox message={ops.error} onRetry={ops.reload} /></div> : null}
                 {ops.data?.source === "node" ? <NodeHistoryNotice page={ops.data} filtered={type != null && Number.isFinite(type)} /> : null}
@@ -513,8 +557,8 @@ export default function AccountPage() {
               </TabsContent>
               <TabsContent value="authorities">
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <AuthorityCard title={t("Owner")} authority={full.account.owner} />
-                  <AuthorityCard title={t("Active")} authority={full.account.active} />
+                  <AuthorityCard title={t("Owner")} authority={full.account.owner} accountId={full.account.id} role="owner" />
+                  <AuthorityCard title={t("Active")} authority={full.account.active} accountId={full.account.id} role="active" />
                 </div>
               </TabsContent>
           </Panel>
@@ -738,11 +782,35 @@ function VoteTable({ votes, map }: { votes: string[]; map: Awaited<ReturnType<ty
   )
 }
 
-function AuthorityCard({ title, authority }: { title: string; authority: Authority }) {
+function AuthorityCard({ title, authority, accountId, role }: { title: string; authority: Authority; accountId?: string; role?: "owner" | "active" }) {
   const { t } = useI18n()
+  const [expanded, setExpanded] = useState(false)
+  const nested = authority.account_auths.length > 0 && Boolean(accountId && role)
+  const tree = useQuery(async () => (expanded && nested && accountId && role ? loadAuthorityTree(accountId, role) : null), [expanded, nested, accountId, role])
   return (
     <div className="px-4 pb-4">
-      <h3 className="mb-2 text-sm font-semibold">{title} · {t("threshold {n}", { n: authority.weight_threshold })}</h3>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title} · {t("threshold {n}", { n: authority.weight_threshold })}</h3>
+        {nested ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            className="rounded-md border border-line px-2 py-1 text-xs text-ink hover:text-link"
+            data-authority-tree-toggle={role}
+          >
+            {expanded ? t("Hide multisig tree") : t("Show multisig tree")}
+          </button>
+        ) : null}
+      </div>
+      {expanded && nested ? (
+        <div className="mb-3 rounded-lg border border-line px-3 py-2" data-authority-tree={role}>
+          {tree.loading ? <LoadingBlock lines={2} /> : null}
+          {tree.error ? <ErrorBox message={tree.error} onRetry={tree.reload} /> : null}
+          {tree.data ? <AuthorityBranch tree={tree.data} depth={0} /> : null}
+          {tree.data ? <p className="mt-2 text-xs text-muted">{t("Nested account authorities are expanded up to 10 levels; cycles are not expanded again.")}</p> : null}
+        </div>
+      ) : null}
       <ul className="divide-y divide-line rounded-lg border border-line">
         {authority.account_auths.map(([id, weight]) => (
           <li key={id} className="flex items-center justify-between px-3 py-2 text-sm">
@@ -827,5 +895,110 @@ function NodeHistoryNotice({ page, filtered }: { page: OpPage; filtered: boolean
       {filtered && info?.partial ? ` ${t("The type filter has searched the newest {n} operations so far; it searches further back as you page, up to the newest 3,960.", { n: formatInt(info.scanned) })}` : ""}
       {` ${t("Transaction ids are computed from the node.")}`}
     </div>
+  )
+}
+
+function validDay(value: string | null): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return ""
+  return Number.isFinite(Date.parse(`${value}T00:00:00Z`)) ? value : ""
+}
+
+function nextDay(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+}
+
+/** Asset and date-range filters for the account operation history (Elasticsearch only). Dates are UTC days. */
+function HistoryFilters({
+  asset,
+  from,
+  to,
+  missing,
+  onApply,
+}: {
+  asset: string
+  from: string
+  to: string
+  missing: boolean
+  onApply: (next: { asset: string; from: string; to: string }) => void
+}) {
+  const { t } = useI18n()
+  const [draft, setDraft] = useState(asset)
+  const [synced, setSynced] = useState(asset)
+  if (asset !== synced) {
+    // The URL changed elsewhere (clear button, back/forward): follow it without an effect.
+    setSynced(asset)
+    setDraft(asset)
+  }
+  const active = Boolean(asset || from || to)
+  const input = "h-9 rounded-lg border border-line bg-card px-2 text-sm text-ink"
+  return (
+    <form
+      className="flex max-w-full flex-wrap items-center gap-2"
+      data-history-filters=""
+      onSubmit={(event) => {
+        event.preventDefault()
+        onApply({ asset: draft.trim(), from, to })
+      }}
+    >
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          if (draft.trim() !== asset) onApply({ asset: draft.trim(), from, to })
+        }}
+        placeholder={t("Asset symbol or 1.3.x")}
+        aria-label={t("Filter by asset")}
+        aria-invalid={missing || undefined}
+        className={`${input} w-36 font-mono ${missing ? "border-danger" : ""}`}
+      />
+      <label className="flex items-center gap-1 text-xs text-muted">
+        {t("Start date")}
+        <input type="date" value={from} max={to || undefined} onChange={(event) => onApply({ asset: draft.trim(), from: event.target.value, to })} className={input} aria-label={t("From date (UTC)")} />
+      </label>
+      <label className="flex items-center gap-1 text-xs text-muted">
+        {t("End date")}
+        <input type="date" value={to} min={from || undefined} onChange={(event) => onApply({ asset: draft.trim(), from, to: event.target.value })} className={input} aria-label={t("To date (UTC)")} />
+      </label>
+      <span className="text-xs text-muted">{t("UTC")}</span>
+      {active ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft("")
+            onApply({ asset: "", from: "", to: "" })
+          }}
+          className="h-9 rounded-lg border border-line px-2 text-xs text-ink hover:text-link"
+        >
+          {t("Clear filters")}
+        </button>
+      ) : null}
+    </form>
+  )
+}
+
+/** Recursive authority members with their weights (no approval state, unlike the proposal view). */
+function AuthorityBranch({ tree, depth }: { tree: AuthTree; depth: number }) {
+  const { t } = useI18n()
+  return (
+    <ul className="text-sm">
+      {tree.members.map((member: AuthMember) => (
+        <li key={`${member.kind}:${member.id}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1" style={{ paddingInlineStart: depth * 16 }}>
+            {member.kind === "account" ? (
+              <span className="inline-flex items-center gap-1.5">
+                <AccountLink id={member.id} />
+                {member.child ? <span className="text-[11px] text-muted">{t("threshold {n}", { n: member.child.threshold })}</span> : null}
+              </span>
+            ) : (
+              <span className="inline-flex min-w-0 items-center gap-1 break-all font-mono text-xs">
+                {member.kind === "key" ? <Link to={`/key/${encodeURIComponent(member.id)}`} className="hover:text-link hover:underline">{member.id}</Link> : member.id}
+              </span>
+            )}
+            <span className="shrink-0 text-muted">{t("weight {n}", { n: member.weight })}</span>
+          </div>
+          {member.child && member.child.members.length ? <AuthorityBranch tree={member.child} depth={depth + 1} /> : null}
+        </li>
+      ))}
+    </ul>
   )
 }

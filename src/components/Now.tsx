@@ -26,6 +26,11 @@ export function NowProvider({ children }: { children: ReactNode }) {
   return <NowContext.Provider value={now}>{children}</NowContext.Provider>
 }
 
+/** Current time, refreshed every 5 seconds by NowProvider. Use instead of Date.now() during render. */
+export function useNow(): number {
+  return useContext(NowContext)
+}
+
 export function useTimeMode(): TimeMode {
   const [mode, setMode] = useState(getTimeMode)
   useEffect(() => subscribeTimeMode(setMode), [])

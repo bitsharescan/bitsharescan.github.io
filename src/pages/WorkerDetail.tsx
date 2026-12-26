@@ -11,6 +11,7 @@ import { linkClass, safeHttpUrl } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
+import { fetchWorkerBudgets, type WorkerBudget } from "../lib/workerBudget.ts"
 
 export default function WorkerDetail() {
   const { id = "" } = useParams()
@@ -33,6 +34,12 @@ export default function WorkerDetail() {
     return { yes, no }
   }, [query.data?.row?.id])
   const row = query.data?.row
+  const budgetQuery = useQuery(async () => {
+    if (!row) return null
+    const map = await fetchWorkerBudgets([row])
+    return map.get(row.id) ?? null
+  }, [row?.id, row?.vestingId])
+  const budget: WorkerBudget | null = budgetQuery.data ?? null
   const btsUsd = query.data?.quote.price ?? null
   const core = coreSymbol()
 
@@ -69,6 +76,10 @@ export default function WorkerDetail() {
               { label: "Type", value: t(row.type) },
               ...(row.burned != null ? [{ label: "Total burned", value: `${formatRaw(row.burned, 5)} ${core}` }] : []),
               { label: "Vesting balance", value: row.vestingId ? <Link to={`/object/${row.vestingId}`} className={`${linkClass} font-mono text-xs`}>{row.vestingId}</Link> : "—" },
+              { label: "Unpaid balance", hint: "Unclaimed worker pay sitting in the worker's vesting balance.", value: budget?.unpaid == null ? "—" : `${formatRaw(budget.unpaid, 5)} ${core}` },
+              { label: "Total period budget", hint: "Daily pay × total days of the worker period.", value: budget ? `${formatRaw(budget.totalBudget, 5)} ${core}` : "—" },
+              { label: "Days (elapsed / left)", value: budget ? `${formatDecimal(budget.elapsedDays, 1)} / ${formatDecimal(budget.remainingDays, 1)} ${t("days")}` : "—" },
+              { label: "Est. remaining budget", hint: "Daily pay × days left in the period. An estimate: actual pay depends on votes in each maintenance interval.", value: budget ? `${formatRaw(budget.remainingBudget, 5)} ${core}` : "—" },
               { label: "Vote for", value: <span className="font-mono text-xs">{row.voteFor || "—"}</span> },
               { label: "Vote against", value: <span className="font-mono text-xs">{row.voteAgainst || "—"}</span> },
             ]} />
