@@ -11,6 +11,7 @@ import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
 import { useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { useUrlState } from "../hooks/useUrlState.ts"
+import { EventMarkerLayer, EventMarkerToggle, useEventMarkers, type MarkerLayout } from "../components/ChartEventMarkers.tsx"
 
 const COLORS = ["#0784c3", "#00a186", "#d97706", "#7c3aed", "#e11d48", "#0f766e", "#ca8a04", "#64748b"]
 const OTHER_COLOR = "#64748b"
@@ -45,6 +46,7 @@ export default function ChartDetail() {
   const [quote, setQuote] = useState<BtsUsd | null>(null)
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [notice, setNotice] = useState<ChartNotice | null>(null)
+  const [showEvents, setShowEvents] = useState(true)
 
   useEffect(() => {
     if (!isPrice) {
@@ -205,7 +207,10 @@ export default function ChartDetail() {
       {view === "line" && points ? (
         <>
           <ChartSummary series={sliced} digits={chart.digits} bucket={bucket} stack={Boolean(chart.stack)} />
-          <AreaChart series={sliced} digits={chart.digits} bucket={bucket} stack={Boolean(chart.stack)} onZoom={(start, end) => setZoom([start, end])} />
+          <div className="mb-2 flex justify-end">
+            <EventMarkerToggle checked={showEvents} onChange={setShowEvents} />
+          </div>
+          <AreaChart series={sliced} digits={chart.digits} bucket={bucket} stack={Boolean(chart.stack)} markers={showEvents} onZoom={(start, end) => setZoom([start, end])} />
         </>
       ) : null}
       {view === "line" && rows?.length ? (
@@ -477,7 +482,7 @@ function stackAreaPaths(series: LineSeries[], xAt: (index: number) => number, yA
   })
 }
 
-function AreaChart({ series, digits, bucket, stack = false, onZoom }: { series: LineSeries[]; digits: number; bucket: "day" | "month"; stack?: boolean; onZoom: (start: number, end: number) => void }) {
+function AreaChart({ series, digits, bucket, stack = false, markers = false, onZoom }: { series: LineSeries[]; digits: number; bucket: "day" | "month"; stack?: boolean; markers?: boolean; onZoom: (start: number, end: number) => void }) {
   useTimeMode()
   const { t } = useI18n()
   const host = useRef<HTMLDivElement>(null)
@@ -494,7 +499,7 @@ function AreaChart({ series, digits, bucket, stack = false, onZoom }: { series: 
     return () => observer.disconnect()
   }, [])
   const base = series[0]?.points ?? []
-  if (base.length < 2) return <p className="text-sm text-muted">{t("No chart data")}</p>
+  const markerDates = useMemo(() => base.map((point) => point.date), [base])
   const height = 340
   const leftRows = stack ? series : series.filter((row) => row.axis !== "right")
   const rightRows = stack ? [] : series.filter((row) => row.axis === "right")
@@ -502,6 +507,9 @@ function AreaChart({ series, digits, bucket, stack = false, onZoom }: { series: 
   const pad = { l: 56, r: dual ? 52 : 16, t: 16, b: 32 }
   const innerW = width - pad.l - pad.r
   const innerH = height - pad.t - pad.b
+  const markerLayout: MarkerLayout = { dates: markerDates, bucket, width, padLeft: pad.l, padRight: pad.r, padTop: pad.t, plotHeight: innerH, inset: 8 }
+  const eventMarkers = useEventMarkers(markerLayout, markers)
+  if (base.length < 2) return <p className="text-sm text-muted">{t("No chart data")}</p>
   function axisScale(rows: LineSeries[], totals?: number[]) {
     const values = totals ?? rows.flatMap((row) => row.points.map((point) => point.value))
     if (!values.length) return { min: 0, span: 1, digits, yAt: (_value: number) => pad.t + innerH }
@@ -583,6 +591,7 @@ function AreaChart({ series, digits, bucket, stack = false, onZoom }: { series: 
           <text key={index} x={xAt(index)} y={height - 8} fontSize="11" fill="var(--color-muted)" textAnchor={index === 0 ? "start" : index === base.length - 1 ? "end" : "middle"}>{dateLabel(base[index]?.date ?? "", bucket, bucket === "month" || spansYears(base)).slice(bucket === "day" && !spansYears(base) ? 5 : 0)}</text>
         ))}
       </svg>
+      <EventMarkerLayer markers={eventMarkers} layout={markerLayout} />
       {hover != null ? (
         <div className="pointer-events-none absolute right-4 top-3 rounded-md border border-line bg-card px-2 py-1 text-xs text-ink shadow">
           <div className="text-muted">{dated(base[hover]?.date ?? "", bucket)}</div>

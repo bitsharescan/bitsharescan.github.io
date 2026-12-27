@@ -9,6 +9,7 @@ const load = {
   Blocks: () => import("../pages/Blocks.tsx"),
   ChartDetail: () => import("../pages/ChartDetail.tsx"),
   Charts: () => import("../pages/Charts.tsx"),
+  History: () => import("../pages/History.tsx"),
   LargeTransfers: () => import("../pages/LargeTransfers.tsx"),
   Accounts: () => import("../pages/Accounts.tsx"),
   LabelAccounts: () => import("../pages/LabelAccounts.tsx"),
@@ -73,6 +74,7 @@ export const BlockDetail = lazyPage(load.BlockDetail)
 export const Blocks = lazyPage(load.Blocks)
 export const ChartDetail = lazyPage(load.ChartDetail)
 export const Charts = lazyPage(load.Charts)
+export const History = lazyPage(load.History)
 export const LargeTransfers = lazyPage(load.LargeTransfers)
 export const Accounts = lazyPage(load.Accounts)
 export const LabelAccounts = lazyPage(load.LabelAccounts)
@@ -136,6 +138,7 @@ const STATIC_ROUTES: Record<string, Loader> = {
   "/txs": load.Transactions,
   "/confidential": load.Confidential,
   "/charts": load.Charts,
+  "/history": load.History,
   "/large-transfers": load.LargeTransfers,
   "/accounts": load.Accounts,
   "/referrals": load.Referrals,

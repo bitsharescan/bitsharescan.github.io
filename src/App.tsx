@@ -41,6 +41,7 @@ function AppShell() {
             <Route index element={<Home />} />
             <Route path="charts" element={<pages.Charts />} />
             <Route path="charts/:id" element={<pages.ChartDetail />} />
+            <Route path="history" element={<pages.History />} />
             <Route path="large-transfers" element={<pages.LargeTransfers />} />
             <Route path="accounts" element={<pages.Accounts />} />
             <Route path="accounts/label/:label" element={<pages.LabelAccounts />} />

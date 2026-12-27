@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { displayUnit } from "../lib/network.ts"
 import { formatDecimal, formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { EventMarkerLayer, useEventMarkers, type MarkerBucket, type MarkerLayout } from "./ChartEventMarkers.tsx"
 
 export type SeriesPoint = { date: string; value: number }
 export type ChartSeries = {
@@ -25,10 +26,15 @@ export function MultiSeriesChart({
   series,
   integer = false,
   empty = "No chart data",
+  markers = false,
+  markerBucket = "day",
 }: {
   series: ChartSeries[]
   integer?: boolean
   empty?: string
+  /** Draw chronicle milestones that fall inside the displayed dates. */
+  markers?: boolean
+  markerBucket?: MarkerBucket
 }) {
   const { t } = useI18n()
   const [hover, setHover] = useState<number | null>(null)
@@ -59,6 +65,12 @@ export function MultiSeriesChart({
       }
     })
   }, [series, dates])
+
+  const leftForMarkers = aligned.filter((row) => row.axis !== "right")
+  const rightForMarkers = aligned.filter((row) => row.axis === "right")
+  const dualForMarkers = leftForMarkers.length > 0 && rightForMarkers.length > 0
+  const markerLayout: MarkerLayout = { dates, bucket: markerBucket, width, padLeft: 56, padRight: dualForMarkers ? 56 : 16, padTop: 16, plotHeight: 240 - 16 - 28 }
+  const eventMarkers = useEventMarkers(markerLayout, markers && dates.length > 0 && aligned.length > 0)
 
   if (!dates.length || !aligned.length) {
     return <p className="px-4 py-8 text-center text-sm text-muted">{t(empty)}</p>
@@ -169,6 +181,7 @@ export function MultiSeriesChart({
           </span>
         ))}
       </div>
+      <EventMarkerLayer markers={eventMarkers} layout={markerLayout} />
       {hover != null ? (
         <div className="pointer-events-none absolute right-4 top-3 rounded-md border border-line bg-card px-2 py-1 text-xs text-ink shadow">
           <div className="text-muted">{dates[hover]}</div>

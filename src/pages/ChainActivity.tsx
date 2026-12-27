@@ -1,7 +1,9 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { MultiSeriesChart, type ChartSeries } from "../components/MultiSeriesChart.tsx"
+import { EventMarkerToggle } from "../components/ChartEventMarkers.tsx"
 import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { useState } from "react"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useUrlState } from "../hooks/useUrlState.ts"
 import { ACTIVITY_RANGES, AGGREGATIONS, aggregate, loadChainActivity, sliceRange, type ActivityBucket, type ActivityRange, type Aggregation } from "../lib/chainActivity.ts"
@@ -25,6 +27,7 @@ export default function ChainActivity() {
   useTitle("Chain activity history")
   const [range, setRange] = useUrlState<ActivityRange>("range", "1y", ACTIVITY_RANGES)
   const [by, setBy] = useUrlState<Aggregation>("by", "day", AGGREGATIONS)
+  const [showEvents, setShowEvents] = useState(true)
   const query = useQuery(() => loadChainActivity(), [])
   const snapshot = query.data
   const days = snapshot ? sliceRange(snapshot.days, range) : []
@@ -69,6 +72,7 @@ export default function ChainActivity() {
               {t(AGG_LABEL[item])}
             </button>
           ))}
+          <EventMarkerToggle checked={showEvents} onChange={setShowEvents} />
           <button type="button" onClick={download} disabled={!rows.length} className="h-8 rounded-md border border-line px-2.5 text-xs font-medium text-ink disabled:opacity-50">
             {t("Download CSV")}
           </button>
@@ -90,13 +94,13 @@ export default function ChainActivity() {
         <>
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
             <Panel title={t("Operations and transactions")} className="lg:col-span-2">
-              <MultiSeriesChart integer empty="No data yet." series={[series(rows, "ops", "Operations", (row) => row.ops), series(rows, "txs", "Transactions", (row) => row.txs)]} />
+              <MultiSeriesChart markers={showEvents} markerBucket={by} integer empty="No data yet." series={[series(rows, "ops", "Operations", (row) => row.ops), series(rows, "txs", "Transactions", (row) => row.txs)]} />
             </Panel>
             <Panel title={t(activeLabel)}>
-              <MultiSeriesChart integer empty="No data yet." series={[series(rows, "active", activeLabel, (row) => row.active, "#7c3aed")]} />
+              <MultiSeriesChart markers={showEvents} markerBucket={by} integer empty="No data yet." series={[series(rows, "active", activeLabel, (row) => row.active, "#7c3aed")]} />
             </Panel>
             <Panel title={t("New accounts")}>
-              <MultiSeriesChart integer empty="No data yet." series={[series(rows, "new", "New accounts", (row) => row.newAccounts, "#d97706")]} />
+              <MultiSeriesChart markers={showEvents} markerBucket={by} integer empty="No data yet." series={[series(rows, "new", "New accounts", (row) => row.newAccounts, "#d97706")]} />
             </Panel>
           </div>
           <Panel className="mt-4" title={t("Recent periods")} extra={<span className="text-xs text-muted">{t(AGG_LABEL[by])} · UTC</span>}>

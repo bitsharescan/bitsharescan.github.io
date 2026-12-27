@@ -36,6 +36,7 @@ const NAV: NavItem[] = [
       { label: "Pending transactions", to: "/pending" },
       { label: "Accounts", to: "/accounts" },
       { label: "Charts", to: "/charts" },
+      { label: "BitShares Chronicle", to: "/history" },
       { label: "Watchlist", to: "/watchlist" },
     ],
   },
@@ -687,6 +688,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <FooterLink to="/supply">{withCoreSymbol(t("BTS supply composition"))}</FooterLink>
               <FooterLink to="/confidential">{t("Confidential transfers")}</FooterLink>
               <FooterLink to="/charts">{t("Charts")}</FooterLink>
+              <FooterLink to="/history">{t("BitShares Chronicle")}</FooterLink>
               <FooterLink to="/watchlist">{t("Watchlist")}</FooterLink>
               <FooterLink to="/export">{t("Data export")}</FooterLink>
               <FooterLink to="/assets">{t("Assets")}</FooterLink>
