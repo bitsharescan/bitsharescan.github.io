@@ -97,6 +97,7 @@ const NAV: NavItem[] = [
     label: "Tools",
     children: [
       { label: "Fee & signature tools", to: "/tx-tools" },
+      { label: "Developer tools", to: "/dev-tools" },
       { label: "Public key lookup", to: "/key" },
       { label: "Export Data", to: "/export" },
       { label: "Custom authorities", to: "/custom-authorities" },
@@ -691,6 +692,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <FooterLink to="/charts">{t("Charts")}</FooterLink>
               <FooterLink to="/history">{t("BitShares Chronicle")}</FooterLink>
               <FooterLink to="/docs">{t("BitShares technical docs")}</FooterLink>
+              <FooterLink to="/dev-tools">{t("Developer tools")}</FooterLink>
               <FooterLink to="/watchlist">{t("Watchlist")}</FooterLink>
               <FooterLink to="/export">{t("Data export")}</FooterLink>
               <FooterLink to="/assets">{t("Assets")}</FooterLink>

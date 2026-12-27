@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { Check, Copy } from "lucide-react"
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Crumbs } from "../components/widgets.tsx"
@@ -16,8 +16,9 @@ import {
   type DocObjectType,
 } from "../lib/docsData.ts"
 import { DOC_OPERATIONS, DOC_OP_CATEGORIES, type DocOpCategory } from "../lib/docsOperations.ts"
+import { Cookbook } from "../components/DocsCookbook.tsx"
 
-type SectionId = "architecture" | "api" | "operations" | "bsips" | "node"
+type SectionId = "architecture" | "api" | "operations" | "bsips" | "node" | "cookbook"
 
 const SECTIONS: { id: SectionId; label: string; zh: string }[] = [
   { id: "architecture", label: "Architecture & object model", zh: "架构与对象模型" },
@@ -25,6 +26,7 @@ const SECTIONS: { id: SectionId; label: string; zh: string }[] = [
   { id: "operations", label: "All operations", zh: "Operation 全集" },
   { id: "bsips", label: "Protocol proposals (BSIPs)", zh: "重要协议提案（BSIP）" },
   { id: "node", label: "Node ops, CLI & official docs", zh: "节点运维、CLI 与官方索引" },
+  { id: "cookbook", label: "Cookbook and pitfalls", zh: "实战代码与避坑指南" },
 ]
 
 const SECTION_LINKS: Record<SectionId, string[]> = {
@@ -46,6 +48,7 @@ const SECTION_LINKS: Record<SectionId, string[]> = {
     "https://github.com/bitshares/bitshares-core/blob/master/libraries/protocol/include/graphene/protocol/operations.hpp",
   ],
   bsips: ["https://github.com/bitshares/bsips"],
+  cookbook: [],
   node: [
     "https://github.com/bitshares/bitshares-core/wiki/ElasticSearch-Plugin",
     "https://github.com/bitshares/bitshares-core/wiki/Delayed-Node",
@@ -269,6 +272,53 @@ const SUB_EXAMPLE = `> {"id":1,"method":"call","params":[1,"login",["",""]]}
 # 取消全部订阅
 > {"id":5,"method":"call","params":[2,"cancel_all_subscriptions",[]]}`
 
+
+const NO_TRY = new Set(["login", "set_subscribe_callback", "subscribe_to_market", "broadcast_transaction", "broadcast_transaction_synchronous", "broadcast_transaction_with_callback", "broadcast_block"])
+
+const TRY_PARAMS: Record<string, string> = {
+  database: "[]",
+  history: "[]",
+  network_broadcast: "[]",
+  get_objects: '[["2.1.0"]]',
+  get_chain_id: "[]",
+  get_global_properties: "[]",
+  get_dynamic_global_properties: "[]",
+  get_chain_properties: "[]",
+  get_block: "[1]",
+  get_block_header: "[1]",
+  get_transaction: "[1, 0]",
+  get_accounts: '[["committee-account"]]',
+  get_full_accounts: '[["committee-account"], false]',
+  get_account_by_name: '["committee-account"]',
+  lookup_accounts: '["a", 10]',
+  get_account_count: "[]",
+  get_account_balances: '["committee-account", []]',
+  get_vesting_balances: '["committee-account"]',
+  lookup_asset_symbols: '[["BTS"]]',
+  list_assets: '["A", 10]',
+  get_asset_count: "[]",
+  get_order_book: '["BTS", "CNY", 10]',
+  get_limit_orders: '["BTS", "CNY", 10]',
+  get_ticker: '["BTS", "CNY"]',
+  get_24_volume: '["BTS", "CNY"]',
+  list_liquidity_pools: "[10]",
+  get_account_history: '["committee-account", "1.11.0", 10, "1.11.0"]',
+  get_blocks: "[1, 2]",
+  get_asset_holders_count: '["BTS"]',
+}
+
+function methodName(signature: string) {
+  const m = signature.match(/([A-Za-z0-9_]+)\s*\(/)
+  return m ? m[1] : signature
+}
+
+function tryHref(api: string, signature: string) {
+  const method = methodName(signature)
+  const params = TRY_PARAMS[method] ?? "[]"
+  const q = new URLSearchParams({ tab: "rpc", api, method, params })
+  return "/dev-tools?" + q.toString()
+}
+
 function Api({ q }: { q: string }) {
   const { t } = useI18n()
   const groups = API_GROUPS.filter((g) => has(q, g.group, g.zh, g.note, ...g.methods))
@@ -324,6 +374,7 @@ function Api({ q }: { q: string }) {
                 <th className={TH}>API</th>
                 <th className={TH}>{t("Method signature")}</th>
                 <th className={TH}>{t("Description")}</th>
+                <th className={TH}>{t("Try it")}</th>
               </tr>
             </thead>
             <tbody>
@@ -332,6 +383,11 @@ function Api({ q }: { q: string }) {
                   <td className={TD + " whitespace-nowrap font-mono text-xs"}>{m.api}</td>
                   <td className={TD + " font-mono text-xs"}>{m.signature}</td>
                   <td className={TD}>{m.zh}</td>
+                  <td className={TD + " whitespace-nowrap"}>
+                    {NO_TRY.has(methodName(m.signature)) ? <span className="text-xs text-muted">—</span> : (
+                      <Link to={tryHref(m.api, m.signature)} className="text-xs text-link hover:underline">{t("Try it")}</Link>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -626,6 +682,10 @@ export default function Docs() {
       </div>
       <p className="mt-1 max-w-3xl text-sm text-muted">{t("Translated and organized from the official BitShares documentation and the bitshares-core source: architecture, APIs, all operations, BSIPs and node operations.")}</p>
       {lang === "zh" || lang === "zh-TW" ? null : <p className="mt-1 max-w-3xl text-xs text-muted">{t("Documentation content is written in Chinese.")}</p>}
+      <p className="mt-1 flex flex-wrap gap-3 text-xs">
+        <Link to="/dev-tools" className="text-link hover:underline">{t("Developer tools")}</Link>
+        <Link to="/tx-tools" className="text-link hover:underline">{t("Fee & signature tools")}</Link>
+      </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
@@ -668,6 +728,7 @@ export default function Docs() {
           {section === "operations" ? <Operations q={q} /> : null}
           {section === "bsips" ? <Bsips q={q} /> : null}
           {section === "node" ? <NodeOps q={q} /> : null}
+          {section === "cookbook" ? <Cookbook /> : null}
         </div>
       </div>
     </div>

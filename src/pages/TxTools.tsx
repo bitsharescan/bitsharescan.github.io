@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Link } from "react-router-dom"
 import { CopyButton, Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { useTitle } from "../hooks/useQuery.ts"
@@ -7,6 +8,7 @@ import { analyzeTransaction, estimateTransferFee, parseTxJson, type TxToolResult
 import { cleanError, linkClass } from "../lib/utils.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { BroadcastTab, HexTab } from "../components/TxDevTabs.tsx"
 
 /** One public key can be referenced by thousands of accounts; list a few and link the rest to the key lookup page. */
 const KEY_ACCOUNT_LIMIT = 25
@@ -31,7 +33,15 @@ const SAMPLE = `{
 export default function TxTools() {
   const { t } = useI18n()
   useTitle("Fee & signature tools")
-  const [tab, setTab] = useState<"transfer" | "json">("transfer")
+  const [search, setSearch] = useSearchParams()
+  const tabParam = search.get("tab")
+  const tab: "transfer" | "json" | "broadcast" | "hex" = tabParam === "json" || tabParam === "broadcast" || tabParam === "hex" ? tabParam : "transfer"
+  function setTab(next: "transfer" | "json" | "broadcast" | "hex") {
+    const copy = new URLSearchParams(search)
+    if (next === "transfer") copy.delete("tab")
+    else copy.set("tab", next)
+    setSearch(copy, { replace: true })
+  }
   const [from, setFrom] = useState("committee-account")
   const [to, setTo] = useState("bitshares")
   const [amount, setAmount] = useState("1")
@@ -80,16 +90,26 @@ export default function TxTools() {
         {t("Estimate required fees with get_required_fees, and see who can sign a transaction with get_potential_signatures / get_required_signatures / verify_authority / validate_transaction. Public keys only — never paste a WIF or private key.")}
       </p>
 
-      <div className="mb-4 flex rounded-lg border border-line p-0.5 text-sm w-fit">
+      <div className="mb-4 flex max-w-full flex-wrap rounded-lg border border-line p-0.5 text-sm w-fit">
         <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "transfer" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("transfer")}>
           {t("Transfer fee estimate")}
         </button>
         <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "json" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("json")}>
           {t("Paste transaction JSON")}
         </button>
+        <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "broadcast" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("broadcast")}>
+          {t("Broadcast signed transaction")}
+        </button>
+        <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "hex" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("hex")}>
+          {t("Transaction hex inspector")}
+        </button>
       </div>
+      <p className="mb-3 flex flex-wrap gap-3 text-xs">
+        <Link to="/dev-tools" className={linkClass}>{t("Developer tools")}</Link>
+        <Link to="/docs" className={linkClass}>{t("BitShares technical docs")}</Link>
+      </p>
 
-      {tab === "transfer" ? (
+      {tab === "broadcast" ? <BroadcastTab /> : tab === "hex" ? <HexTab /> : tab === "transfer" ? (
         <Panel title={t("Transfer fee estimate")} className="mb-4">
           <form onSubmit={runTransfer} className="grid gap-3 p-4 sm:grid-cols-2">
             <label className="text-sm">
@@ -143,9 +163,13 @@ export default function TxTools() {
         </Panel>
       )}
 
-      {error ? <div className="mb-4"><ErrorBox message={error} /></div> : null}
-      {busy && !result ? <LoadingBlock lines={4} /> : null}
-      {result ? <ResultView result={result} /> : null}
+      {tab === "transfer" || tab === "json" ? (
+        <>
+          {error ? <div className="mb-4"><ErrorBox message={error} /></div> : null}
+          {busy && !result ? <LoadingBlock lines={4} /> : null}
+          {result ? <ResultView result={result} /> : null}
+        </>
+      ) : null}
     </div>
   )
 }
