@@ -99,6 +99,12 @@ function AppShell() {
             <Route path="orders" element={<pages.OpenOrders />} />
             <Route path="rankings" element={<pages.Rankings />} />
             <Route path="flows" element={<pages.Flows />} />
+            <Route path="route-scanner" element={<pages.RouteScanner />} />
+            <Route path="authority" element={<pages.AuthorityPage />} />
+            <Route path="authority/:id" element={<pages.AuthorityPage />} />
+            <Route path="trace" element={<pages.TracePage />} />
+            <Route path="trace/:id" element={<pages.TracePage />} />
+            <Route path="batch-tools" element={<pages.BatchTools />} />
             <Route path="supply" element={<pages.SupplyComposition />} />
             <Route path="chain-activity" element={<pages.ChainActivity />} />
             <Route path="op-activity" element={<pages.OpActivity />} />

@@ -11,6 +11,7 @@ import { currentNetwork } from "../lib/network.ts"
 import { hostnameOf, listedApiNodes, listedSeedNodes, probeNodes, witnessEndpoint } from "../lib/nodes.ts"
 import type { NodeProbe } from "../lib/nodes.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { NodeSwitcher } from "../components/NodeSwitcher.tsx"
 
 const COLORS = ["#1d9bf0", "#00ba7c", "#f4212e", "#d97706", "#71767b", "#8b5cf6"]
 
@@ -102,6 +103,7 @@ export default function NodeTracker() {
   return (
     <div>
       <Crumbs items={[{ label: "Home", to: "/" }, { label: "Node tracker" }]} />
+      <NodeSwitcher />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{t("Node tracker")}</h1>

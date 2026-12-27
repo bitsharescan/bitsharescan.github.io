@@ -174,3 +174,24 @@ export function withCoreSymbol(text: string): string {
 export function displayUnit(unit: string): string {
   return unit === "BTS" ? coreSymbol() : unit
 }
+
+const PIN_PREFIX = "bitscan.rpc-pin."
+
+/** True when the user explicitly picked a node in the speed test / switcher. A pinned node is not replaced by public fallbacks. */
+export function rpcPinned(): boolean {
+  try {
+    return localStorage.getItem(PIN_PREFIX + currentNetwork()) === "1"
+  } catch {
+    return false
+  }
+}
+
+export function setRpcPinned(on: boolean) {
+  try {
+    const key = PIN_PREFIX + currentNetwork()
+    if (on) localStorage.setItem(key, "1")
+    else localStorage.removeItem(key)
+  } catch {
+    /* private mode */
+  }
+}

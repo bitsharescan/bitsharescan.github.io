@@ -67,6 +67,10 @@ const load = {
   IssuerIncome: () => import("../pages/IssuerIncome.tsx"),
   VoteConcentration: () => import("../pages/VoteConcentration.tsx"),
   StorageCatalogs: () => import("../pages/StorageCatalogs.tsx"),
+  RouteScanner: () => import("../pages/RouteScanner.tsx"),
+  AuthorityPage: () => import("../pages/Authority.tsx"),
+  TracePage: () => import("../pages/Trace.tsx"),
+  BatchTools: () => import("../pages/BatchTools.tsx"),
 }
 
 export const AccountPage = lazyPage(load.Account)
@@ -134,6 +138,10 @@ export const OpActivity = lazyPage(load.OpActivity)
 export const IssuerIncome = lazyPage(load.IssuerIncome)
 export const VoteConcentration = lazyPage(load.VoteConcentration)
 export const StorageCatalogs = lazyPage(load.StorageCatalogs)
+export const RouteScanner = lazyPage(load.RouteScanner)
+export const AuthorityPage = lazyPage(load.AuthorityPage)
+export const TracePage = lazyPage(load.TracePage)
+export const BatchTools = lazyPage(load.BatchTools)
 
 type Loader = () => Promise<{ default: ComponentType<object> }>
 
@@ -180,6 +188,10 @@ const STATIC_ROUTES: Record<string, Loader> = {
   "/orders": load.OpenOrders,
   "/rankings": load.Rankings,
   "/flows": load.Flows,
+  "/route-scanner": load.RouteScanner,
+  "/authority": load.AuthorityPage,
+  "/trace": load.TracePage,
+  "/batch-tools": load.BatchTools,
   "/supply": load.SupplyComposition,
   "/chain-activity": load.ChainActivity,
   "/op-activity": load.OpActivity,
@@ -206,6 +218,8 @@ const DYNAMIC_ROUTES: Array<[RegExp, Loader]> = [
   [/^\/ticket\/[^/]+$/, load.TicketDetail],
   [/^\/object\/[^/]+$/, load.ObjectPage],
   [/^\/key\/[^/]+$/, load.KeyLookup],
+  [/^\/authority\/[^/]+$/, load.AuthorityPage],
+  [/^\/trace\/[^/]+$/, load.TracePage],
 ]
 
 export function normalizeRoutePath(pathname: string): string {

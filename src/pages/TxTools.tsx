@@ -9,6 +9,7 @@ import { cleanError, linkClass } from "../lib/utils.ts"
 import { coreSymbol } from "../lib/network.ts"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { BroadcastTab, HexTab } from "../components/TxDevTabs.tsx"
+import { BuilderTab, FeeCalcTab } from "../components/TxBuilderTabs.tsx"
 
 /** One public key can be referenced by thousands of accounts; list a few and link the rest to the key lookup page. */
 const KEY_ACCOUNT_LIMIT = 25
@@ -35,8 +36,8 @@ export default function TxTools() {
   useTitle("Fee & signature tools")
   const [search, setSearch] = useSearchParams()
   const tabParam = search.get("tab")
-  const tab: "transfer" | "json" | "broadcast" | "hex" = tabParam === "json" || tabParam === "broadcast" || tabParam === "hex" ? tabParam : "transfer"
-  function setTab(next: "transfer" | "json" | "broadcast" | "hex") {
+  const tab: "transfer" | "json" | "broadcast" | "hex" | "builder" | "fees" = tabParam === "json" || tabParam === "broadcast" || tabParam === "hex" || tabParam === "builder" || tabParam === "fees" ? tabParam : "transfer"
+  function setTab(next: "transfer" | "json" | "broadcast" | "hex" | "builder" | "fees") {
     const copy = new URLSearchParams(search)
     if (next === "transfer") copy.delete("tab")
     else copy.set("tab", next)
@@ -103,13 +104,20 @@ export default function TxTools() {
         <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "hex" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("hex")}>
           {t("Transaction hex inspector")}
         </button>
+        <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "builder" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("builder")}>
+          {t("Unsigned transaction builder")}
+        </button>
+        <button type="button" className={`rounded-md px-3 py-1.5 ${tab === "fees" ? "bg-link text-white" : "text-muted"}`} onClick={() => setTab("fees")}>
+          {t("Precision fee calculator")}
+        </button>
       </div>
       <p className="mb-3 flex flex-wrap gap-3 text-xs">
         <Link to="/dev-tools" className={linkClass}>{t("Developer tools")}</Link>
         <Link to="/docs" className={linkClass}>{t("BitShares technical docs")}</Link>
+        <Link to="/dev-tools?tab=crypto" className={linkClass}>{t("Offline key & memo inspector")}</Link>
       </p>
 
-      {tab === "broadcast" ? <BroadcastTab /> : tab === "hex" ? <HexTab /> : tab === "transfer" ? (
+      {tab === "builder" ? <BuilderTab onInspect={(json) => { try { sessionStorage.setItem("bitscan.hex-json", json) } catch { /* ignore */ } setTab("hex") }} /> : tab === "fees" ? <FeeCalcTab /> : tab === "broadcast" ? <BroadcastTab /> : tab === "hex" ? <HexTab /> : tab === "transfer" ? (
         <Panel title={t("Transfer fee estimate")} className="mb-4">
           <form onSubmit={runTransfer} className="grid gap-3 p-4 sm:grid-cols-2">
             <label className="text-sm">

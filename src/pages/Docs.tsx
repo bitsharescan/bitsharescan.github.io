@@ -685,6 +685,8 @@ export default function Docs() {
       <p className="mt-1 flex flex-wrap gap-3 text-xs">
         <Link to="/dev-tools" className="text-link hover:underline">{t("Developer tools")}</Link>
         <Link to="/tx-tools" className="text-link hover:underline">{t("Fee & signature tools")}</Link>
+        <Link to="/tx-tools?tab=builder" className="text-link hover:underline">{t("Unsigned transaction builder")}</Link>
+        <Link to="/dev-tools?tab=crypto" className="text-link hover:underline">{t("Offline key & memo inspector")}</Link>
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

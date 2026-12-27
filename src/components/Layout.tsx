@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog"
 import { ChevronDown, Clock, Globe, Menu, Settings, Star, X } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
-import { NavLink, useLocation } from "react-router-dom"
+import { Link, NavLink, useLocation } from "react-router-dom"
 import { loadConfig, saveConfig, type AppConfig } from "../lib/config.ts"
 import { getNode, retryNode, type NodeStatus } from "../lib/node.ts"
 import { NETWORKS, coreSymbol, currentNetwork, endpointUrlError, networkInfo, switchNetwork, withCoreSymbol, type NetworkId } from "../lib/network.ts"
@@ -47,6 +47,7 @@ const NAV: NavItem[] = [
       { label: "Chain activity history", to: "/chain-activity" },
       { label: "Rankings", to: "/rankings" },
       { label: "Exchange flows", to: "/flows" },
+      { label: "Fund flow tracer", to: "/trace" },
       { label: "BTS supply composition", to: "/supply" },
       { label: "Open orders", to: "/orders" },
       { label: "24h Large Transfers", to: "/large-transfers" },
@@ -68,6 +69,7 @@ const NAV: NavItem[] = [
     label: "Markets",
     children: [
       { label: "DEX markets", to: "/markets" },
+      { label: "Route & spread scanner", to: "/route-scanner" },
       { label: "BTS markets", to: "/market/BTS" },
     ],
   },
@@ -104,6 +106,8 @@ const NAV: NavItem[] = [
       { label: "On-chain storage", to: "/storage" },
       { label: "Confidential transfers", to: "/confidential" },
       { label: "Node tracker", to: "/nodetracker" },
+      { label: "Batch query & holder snapshot", to: "/batch-tools" },
+      { label: "Authority & proxy audit", to: "/authority" },
     ],
   },
 ]
@@ -494,7 +498,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="shell flex items-center justify-between gap-x-3 gap-y-1 py-1 text-xs text-muted max-md:min-h-9 md:flex-wrap">
             <span className="inline-flex min-w-0 items-center gap-2">
               <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-              <span className="truncate">{t("BitShares {net}", { net: t(network.label) })} · {statusLabel}</span>
+              <Link to="/nodetracker?panel=speed" className="truncate hover:text-link" title={t("RPC speed test & switcher")}>{t("BitShares {net}", { net: t(network.label) })} · {statusLabel}</Link>
             </span>
             <span className="inline-flex flex-wrap items-center gap-2">
               <select

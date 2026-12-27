@@ -143,7 +143,7 @@ export default function KeyLookup() {
       ) : null}
       {!key ? (
         <p className="text-sm text-muted">
-          {t("Tip: an account page lists its keys; open one to look it up here.")} <Link to="/accounts" className={linkClass}>{t("Accounts")}</Link>
+          {t("Tip: an account page lists its keys; open one to look it up here.")} <Link to="/accounts" className={linkClass}>{t("Accounts")}</Link>{" · "}<Link to="/dev-tools?tab=crypto" className={linkClass}>{t("Offline key & memo inspector")}</Link>
         </p>
       ) : null}
     </div>

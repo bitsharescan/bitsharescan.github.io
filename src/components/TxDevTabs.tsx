@@ -174,7 +174,15 @@ export function BroadcastTab() {
 
 export function HexTab() {
   const { t } = useI18n()
-  const [json, setJson] = useState("")
+  const [json, setJson] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("bitscan.hex-json") || ""
+      sessionStorage.removeItem("bitscan.hex-json")
+      return saved
+    } catch {
+      return ""
+    }
+  })
   const [hex, setHex] = useState("")
   const [withoutSig, setWithoutSig] = useState<string | null>(null)
   const [info, setInfo] = useState<TxHexInfo | null>(null)

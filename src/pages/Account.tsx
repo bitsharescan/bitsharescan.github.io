@@ -243,6 +243,10 @@ export default function AccountPage() {
                 {full.account.id}
                 <CopyButton value={full.account.id} />
               </p>
+              <p className="mt-2 flex flex-wrap gap-3 text-xs">
+                <Link className={linkClass} to={`/authority/${encodeURIComponent(full.account.name)}`}>{t("Authority & proxy audit")}</Link>
+                <Link className={linkClass} to={`/trace/${encodeURIComponent(full.account.name)}`}>{t("Fund flow tracer")}</Link>
+              </p>
             </div>
           </header>
           <PrivateNote kind="account" id={full.account.name} />

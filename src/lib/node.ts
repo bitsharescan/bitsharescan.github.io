@@ -1,6 +1,6 @@
 import { loadConfig } from "./config.ts"
 import { parseChainJson } from "./json.ts"
-import { currentNetwork, networkInfo, type NetworkId } from "./network.ts"
+import { currentNetwork, networkInfo, rpcPinned, type NetworkId } from "./network.ts"
 import { clearQueryCache } from "./queryCache.ts"
 import { cleanError, timeoutSignal } from "./utils.ts"
 
@@ -263,7 +263,9 @@ export class NodeClient {
   /** Try each candidate node until one connects and is on the right chain. */
   private async connectAny() {
     let lastError: unknown = null
-    for (const url of candidates(this.baseUrl, this.url, this.badUrl)) {
+    // A node the user picked explicitly is the only one tried, so a private node is never silently swapped for a public one.
+    const list = rpcPinned() ? [this.baseUrl].filter((url) => /^wss?:\/\//.test(url)) : candidates(this.baseUrl, this.url, this.badUrl)
+    for (const url of list) {
       this.url = url
       try {
         await this.connect()

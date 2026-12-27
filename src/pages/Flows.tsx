@@ -189,6 +189,8 @@ export default function Flows() {
         <Link to="/supply" className={linkClass}>{t("BTS supply composition")}</Link>
         {" · "}
         <Link to="/rankings" className={linkClass}>{t("Rankings")}</Link>
+        {" · "}
+        <Link to="/trace" className={linkClass}>{t("Fund flow tracer")}</Link>
       </p>
     </div>
   )

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { CopyButton, Crumbs } from "../components/widgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { CryptoTab } from "../components/CryptoTab.tsx"
 import { useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { db } from "../lib/node.ts"
@@ -10,7 +11,7 @@ import { API_METHODS } from "../lib/docsData.ts"
 import { DOC_OPERATIONS } from "../lib/docsOperations.ts"
 import { RPC_API_GROUPS, WRITE_METHODS, apiGroupLabel, curlSnippet, fetchSnippet, normalizeApiName, sendRpc, type RpcOutcome } from "../lib/devRpc.ts"
 
-type Tab = "rpc" | "fees" | "params"
+type Tab = "rpc" | "fees" | "params" | "crypto"
 
 const CARD = "rounded-xl border border-line bg-card"
 const INPUT = "h-9 w-full rounded-md border border-line bg-card px-3 font-mono text-sm text-ink outline-none focus:border-link"
@@ -545,7 +546,7 @@ export default function DevTools() {
   useTitle("Developer tools")
   const [params, setParams] = useSearchParams()
   const tabParam = params.get("tab")
-  const tab: Tab = tabParam === "fees" || tabParam === "params" ? tabParam : "rpc"
+  const tab: Tab = tabParam === "fees" || tabParam === "params" || tabParam === "crypto" ? tabParam : "rpc"
   function setTab(next: Tab) {
     const copy = new URLSearchParams(params)
     if (next === "rpc") copy.delete("tab")
@@ -556,6 +557,7 @@ export default function DevTools() {
     { id: "rpc", label: "RPC console" },
     { id: "fees", label: "Live fee schedule" },
     { id: "params", label: "Chain parameters & converters" },
+    { id: "crypto", label: "Offline key & memo inspector" },
   ]
   return (
     <div>
@@ -565,6 +567,7 @@ export default function DevTools() {
       <p className="mt-1 flex flex-wrap gap-3 text-xs">
         <Link to="/docs" className="text-link hover:underline">{t("BitShares technical docs")}</Link>
         <Link to="/tx-tools" className="text-link hover:underline">{t("Fee & signature tools")}</Link>
+        <Link to="/tx-tools?tab=builder" className="text-link hover:underline">{t("Unsigned transaction builder")}</Link>
       </p>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist">
         {tabs.map((x) => (
@@ -577,6 +580,7 @@ export default function DevTools() {
         {tab === "rpc" ? <RpcTab key={params.toString()} /> : null}
         {tab === "fees" ? <FeesTab /> : null}
         {tab === "params" ? <ParamsTab /> : null}
+        {tab === "crypto" ? <CryptoTab /> : null}
       </div>
     </div>
   )
