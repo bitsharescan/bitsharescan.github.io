@@ -158,6 +158,16 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     links: [{ label: "BitShares 历史", href: "https://docs.bitshares.org/en/master/technology/history_bitshares.html" }],
   },
   {
+    id: "2013-10-31",
+    date: "2013 年 10 月",
+    sort: "2013-10-31",
+    era: "origin",
+    category: "人物",
+    title: "Hoskinson 与 Larimer 分开",
+    detail: "官方历史写道：2013 年 10 月，Hoskinson 和 Larimer 在亚特兰大比特币大会介绍 BitShares。随后两人分开，双方同意不公开原因。官方历史同时写到，Charles Hoskinson 后来加入 Ethereum 团队。原文没有给出分开的具体日期。",
+    links: [{ label: "BitShares 历史", href: "https://docs.bitshares.org/en/master/technology/history_bitshares.html" }],
+  },
+  {
     id: "2013-11-05",
     date: "2013-11-05",
     sort: "2013-11-05",
@@ -205,6 +215,16 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     category: "历史事件",
     title: "AGS 正式公布",
     detail: "AngelShares（AGS）在 12 月 14 日提出，12 月 25 日正式公布。它是 BitShares 早期的另一条原型链。",
+    links: [{ label: "BitShares 历史", href: "https://docs.bitshares.org/en/master/technology/history_bitshares.html" }],
+  },
+  {
+    id: "2014-01-26",
+    date: "2014-01-26",
+    sort: "2014-01-26",
+    era: "origin",
+    category: "历史事件",
+    title: "公布 2 月 28 日快照安排",
+    detail: "官方历史的论坛公告时间线把 2014 年 1 月 26 日记为「February 28 Snapshot Announced」。这是早期分配安排的一次公开通知，不是 BitShares X 正式发布日。",
     links: [{ label: "BitShares 历史", href: "https://docs.bitshares.org/en/master/technology/history_bitshares.html" }],
   },
   {
@@ -274,7 +294,7 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     era: "origin",
     category: "历史事件",
     title: "poloniexwallet 在 2.0 主网首日领取迁移余额",
-    detail: "账户 poloniexwallet（1.2.20067）在链上的第一条记录是 2015-10-13 17:41:15 UTC，区块 3,741：它领取了从 BitShares 0.9.x 迁移过来的余额，其中一笔为 388,818 BTS。这是该账户的首次链上活动，不是 Poloniex 上架公告的日期。",
+    detail: "账户 poloniexwallet（1.2.20067）在链上的第一条记录是 2015-10-13 17:41:15 UTC，区块 3,741：它领取了从 BitShares 0.9.x 迁移过来的余额，其中一笔为 388,818 BTS。该账户统计对象记录的总操作数为 139,275，其中转账 139,035 笔，最后一条记录在 2024-07-19。这是该账户的首次链上活动，不是 Poloniex 上架公告的日期。",
     links: [{ label: "账户 poloniexwallet", href: "https://bitsharescan.deed.page/#/account/poloniexwallet" }, { label: "交易 148207ec", href: "https://bitsharescan.deed.page/#/tx/148207eccca036e742c17f80a509b3ce5c28de37" }, { label: "区块 3741", href: "https://bitsharescan.deed.page/#/block/3741" }],
   },
   {
@@ -284,7 +304,7 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     era: "origin",
     category: "历史事件",
     title: "bittrex-deposit 首次在链上收到 BTS",
-    detail: "账户 bittrex-deposit（1.2.22583）的第一条链上记录是 2015-10-14 08:23:33 UTC，区块 20,915：poloniexwallet 向它转入 4,537.71572 BTS。这是该账户的首次链上活动，不是 Bittrex 上架公告的日期。",
+    detail: "账户 bittrex-deposit（1.2.22583）的第一条链上记录是 2015-10-14 08:23:33 UTC，区块 20,915：poloniexwallet 向它转入 4,537.71572 BTS。该账户统计对象记录的总操作数为 104,947，其中转账 104,451 笔。这是该账户的首次链上活动，不是 Bittrex 上架公告的日期。",
     links: [{ label: "账户 bittrex-deposit", href: "https://bitsharescan.deed.page/#/account/bittrex-deposit" }, { label: "交易 90825190", href: "https://bitsharescan.deed.page/#/tx/908251905c7c267a33442795a51332926e68a302" }, { label: "区块 20915", href: "https://bitsharescan.deed.page/#/block/20915" }],
   },
   {
@@ -338,43 +358,13 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     links: [{ label: "Ned 的说明", href: "https://steemit.com/steemit/@ned/my-announcement-march-15-2017" }, { label: "德文维基百科", href: "https://de.wikipedia.org/wiki/Dan_Larimer" }],
   },
   {
-    id: "2017-05-13",
-    date: "2017-05-13",
-    sort: "2017-05-13",
-    era: "early",
-    category: "历史事件",
-    title: "okcoin-bts 账户创建",
-    detail: "账户 okcoin-bts（1.2.170992）在 2017-05-13 15:23:30 UTC 创建，区块 16,501,929。次日 2017-05-14 14:43:00 UTC 它收到第一笔转入，0.4 BTS。这里只记录链上创建时间，不把它当作 OKCoin 上架公告日期。",
-    links: [{ label: "账户 okcoin-bts", href: "https://bitsharescan.deed.page/#/account/okcoin-bts" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/d1e8f34860145170eba3a8939112aef1cd6fd9bc" }, { label: "区块 16501929", href: "https://bitsharescan.deed.page/#/block/16501929" }],
-  },
-  {
-    id: "2017-10-23",
-    date: "2017-10-23",
-    sort: "2017-10-23",
-    era: "early",
-    category: "历史事件",
-    title: "okex-bts 账户创建",
-    detail: "账户 okex-bts（1.2.447201）在 2017-10-23 18:59:33 UTC 创建，区块 21,163,037。它的链上记录只有 27 条，最后一条转账在 2017-12-14 18:21:21 UTC。这里只记录链上创建时间，不把它当作 OKEx 上架公告日期。",
-    links: [{ label: "账户 okex-bts", href: "https://bitsharescan.deed.page/#/account/okex-bts" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/94b33244cb94fe5de096fec2e755d4acf4c636ec" }, { label: "区块 21163037", href: "https://bitsharescan.deed.page/#/block/21163037" }],
-  },
-  {
-    id: "2017-10-30",
-    date: "2017-10-30",
-    sort: "2017-10-30",
-    era: "early",
-    category: "历史事件",
-    title: "bithumb-bts 账户创建",
-    detail: "账户 bithumb-bts（1.2.451482）在 2017-10-30 11:13:09 UTC 创建，区块 21,354,754。索引里这个账户只有这一条记录。这里只记录链上创建时间，不把它当作 Bithumb 上架或下架公告。",
-    links: [{ label: "账户 bithumb-bts", href: "https://bitsharescan.deed.page/#/account/bithumb-bts" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/ff1d0dd9e53a7db6fe00e69c711fefd70e021921" }, { label: "区块 21354754", href: "https://bitsharescan.deed.page/#/block/21354754" }],
-  },
-  {
     id: "2017-11-17",
     date: "2017-11-17",
     sort: "2017-11-17",
     era: "early",
     category: "历史事件",
     title: "binance-bts-1 账户创建",
-    detail: "账户 binance-bts-1（1.2.463816）在 2017-11-17 09:45:12 UTC 创建，区块 21,867,073。同日 10:28:42 UTC 它收到第一笔转入，1 BTS。币安公布上架 BTS 是四天后的 2017-11-21。",
+    detail: "账户 binance-bts-1（1.2.463816）在 2017-11-17 09:45:12 UTC 创建，区块 21,867,073。同日 10:28:42 UTC 它收到第一笔转入，1 BTS。该账户统计对象记录的总操作数为 255,267，其中转账 255,218 笔，是币安相关账户里操作量最大的一个。币安公布上架 BTS 是四天后的 2017-11-21。",
     links: [{ label: "账户 binance-bts-1", href: "https://bitsharescan.deed.page/#/account/binance-bts-1" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/d181dfec104772746a5d91fadf68ec1cbe8de505" }, { label: "区块 21867073", href: "https://bitsharescan.deed.page/#/block/21867073" }],
   },
   {
@@ -414,7 +404,7 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     era: "early",
     category: "历史事件",
     title: "gate-io-bts 账户创建",
-    detail: "账户 gate-io-bts（1.2.697136）在 2018-02-03 03:26:06 UTC 创建，区块 24,091,429。同日 10:24:42 UTC 它收到第一笔转入，0.1 BTS。这里只记录链上创建时间，不把它当作 Gate 上架公告日期。",
+    detail: "账户 gate-io-bts（1.2.697136）在 2018-02-03 03:26:06 UTC 创建，区块 24,091,429。同日 10:24:42 UTC 它收到第一笔转入，0.1 BTS。该账户统计对象记录的总操作数为 22,033，其中转账 22,029 笔。另一个 Gate 账户 gate-io-bts66（1.2.881242）的总操作数为 64,690。这里只记录链上创建时间，不把它当作 Gate 上架公告日期。",
     links: [{ label: "账户 gate-io-bts", href: "https://bitsharescan.deed.page/#/account/gate-io-bts" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/44ca83c54a6e87584f835c3a7d54fdb8c054d987" }, { label: "区块 24091429", href: "https://bitsharescan.deed.page/#/block/24091429" }],
   },
   {
@@ -424,7 +414,7 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     era: "early",
     category: "历史事件",
     title: "huobi-pro 账户创建",
-    detail: "账户 huobi-pro（1.2.813676）在 2018-03-15 03:05:51 UTC 创建，区块 25,237,782。约两分钟后 03:08:03 UTC 它收到第一笔转入，110.80263 BTS。火币公布上线 BTS 是 2018-04-02。",
+    detail: "账户 huobi-pro（1.2.813676）在 2018-03-15 03:05:51 UTC 创建，区块 25,237,782。约两分钟后 03:08:03 UTC 它收到第一笔转入，110.80263 BTS。该账户统计对象记录的总操作数为 144,946，其中转账 144,916 笔。火币公布上线 BTS 是 2018-04-02。",
     links: [{ label: "账户 huobi-pro", href: "https://bitsharescan.deed.page/#/account/huobi-pro" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/37323cab2c10d10b568de0d089485280858207ef" }, { label: "区块 25237782", href: "https://bitsharescan.deed.page/#/block/25237782" }],
   },
   {
@@ -466,6 +456,16 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     title: "2.0.180612 协议升级",
     detail: "发布说明要求节点在 2018-07-19 14:00 UTC 前升级。共识变更包括 BSIP-26、27、29 至 38，涉及撤单退费、发行人收回手续费池、目标抵押率等。链上对应硬分叉时间是 14:02 UTC，区块 28,861,861。",
     links: [{ label: "2.0.180612", href: "https://github.com/bitshares/bitshares-core/releases/tag/2.0.180612" }, { label: "区块 28861861", href: "https://bitsharescan.deed.page/#/block/28861861" }],
+  },
+  {
+    id: "2018-08-16",
+    date: "2018-08-16",
+    sort: "2018-08-16",
+    era: "early",
+    category: "版本发布",
+    title: "Beet 发布首个 Alpha 版本",
+    detail: "bitshares/beet 在 2018-08-16 发布 v0.0.1-alpha。发布说明称这是第一个 Alpha 预发布版本，并提示功能仍可能出问题。当时运行文件名是 bitshares-companion.exe。",
+    links: [{ label: "Beet v0.0.1-alpha", href: "https://github.com/bitshares/beet/releases/tag/v0.0.1-alpha" }],
   },
   {
     id: "2018-11-05",
@@ -548,6 +548,26 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     links: [{ label: "3.3.1", href: "https://github.com/bitshares/bitshares-core/releases/tag/3.3.1" }],
   },
   {
+    id: "2019-12-15",
+    date: "2019-12-15",
+    sort: "2019-12-15",
+    era: "protocol",
+    category: "历史事件",
+    title: "CryptoBridge 停止服务",
+    detail: "Decrypt 在 2019 年 12 月 2 日报道，基于 BitShares 和 Graphene 的交易所 CryptoBridge 宣布关闭。报道写明充值在 2019 年 12 月 3 日 23:59 GMT 关闭，全部服务在 2019 年 12 月 15 日 23:59 GMT 终止，理由包括市场状况、监管增加，以及无法继续负担开发和运营。",
+    links: [{ label: "Decrypt", href: "https://decrypt.co/12679/cryptobridge-closes-leaving-users-little-time-to-extract-funds" }],
+  },
+  {
+    id: "2020-01-16",
+    date: "2020-01-16",
+    sort: "2020-01-16",
+    era: "protocol",
+    category: "历史事件",
+    title: "HONEST.CNY 在链上创建",
+    detail: "资产创建操作显示，HONEST.CNY 在 2020-01-16 21:32:27 UTC 创建，区块 44,528,269，当时的发行账户是 user85（1.2.581357）。当前发行账户是 honest-quorum（1.2.1808389）。HONEST.USD 的创建操作在 2020-01-29 14:47:39 UTC，区块 44,893,369，当时发行账户同样是 user85。",
+    links: [{ label: "HONEST.CNY 创建交易", href: "https://bitsharescan.deed.page/#/tx/b621b52d6f78ab6a9022ad6b8938e894f559f0c7" }, { label: "区块 44528269", href: "https://bitsharescan.deed.page/#/block/44528269" }, { label: "HONEST.USD 创建交易", href: "https://bitsharescan.deed.page/#/tx/a78281f352eaa15d949b789d15a68647f8f4eb90" }, { label: "账户 user85", href: "https://bitsharescan.deed.page/#/account/user85" }],
+  },
+  {
     id: "2020-02-10",
     date: "2020-02-10",
     sort: "2020-02-10",
@@ -584,7 +604,7 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     era: "protocol",
     category: "历史事件",
     title: "upbit-hot 账户创建",
-    detail: "账户 upbit-hot（1.2.1789413）在 2020-07-20 08:23:54 UTC 创建，区块 49,841,586。次日 2020-07-21 05:54:12 UTC 它收到第一笔转入，10 BTS。这里只记录链上创建时间，不把它当作 Upbit 上架公告日期。",
+    detail: "账户 upbit-hot（1.2.1789413）在 2020-07-20 08:23:54 UTC 创建，区块 49,841,586。次日 2020-07-21 05:54:12 UTC 它收到第一笔转入，10 BTS。该账户统计对象记录的总操作数为 1,337，其中转账 1,332 笔，最后一条记录在 2026-10-24。注册人是 dunamu-user。这里只记录链上创建时间，不把它当作 Upbit 上架公告日期。",
     links: [{ label: "账户 upbit-hot", href: "https://bitsharescan.deed.page/#/account/upbit-hot" }, { label: "创建交易", href: "https://bitsharescan.deed.page/#/tx/0f208fd73ad12bdb1cf602150366cf4298328bfa" }, { label: "区块 49841586", href: "https://bitsharescan.deed.page/#/block/49841586" }],
   },
   {
@@ -826,7 +846,8 @@ export const CHRONICLE_ENTRIES: ChronicleEntry[] = [
     title: "XBTS 按 12 月 15 日快照记账并计划迁移",
     detail: "官方声明决定严格按 2026-12-15 快照核算余额，并表示将离开 BitShares、迁移到 SmartHoldem。声明没有说社区用流动性池补上缺口。12 月 25 日的后续说明仍在按该快照逐笔核对。",
     links: [{ label: "XBTS 声明", href: "https://x.com/xbtsdex/status/2133927470743036088" }, { label: "12 月 25 日更新", href: "https://x.com/xbtsdex/status/2136419506062835870" }],
-  },]
+  },
+]
 
 export const CHRONICLE_RELEASES: ChronicleRelease[] = [
   {
