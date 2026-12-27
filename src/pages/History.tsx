@@ -4,6 +4,7 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Crumbs } from "../components/widgets.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
+import { ChronicleContributors } from "../components/ChronicleContributors.tsx"
 import { useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import {
@@ -69,7 +70,8 @@ export default function History() {
   const { t, lang } = useI18n()
   useTitle("BitShares Chronicle")
   const [params, setParams] = useSearchParams()
-  const tab = params.get("tab") === "releases" ? "releases" : "timeline"
+  const tabParam = params.get("tab")
+  const tab = tabParam === "releases" || tabParam === "contributors" ? tabParam : "timeline"
   const eventId = params.get("event") ?? ""
   const target = eventId ? chronicleEntry(eventId) : undefined
 
@@ -147,7 +149,7 @@ export default function History() {
     setParams(
       (prev) => {
         const copy = new URLSearchParams(prev)
-        if (next === "releases") copy.set("tab", "releases")
+        if (next === "releases" || next === "contributors") copy.set("tab", next)
         else copy.delete("tab")
         return copy
       },
@@ -192,6 +194,7 @@ export default function History() {
         <TabsList>
           <TabsTrigger value="timeline">{t("Timeline")}</TabsTrigger>
           <TabsTrigger value="releases">{t("Hardforks & versions")}</TabsTrigger>
+          <TabsTrigger value="contributors">{t("Core contributors")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="timeline">
@@ -367,6 +370,9 @@ export default function History() {
               </table>
             </TableScroll>
           </div>
+        </TabsContent>
+        <TabsContent value="contributors">
+          <ChronicleContributors />
         </TabsContent>
       </Tabs>
     </div>
