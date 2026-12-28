@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T09:44:34Z",
+  "generated_at": "2026-12-28T00:21:27Z",
   "chain_id": "39f5e2ede1f8bc1a3a54a7914414e3779e33193f1f5693510e73cb7a87617447",
   "seeds": [
     "bts-testnet-seed1.abit-more.com:1779",
@@ -20,7 +20,7 @@
       "platform": "linux",
       "bitness": "64",
       "head_block": null,
-      "last_seen": "2026-12-25T09:44:34Z",
+      "last_seen": "2026-12-28T00:21:27Z",
       "first_via": "seed:bts-testnet-seed1.abit-more.com:1779",
       "error": "",
       "country": "Canada",
@@ -71,7 +71,7 @@
       "platform": "linux",
       "bitness": "64",
       "head_block": null,
-      "last_seen": "2026-12-25T09:44:34Z",
+      "last_seen": "2026-12-28T00:21:27Z",
       "first_via": "previous",
       "error": "",
       "country": "Japan",
@@ -149,7 +149,7 @@
     },
     {
       "ip": "47.120.16.124",
-      "port": 1776,
+      "port": 44994,
       "reachable": false,
       "user_agent": "",
       "fc_git_revision": "",
