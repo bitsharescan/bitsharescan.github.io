@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { AccountLink, AmountView, Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
+import { svgPointerX } from "../lib/svg.ts"
 import { fetchConfidentialOps, fetchConfidentialStats, publicSide, type ConfDay } from "../lib/confidential.ts"
 import { FormatTime } from "../components/Now.tsx"
 import { formatInt, formatRaw } from "../lib/format.ts"
@@ -162,8 +163,7 @@ function DailyChart({ days }: { days: ConfDay[] }) {
   }
 
   function nearest(event: MouseEvent<SVGSVGElement>) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = ((event.clientX - rect.left) / rect.width) * width
+    const x = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
     let best = 0
     let bestDist = Number.POSITIVE_INFINITY
     days.forEach((_, index) => {

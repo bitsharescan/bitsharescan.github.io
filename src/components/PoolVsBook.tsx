@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from "react"
 import { Link } from "react-router-dom"
 import { ErrorBox, LoadingBlock, Panel } from "./widgets.tsx"
 import { useQuery } from "../hooks/useQuery.ts"
+import { clampSvgX, svgPointerX } from "../lib/svg.ts"
 import type { Pool } from "../lib/defi.ts"
 import { peekAsset, resolveAssets } from "../lib/directory.ts"
 import { formatFixed, toFloat } from "../lib/format.ts"
@@ -201,8 +202,8 @@ function DepthChart({ bids, asks, pools, mid, left, right, priceDp }: { bids: De
   }
 
   function move(event: MouseEvent<SVGSVGElement>) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    setHoverX(((event.clientX - rect.left) / rect.width) * width)
+    const x = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
+    setHoverX(clampSvgX(x, padL, width - padR))
   }
 
   const hoverPrice = hoverX != null ? priceAt(hoverX) : null

@@ -2,6 +2,7 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { AccountLink, Crumbs, ErrorBox, LoadingBlock } from "../components/widgets.tsx"
+import { svgPointerX } from "../lib/svg.ts"
 import { RANGES, chartById, loadChart, type ChartNotice, type LineSeries, type Point, type RangeId, type RankRow } from "../lib/charts.ts"
 import { compactNumber, formatDecimal, formatInt, formatTime } from "../lib/format.ts"
 import { useFormatTime, useTimeMode } from "../components/Now.tsx"
@@ -537,9 +538,8 @@ function AreaChart({ series, digits, bucket, stack = false, markers = false, onZ
   const yTicks = (scale: { min: number; span: number }) => Array.from({ length: 5 }, (_, index) => scale.min + (scale.span * index) / 4)
   const xTicks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * (base.length - 1)))
 
-  function indexAt(clientX: number, svg: SVGSVGElement) {
-    const rect = svg.getBoundingClientRect()
-    const x = ((clientX - rect.left) / rect.width) * width
+  function indexAt(clientX: number, clientY: number, svg: SVGSVGElement) {
+    const x = svgPointerX(svg, clientX, clientY, width)
     return Math.max(0, Math.min(base.length - 1, Math.round(((x - pad.l) / innerW) * (base.length - 1))))
   }
 
@@ -550,12 +550,12 @@ function AreaChart({ series, digits, bucket, stack = false, markers = false, onZ
         width="100%"
         height={height}
         preserveAspectRatio="none"
-        onMouseMove={(event) => setHover(indexAt(event.clientX, event.currentTarget))}
+        onMouseMove={(event) => setHover(indexAt(event.clientX, event.clientY, event.currentTarget))}
         onMouseLeave={() => setHover(null)}
-        onMouseDown={(event) => setDrag(indexAt(event.clientX, event.currentTarget))}
+        onMouseDown={(event) => setDrag(indexAt(event.clientX, event.clientY, event.currentTarget))}
         onMouseUp={(event) => {
           if (drag == null) return
-          const end = indexAt(event.clientX, event.currentTarget)
+          const end = indexAt(event.clientX, event.clientY, event.currentTarget)
           if (Math.abs(end - drag) > 2) onZoom(Math.min(drag, end), Math.max(drag, end))
           setDrag(null)
         }}

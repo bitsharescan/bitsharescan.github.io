@@ -35,7 +35,7 @@ const mods = {}
 
 before(async () => {
   server = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error" })
-  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget", "marketPath", "routePreload"]) {
+  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget", "marketPath", "routePreload", "svg"]) {
     mods[name] = await server.ssrLoadModule(`/src/lib/${name}.ts`)
   }
 })
@@ -249,5 +249,53 @@ describe("marketPath pair URLs", () => {
   it("search routes BTS_USD and BTS/USD to the pair page", async () => {
     assert.equal(await mods.search.quickRoute("BTS_USD"), "/market/BTS_USD")
     assert.equal(await mods.search.quickRoute("bts/usd"), "/market/BTS_USD")
+  })
+})
+
+describe("svg.svgPointerX", () => {
+  function fakeSvg({ scale = 0.5, offset = 300, ctm = true, singular = false, width = 1100 } = {}) {
+    return {
+      getScreenCTM() {
+        if (!ctm) return null
+        return {
+          inverse() {
+            if (singular) throw new Error("singular matrix")
+            return { scale, offset }
+          },
+        }
+      },
+      createSVGPoint() {
+        return {
+          x: 0,
+          y: 0,
+          matrixTransform(m) {
+            return { x: (this.x - m.offset) / m.scale, y: this.y / m.scale }
+          },
+        }
+      },
+      getBoundingClientRect() {
+        return { left: 100, width }
+      },
+    }
+  }
+
+  it("uses the rendered SVG transform instead of the letterboxed element width", () => {
+    const svg = fakeSvg()
+    assert.equal(mods.svg.svgPointerX(svg, 300, 50, 760), 0)
+    assert.equal(mods.svg.svgPointerX(svg, 490, 50, 760), 380)
+    assert.equal(mods.svg.svgPointerX(svg, 680, 50, 760), 760)
+    assert.equal(mods.svg.svgPointerX(svg, 250, 50, 760), -100)
+  })
+
+  it("falls back to the bounding box when the transform is unavailable", () => {
+    assert.equal(mods.svg.svgPointerX(fakeSvg({ ctm: false }), 650, 50, 760), 380)
+    assert.equal(mods.svg.svgPointerX(fakeSvg({ singular: true }), 650, 50, 760), 380)
+    assert.equal(mods.svg.svgPointerX(fakeSvg({ ctm: false, width: 0 }), 650, 50, 760), 0)
+  })
+
+  it("clamps coordinates to the plot area", () => {
+    assert.equal(mods.svg.clampSvgX(-20, 8, 752), 8)
+    assert.equal(mods.svg.clampSvgX(400, 8, 752), 400)
+    assert.equal(mods.svg.clampSvgX(900, 8, 752), 752)
   })
 })

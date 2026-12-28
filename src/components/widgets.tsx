@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, CircleHelp, Copy } from "lucide-react
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
+import { svgPointerX } from "../lib/svg.ts"
 import { accountLabel, accountPath, assetSymbol, peekAsset } from "../lib/directory.ts"
 import type { Amount } from "../lib/directory.ts"
 import { formatInt, formatRaw, formatTime, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
@@ -674,8 +675,7 @@ export function LineChart({
         })
 
   function nearest(event: MouseEvent<SVGSVGElement>) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = ((event.clientX - rect.left) / rect.width) * width
+    const x = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
     let best = 0
     let bestDist = Number.POSITIVE_INFINITY
     coords.forEach((point, index) => {

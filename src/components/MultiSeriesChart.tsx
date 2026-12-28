@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { svgPointerX } from "../lib/svg.ts"
 import { displayUnit } from "../lib/network.ts"
 import { formatDecimal, formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -100,9 +101,8 @@ export function MultiSeriesChart({
   const labelEvery = Math.ceil(dates.length / 7)
   const tickDigits = left.digits
 
-  function nearest(clientX: number, svg: SVGSVGElement) {
-    const rect = svg.getBoundingClientRect()
-    const x = ((clientX - rect.left) / rect.width) * width
+  function nearest(clientX: number, clientY: number, svg: SVGSVGElement) {
+    const x = svgPointerX(svg, clientX, clientY, width)
     let best = 0
     let bestDist = Number.POSITIVE_INFINITY
     dates.forEach((_, index) => {
@@ -125,7 +125,7 @@ export function MultiSeriesChart({
         className="h-56 w-full"
         role="img"
         aria-label={aligned.map((row) => t(row.label)).join(", ")}
-        onMouseMove={(event) => nearest(event.clientX, event.currentTarget)}
+        onMouseMove={(event) => nearest(event.clientX, event.clientY, event.currentTarget)}
         onMouseLeave={() => setHover(null)}
       >
         {left.ticks.map((tick) => (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useFormatTime } from "./Now.tsx"
+import { svgPointerX } from "../lib/svg.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { localeTag } from "../lib/locale.ts"
 
@@ -85,8 +86,7 @@ export function BandChart({ points, unit }: { points: BandPoint[]; unit: string 
         role="img"
         aria-label={t("Feed price history")}
         onMouseMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          const px = ((event.clientX - rect.left) / rect.width) * width
+          const px = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
           setHover(Math.max(0, Math.min(points.length - 1, Math.round(((px - pad.l) / innerW) * (points.length - 1)))))
         }}
         onMouseLeave={() => setHover(null)}
@@ -198,8 +198,7 @@ export function OverlayBandChart({
         role="img"
         aria-label={t("Feed vs DEX")}
         onMouseMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          const px = ((event.clientX - rect.left) / rect.width) * width
+          const px = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
           setHover(Math.max(0, Math.min(times.length - 1, Math.round(((px - pad.l) / innerW) * (times.length - 1)))))
         }}
         onMouseLeave={() => setHover(null)}
@@ -281,8 +280,7 @@ export function CandleChart({ candles, unit, volumeUnit }: { candles: Candle[]; 
         role="img"
         aria-label={t("Price candles")}
         onMouseMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          const px = ((event.clientX - rect.left) / rect.width) * width
+          const px = svgPointerX(event.currentTarget, event.clientX, event.clientY, width)
           setHover(Math.max(0, Math.min(candles.length - 1, Math.floor((px - pad.l) / step))))
         }}
         onMouseLeave={() => setHover(null)}
