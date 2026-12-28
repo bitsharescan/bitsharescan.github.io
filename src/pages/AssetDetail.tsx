@@ -1,4 +1,5 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { marketPairPath } from "../lib/marketPath.ts"
 import { useState, type ReactNode } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { AccountLink, AssetLink, CopyButton, Crumbs, ErrorBox, KeyValue, LoadingBlock, Panel, TxLink } from "../components/widgets.tsx"
@@ -212,7 +213,7 @@ function MarketList({ data, detailed }: { data: AssetPageData; detailed?: boolea
     <ul className="divide-y divide-line">
       {data.markets.map((row) => (
         <li key={`${row.base}/${row.quote}`} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm ${row.volume <= 0 ? "text-muted opacity-60" : ""}`}>
-          <Link className={linkClass} to={`/market/${row.base}/${row.quote}`}>{row.quote}/{row.base}</Link>
+          <Link className={linkClass} to={marketPairPath(row.base, row.quote)}>{row.quote}/{row.base}</Link>
           <span className="font-mono tabular-nums">{formatDecimal(row.latest)}</span>
           <span className="text-xs text-muted">{t("Volume")} {formatDecimal(row.baseVolume)} {row.base} · {formatDecimal(row.quoteVolume)} {row.quote}</span>
           {detailed ? <span className="text-xs text-muted">{row.change}%</span> : null}

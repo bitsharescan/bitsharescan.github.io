@@ -1,4 +1,5 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { marketPairPath } from "../lib/marketPath.ts"
 import { useState, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
@@ -23,7 +24,8 @@ export default function Markets() {
   function open(event: FormEvent) {
     event.preventDefault()
     if (!base.trim() || !quote.trim()) return
-    navigate(`/market/${encodeURIComponent(base.trim().toUpperCase())}/${encodeURIComponent(quote.trim().toUpperCase())}`)
+    // Form is "base / quote" (pricing / traded); the pair URL is QUOTE_BASE, e.g. USD / BTS -> #/market/BTS_USD.
+    navigate(marketPairPath(base, quote))
   }
 
   return (
@@ -81,7 +83,7 @@ export default function Markets() {
                 return (
                   <tr key={`${row.base}-${row.quote}`} className="hover:bg-row">
                     <td className="px-4 py-3">
-                      <Link to={`/market/${row.base}/${row.quote}`} className="font-medium text-link hover:underline">{left}/{right}</Link>
+                      <Link to={marketPairPath(row.base, row.quote)} className="font-medium text-link hover:underline">{left}/{right}</Link>
                       <button type="button" onClick={() => invert.togglePair(row.base, row.quote)} className="ms-2 text-xs text-muted hover:text-link">{t("Invert")}</button>
                     </td>
                     <td className={`${cell}${stale}`} title={idle ? t("No trades in the last 24 hours; the last price may be old.") : undefined}>{last == null || !Number.isFinite(last) ? "—" : formatFixed(last, digits)}</td>

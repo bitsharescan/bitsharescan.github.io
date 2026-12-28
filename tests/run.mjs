@@ -35,7 +35,7 @@ const mods = {}
 
 before(async () => {
   server = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error" })
-  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget"]) {
+  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget", "marketPath", "routePreload"]) {
     mods[name] = await server.ssrLoadModule(`/src/lib/${name}.ts`)
   }
 })
@@ -212,5 +212,42 @@ describe("workerBudget.workerPeriod", () => {
     assert.equal(period.remainingDays, 5)
     assert.equal(period.totalBudget, 1_000_000n)
     assert.equal(period.remainingBudget, 500_000n)
+  })
+})
+
+describe("marketPath pair URLs", () => {
+  it("builds #/market/QUOTE_BASE from pricing base and traded quote", () => {
+    assert.equal(mods.marketPath.marketPairPath("USD", "BTS"), "/market/BTS_USD")
+    assert.equal(mods.marketPath.marketPairPath(" honest.cny ", "bts"), "/market/BTS_HONEST.CNY")
+  })
+
+  it("parses QUOTE_BASE segments and rejects malformed ones", () => {
+    assert.deepEqual(mods.marketPath.parseMarketPairSegment("bts_usd"), { quote: "BTS", base: "USD" })
+    assert.deepEqual(mods.marketPath.parseMarketPairSegment("BTS_HONEST.CNY"), { quote: "BTS", base: "HONEST.CNY" })
+    assert.equal(mods.marketPath.parseMarketPairSegment("BTS"), null)
+    assert.equal(mods.marketPath.parseMarketPairSegment("BTS_"), null)
+    assert.equal(mods.marketPath.parseMarketPairSegment("_USD"), null)
+    assert.equal(mods.marketPath.parseMarketPairSegment("A_B_C"), null)
+    assert.equal(mods.marketPath.isMarketPairSegment("BTS"), false)
+    assert.equal(mods.marketPath.isMarketPairSegment("BTS_USD"), true)
+  })
+
+  it("maps legacy #/market/USD/BTS to #/market/BTS_USD", () => {
+    assert.equal(mods.marketPath.legacyMarketPairTarget("USD", "BTS"), "/market/BTS_USD")
+    assert.equal(mods.marketPath.legacyMarketPairTarget("usd", "bts"), "/market/BTS_USD")
+  })
+
+  it("preloads the right market chunk for overview, pair, and legacy pair routes", () => {
+    const overview = mods.routePreload.matchRouteLoader("/market/BTS")
+    const pair = mods.routePreload.matchRouteLoader("/market/BTS_USD")
+    const legacy = mods.routePreload.matchRouteLoader("/market/USD/BTS")
+    assert.ok(overview && pair && legacy)
+    assert.notEqual(overview, pair)
+    assert.equal(pair, legacy)
+  })
+
+  it("search routes BTS_USD and BTS/USD to the pair page", async () => {
+    assert.equal(await mods.search.quickRoute("BTS_USD"), "/market/BTS_USD")
+    assert.equal(await mods.search.quickRoute("bts/usd"), "/market/BTS_USD")
   })
 })

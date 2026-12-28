@@ -1,3 +1,4 @@
+import { marketPairPath } from "./marketPath.ts"
 import { lookupAccountPrefix, lookupAssetPrefix, lookupBalanceObjects, lookupKey, type BalanceObject } from "./chain.ts"
 import { searchTxIdPrefix } from "./history.ts"
 import { isKnownAccount, knownAccountsMatching } from "./labels.ts"
@@ -43,6 +44,9 @@ export function quickRouteCached(raw: string): Promise<string | null> {
 export async function quickRoute(raw: string): Promise<string | null> {
   const q = raw.trim()
   if (!q) return null
+  // Trading pairs: "BTS_USD" or "BTS/USD" (traded/pricing) open the pair page #/market/BTS_USD.
+  const pairMatch = /^([A-Za-z][A-Za-z0-9.]*)[_\/]([A-Za-z][A-Za-z0-9.]*)$/.exec(q)
+  if (pairMatch) return marketPairPath(pairMatch[2]!, pairMatch[1]!)
   // Curated exchange and system accounts resolve without a round trip.
   if (q === q.toLowerCase() && isKnownAccount(q) && !/^\d+\.\d+\.\d+$/.test(q)) return `/account/${q}`
   if (/^\d+$/.test(q)) return `/block/${Number(q)}`

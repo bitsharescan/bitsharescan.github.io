@@ -30,7 +30,7 @@ BitSharesScan 是一个纯前端静态站点（React 19 + TypeScript + Vite + Ta
 - 24 小时大额转账 `#/large-transfers`：按资产和最小金额筛选，显示 BTS 与美元成交额
 - 资产列表与详情：供应量、持有人、喂价、市场；全局清算的智能币按清算价计价
 - 治理：见证人、理事会、预算提案（workers）、**提案（1.10.x）列表与详情**
-- DEX 市场与订单簿：`#/markets` 总览，`#/market/:asset`（如 `#/market/BTS`）按资产的 24 小时市场页，`#/market/:base/:quote` 单个交易对
+- DEX 市场与订单簿：`#/markets` 总览，`#/market/:asset`（如 `#/market/BTS`）按资产的 24 小时市场页，`#/market/:quote_:base` 单个交易对（如 `#/market/BTS_USD`，旧链接 `#/market/USD/BTS` 会自动跳转）
 - DeFi：流动性池（24 小时成交量、兑换次数，可按兑换次数或 TVL 排序）、借贷（credit offer/deal）、SameT 闪贷（可按资产筛选）、锁仓（tickets）
 - 网络 `#/network`：全局参数和手续费表，列出操作编号（Op）、各费用项以及终身会员的实际费用（扣除返现后）
 - 节点追踪：主网与测试网的公共 API 节点（浏览器内并行探测），以及由 `scripts/p2p-crawl.py` 生成的 P2P 节点快照和地图
@@ -51,7 +51,7 @@ BitSharesScan 是一个纯前端静态站点（React 19 + TypeScript + Vite + Ta
 | `#/account/:id`、`#/accounts` | 账户详情、账户榜单 |
 | `#/large-transfers` | 24 小时大额转账 |
 | `#/assets`、`#/asset/:id` | 资产列表、资产详情 |
-| `#/markets`、`#/market/:asset`、`#/market/:base/:quote` | DEX 市场总览、按资产的市场页、交易对详情 |
+| `#/markets`、`#/market/:asset`、`#/market/:quote_:base` | DEX 市场总览、按资产的市场页、交易对详情（如 `#/market/BTS_USD`） |
 | `#/pools`、`#/pool/:id` | 流动性池列表（含 24 小时统计）、池详情 |
 | `#/lending`、`#/credit-offer/:id`、`#/credit-deal/:id` | 借贷列表、credit offer、credit deal |
 | `#/flash`、`#/samet/:id` | 闪贷列表（`?asset=` 筛选）、SameT 资金池 |
@@ -236,7 +236,7 @@ This repository is the **original project source**. `npm run build` produces exa
 - 24h large transfers `#/large-transfers`: filter by asset and minimum amount, with BTS and USD volume
 - Asset list and details: supply, holders, feeds, markets; globally settled smartcoins are priced at their settlement price
 - Governance: witnesses, committee, workers, **proposals (1.10.x) list and detail**
-- DEX markets and order books: the `#/markets` overview, per-asset 24h market pages `#/market/:asset` (such as `#/market/BTS`), and single pairs at `#/market/:base/:quote`
+- DEX markets and order books: the `#/markets` overview, per-asset 24h market pages `#/market/:asset` (such as `#/market/BTS`), and single pairs at `#/market/:quote_:base` (such as `#/market/BTS_USD`; legacy `#/market/USD/BTS` links redirect)
 - DeFi: liquidity pools (24h volume and swap counts, sortable by swaps or TVL), credit offers/deals, SameT flash loans (filterable by asset), locking (tickets)
 - Network `#/network`: chain parameters and the fee schedule, with the operation id (Op), each fee component, and the lifetime-member fee (after cashback)
 - Node tracker: public API nodes (probed in parallel from the browser) plus mainnet and testnet P2P snapshots and a map, produced by `scripts/p2p-crawl.py`
@@ -257,7 +257,7 @@ Routing lives in the URL hash, for example `/#/block/123`.
 | `#/account/:id`, `#/accounts` | Account detail, accounts leaderboard |
 | `#/large-transfers` | 24h large transfers |
 | `#/assets`, `#/asset/:id` | Asset list, asset detail |
-| `#/markets`, `#/market/:asset`, `#/market/:base/:quote` | DEX markets overview, per-asset markets, pair detail |
+| `#/markets`, `#/market/:asset`, `#/market/:quote_:base` | DEX markets overview, per-asset markets, pair detail (such as `#/market/BTS_USD`) |
 | `#/pools`, `#/pool/:id` | Liquidity pools (with 24h stats), pool detail |
 | `#/lending`, `#/credit-offer/:id`, `#/credit-deal/:id` | Lending list, credit offer, credit deal |
 | `#/flash`, `#/samet/:id` | Flash loans (`?asset=` filter), SameT fund |

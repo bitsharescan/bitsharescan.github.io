@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { marketPairPath } from "../lib/marketPath.ts"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { peekAsset, resolveAssets } from "../lib/directory.ts"
@@ -132,7 +133,7 @@ export default function MarketOverview() {
                     return (
                       <tr key={`${row.base}-${row.quote}`} className="hover:bg-row">
                         <td className="px-4 py-3">
-                          <Link to={`/market/${encodeURIComponent(row.other)}/${encodeURIComponent(symbol)}`} className="font-medium text-link hover:underline">{symbol}/{row.other}</Link>
+                          <Link to={marketPairPath(row.other, symbol)} className="font-medium text-link hover:underline">{symbol}/{row.other}</Link>
                         </td>
                         <td className={`${cell}${idle ? " text-muted" : ""}`} title={idle ? t("No trades in the last 24 hours; the last price may be old.") : undefined}>{row.price == null ? "—" : formatFixed(row.price, priceDigits)}</td>
                         <td className={`${cell} ${row.change == null || idle ? "text-muted" : row.change >= 0 ? "text-success" : "text-danger"}`}>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { marketPairPath } from "../lib/marketPath.ts"
 import { Link, useSearchParams } from "react-router-dom"
 import { Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -120,7 +121,7 @@ function RoutesTab() {
                           <td className="px-4 py-2 text-xs">
                             {route.legs.map((leg, i) => (
                               <div key={i}>
-                                {leg.kind === "amm" && leg.poolId ? <Link className={linkClass} to={`/pool/${leg.poolId}`}>{leg.poolId}</Link> : <Link className={linkClass} to={`/market/${leg.from.symbol}/${leg.to.symbol}`}>{t("Order book")}</Link>}
+                                {leg.kind === "amm" && leg.poolId ? <Link className={linkClass} to={`/pool/${leg.poolId}`}>{leg.poolId}</Link> : <Link className={linkClass} to={marketPairPath(leg.from.symbol, leg.to.symbol)}>{t("Order book")}</Link>}
                                 {" "}{leg.from.symbol} → {leg.to.symbol}: <span className="font-mono">{formatRawExact(leg.amountIn, leg.from.precision)}</span> → <span className="font-mono">{formatRawExact(leg.amountOut, leg.to.precision)}</span>
                               </div>
                             ))}
@@ -200,7 +201,7 @@ function SpreadTab() {
               {rows.map((row) => (
                 <tr key={row.poolId} className="hover:bg-row">
                   <td className="px-4 py-2"><Link className={linkClass} to={`/pool/${row.poolId}`}>{row.poolId}</Link></td>
-                  <td className="px-4 py-2"><Link className={linkClass} to={`/market/${row.assetA.symbol}/${row.assetB.symbol}`}>{row.assetA.symbol} / {row.assetB.symbol}</Link></td>
+                  <td className="px-4 py-2"><Link className={linkClass} to={marketPairPath(row.assetB.symbol, row.assetA.symbol)}>{row.assetA.symbol} / {row.assetB.symbol}</Link></td>
                   <td className="px-4 py-2 text-end font-mono tabular-nums">{price(row.poolPrice)}</td>
                   <td className="px-4 py-2 text-end font-mono tabular-nums">{pct(row.poolTakerPct)}</td>
                   <td className="px-4 py-2 text-end font-mono tabular-nums">{price(row.bestBid)}</td>

@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { marketPairPath } from "../lib/marketPath.ts"
 import { Link } from "react-router-dom"
 import { TimeAgo } from "../components/Now.tsx"
 import { AccountLink, AssetLink, Crumbs, ErrorBox, IdLink, LoadingBlock, Panel } from "../components/widgets.tsx"
@@ -34,7 +35,8 @@ const SCOPES = ["bts", "all"] as const
 function marketPath(row: MarketRow) {
   // The core asset is the base of its markets, like everywhere else on the site.
   const [base, quote] = row.b === CORE ? [row.b, row.a] : [row.a, row.b]
-  return `/market/${encodeURIComponent(assetSymbol(base))}/${encodeURIComponent(assetSymbol(quote))}`
+  // Label is QUOTE/BASE, so the URL is QUOTE_BASE.
+  return marketPairPath(assetSymbol(base), assetSymbol(quote))
 }
 
 function marketLabel(row: MarketRow) {

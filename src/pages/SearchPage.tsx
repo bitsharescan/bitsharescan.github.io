@@ -19,7 +19,8 @@ export default function SearchPage() {
   // the same as the search bar does.
   useEffect(() => {
     const raw = q.trim()
-    if (!/^\d+$|^(0x)?[0-9a-fA-F]{40}$|^\d+\.\d+\.\d+$/.test(raw) && !isPublicKey(raw)) return
+    const pair = /^[A-Za-z][A-Za-z0-9.]*[_\/][A-Za-z][A-Za-z0-9.]*$/.test(raw)
+    if (!pair && !/^\d+$|^(0x)?[0-9a-fA-F]{40}$|^\d+\.\d+\.\d+$/.test(raw) && !isPublicKey(raw)) return
     let stop = false
     void quickRoute(raw).then((route) => {
       if (!stop && route) navigate(route, { replace: true })

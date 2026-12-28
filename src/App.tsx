@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo } from "react"
-import { HashRouter, Route, Routes, useLocation } from "react-router-dom"
+import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
+import { isMarketPairSegment, legacyMarketPairTarget } from "./lib/marketPath.ts"
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx"
 import { Layout } from "./components/Layout.tsx"
 import { LoadingBlock } from "./components/widgets.tsx"
@@ -69,8 +70,10 @@ function AppShell() {
             <Route path="unclaimed-balances" element={<pages.UnclaimedBalancesList />} />
             <Route path="nodetracker" element={<pages.NodeTracker />} />
             <Route path="markets" element={<pages.Markets />} />
-            <Route path="market/:asset" element={<pages.MarketOverview />} />
-            <Route path="market/:base/:quote" element={<pages.MarketDetail />} />
+            {/* #/market/BTS -> per-asset overview; #/market/BTS_USD -> pair detail (traded_pricing). */}
+            <Route path="market/:asset" element={<MarketAssetRoute />} />
+            {/* Legacy #/market/:base/:quote (pricing/traded), e.g. #/market/USD/BTS -> #/market/BTS_USD. */}
+            <Route path="market/:base/:quote" element={<LegacyMarketPairRedirect />} />
             <Route path="pools" element={<pages.Pools />} />
             <Route path="pool/:id" element={<pages.PoolDetail />} />
             <Route path="lending" element={<pages.Lending />} />
@@ -130,4 +133,17 @@ function ScrollToTop({ pathname }: { pathname: string }) {
     root.style.scrollBehavior = prev
   }, [pathname])
   return null
+}
+
+/** One path segment serves both the per-asset overview (#/market/BTS) and a pair (#/market/BTS_USD). */
+function MarketAssetRoute() {
+  const { asset = "" } = useParams()
+  return isMarketPairSegment(asset) ? <pages.MarketDetail /> : <pages.MarketOverview />
+}
+
+/** Old pair links put the pricing asset first (#/market/USD/BTS); send them to #/market/BTS_USD. */
+function LegacyMarketPairRedirect() {
+  const { base = "", quote = "" } = useParams()
+  const location = useLocation()
+  return <Navigate to={{ pathname: legacyMarketPairTarget(base, quote), search: location.search }} replace />
 }

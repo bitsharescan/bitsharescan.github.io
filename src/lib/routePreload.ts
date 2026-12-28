@@ -208,6 +208,7 @@ const DYNAMIC_ROUTES: Array<[RegExp, Loader]> = [
   [/^\/asset\/[^/]+$/, load.AssetDetail],
   [/^\/pool\/[^/]+$/, load.PoolDetail],
   [/^\/market\/[^/]+\/[^/]+$/, load.MarketDetail],
+  [/^\/market\/[^/]*_[^/]*$/, load.MarketDetail],
   [/^\/market\/[^/]+$/, load.MarketOverview],
   [/^\/charts\/[^/]+$/, load.ChartDetail],
   [/^\/worker\/[^/]+$/, load.WorkerDetail],

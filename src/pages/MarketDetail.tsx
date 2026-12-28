@@ -1,5 +1,6 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { Link, useParams } from "react-router-dom"
+import { parseMarketPairSegment } from "../lib/marketPath.ts"
 import { AccountLink, Crumbs, ErrorBox, LineChart, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { TimeAgo, TimeHead } from "../components/Now.tsx"
 import { CANDLE_BUCKETS, fetchCandles, fetchFills, fetchMarketCandles, fetchOrderBook, fetchTicker, type CandleBucket } from "../lib/chain.ts"
@@ -56,9 +57,11 @@ function legAmount(fill: NormalizedFill, assetId: string): number {
 }
 
 export default function MarketDetail() {
-  const { base = "", quote = "" } = useParams()
-  const baseSymbol = decodeURIComponent(base).toUpperCase()
-  const quoteSymbol = decodeURIComponent(quote).toUpperCase()
+  // Canonical URL is #/market/QUOTE_BASE (e.g. #/market/BTS_USD -> quote BTS priced in base USD).
+  const { asset = "" } = useParams()
+  const pair = parseMarketPairSegment(asset)
+  const baseSymbol = pair?.base ?? ""
+  const quoteSymbol = pair?.quote ?? ""
   const { t } = useI18n()
   useTitle(`${quoteSymbol}/${baseSymbol}`)
   const query = useQuery(async () => {
