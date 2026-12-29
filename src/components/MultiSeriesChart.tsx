@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { svgPointerX } from "../lib/svg.ts"
+import { axisLeftPad, svgPointerX } from "../lib/svg.ts"
 import { displayUnit } from "../lib/network.ts"
 import { formatDecimal, formatInt } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -70,7 +70,15 @@ export function MultiSeriesChart({
   const leftForMarkers = aligned.filter((row) => row.axis !== "right")
   const rightForMarkers = aligned.filter((row) => row.axis === "right")
   const dualForMarkers = leftForMarkers.length > 0 && rightForMarkers.length > 0
-  const markerLayout: MarkerLayout = { dates, bucket: markerBucket, width, padLeft: 56, padRight: dualForMarkers ? 56 : 16, padTop: 16, plotHeight: 240 - 16 - 28 }
+  // Gutters fit the widest tick label (labels sit 8px outside the plot), never smaller than the original 56.
+  const axisLabels = (rows: typeof aligned) => {
+    const max = Math.max(1, ...rows.flatMap((row) => row.values))
+    const digits = rows[0]?.digits ?? (integer ? 0 : 2)
+    return [0, 0.25, 0.5, 0.75, 1].map((part) => formatValue(part * max, digits, integer && rows[0]?.digits == null))
+  }
+  const markerPadLeft = axisLeftPad(axisLabels(leftForMarkers.length ? leftForMarkers : aligned), { min: 56, gap: 8 })
+  const markerPadRight = dualForMarkers ? axisLeftPad(axisLabels(rightForMarkers), { min: 56, gap: 8 }) : 16
+  const markerLayout: MarkerLayout = { dates, bucket: markerBucket, width, padLeft: markerPadLeft, padRight: markerPadRight, padTop: 16, plotHeight: 240 - 16 - 28 }
   const eventMarkers = useEventMarkers(markerLayout, markers && dates.length > 0 && aligned.length > 0)
 
   if (!dates.length || !aligned.length) {
@@ -81,7 +89,7 @@ export function MultiSeriesChart({
   const rightRows = aligned.filter((row) => row.axis === "right")
   const dual = leftRows.length > 0 && rightRows.length > 0
   const height = 240
-  const pad = { l: 56, r: dual ? 56 : 16, t: 16, b: 28 }
+  const pad = { l: markerPadLeft, r: dual ? markerPadRight : 16, t: 16, b: 28 }
   const innerW = width - pad.l - pad.r
   const innerH = height - pad.t - pad.b
   function scale(rows: typeof aligned) {

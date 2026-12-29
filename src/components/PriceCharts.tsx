@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useFormatTime } from "./Now.tsx"
-import { svgPointerX } from "../lib/svg.ts"
+import { axisLeftPad, svgPointerX } from "../lib/svg.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { localeTag } from "../lib/locale.ts"
 
@@ -56,14 +56,14 @@ export function BandChart({ points, unit }: { points: BandPoint[]; unit: string 
   const [hover, setHover] = useState<number | null>(null)
   if (points.length < 1) return <p className="px-4 py-8 text-center text-sm text-muted">{t("No chart data")}</p>
   const height = 240
-  const pad = { l: 64, r: 16, t: 12, b: 28 }
-  const innerW = width - pad.l - pad.r
-  const innerH = height - pad.t - pad.b
   const lo = Math.min(...points.map((p) => (Number.isFinite(p.low) ? p.low : p.value)))
   const hi = Math.max(...points.map((p) => (Number.isFinite(p.high) ? p.high : p.value)))
   const cushion = hi === lo ? Math.abs(hi) * 0.05 || 1 : (hi - lo) * 0.08
   const min = lo >= 0 ? Math.max(0, lo - cushion) : lo - cushion
   const max = hi + cushion
+  const pad = { l: axisLeftPad(niceTicks(min, max).map(formatPrice)), r: 16, t: 12, b: 28 }
+  const innerW = width - pad.l - pad.r
+  const innerH = height - pad.t - pad.b
   const x = (index: number) => pad.l + (points.length === 1 ? innerW / 2 : (index / (points.length - 1)) * innerW)
   const y = (value: number) => pad.t + innerH - ((value - min) / (max - min)) * innerH
   const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ")
@@ -144,14 +144,14 @@ export function OverlayBandChart({
   for (const row of lines) for (const value of row.map.values()) if (Number.isFinite(value)) values.push(value)
   if (!values.length) return <p className="px-4 py-8 text-center text-sm text-muted">{t("No chart data")}</p>
   const height = 240
-  const pad = { l: 64, r: 16, t: 12, b: 28 }
-  const innerW = width - pad.l - pad.r
-  const innerH = height - pad.t - pad.b
   const lo = Math.min(...values)
   const hi = Math.max(...values)
   const cushion = hi === lo ? Math.abs(hi) * 0.05 || 1 : (hi - lo) * 0.08
   const min = lo >= 0 ? Math.max(0, lo - cushion) : lo - cushion
   const max = hi + cushion
+  const pad = { l: axisLeftPad(niceTicks(min, max).map(formatPrice)), r: 16, t: 12, b: 28 }
+  const innerW = width - pad.l - pad.r
+  const innerH = height - pad.t - pad.b
   const x = (index: number) => pad.l + (times.length === 1 ? innerW / 2 : (index / (times.length - 1)) * innerW)
   const y = (value: number) => pad.t + innerH - ((value - min) / (max - min)) * innerH
   const xTicks = [0, 0.33, 0.66, 1].map((f) => Math.round(f * (times.length - 1)))
@@ -253,15 +253,20 @@ export function CandleChart({ candles, unit, volumeUnit }: { candles: Candle[]; 
   if (!candles.length) return null
   const height = 340
   const volH = 64
-  const pad = { l: 64, r: 16, t: 12, b: 28 }
-  const innerW = width - pad.l - pad.r
-  const priceH = height - pad.t - pad.b - volH - 10
   const lo = Math.min(...candles.map((c) => c.low))
   const hi = Math.max(...candles.map((c) => c.high))
   const cushion = hi === lo ? Math.abs(hi) * 0.05 || 1 : (hi - lo) * 0.06
   const min = lo - cushion
   const max = hi + cushion
   const maxVol = Math.max(...candles.map((c) => c.volume), 0) || 1
+  const pad = {
+    l: axisLeftPad([...niceTicks(min, max).map(formatPrice), compact(maxVol)], { fontSize: 11 }),
+    r: 16,
+    t: 12,
+    b: 28,
+  }
+  const innerW = width - pad.l - pad.r
+  const priceH = height - pad.t - pad.b - volH - 10
   const step = innerW / candles.length
   const bodyW = Math.max(1, Math.min(14, step * 0.7))
   const x = (index: number) => pad.l + step * index + step / 2

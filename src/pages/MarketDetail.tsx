@@ -19,6 +19,7 @@ import { SettlementBadge, takeProfitOf, TakeProfitBadge, type TakeProfit } from 
 import { fetchDepth } from "../lib/depth.ts"
 import { DepthChart } from "../components/DepthChart.tsx"
 import { LiveBadge } from "../components/LiveBadge.tsx"
+import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { watchMarket, type LiveStatus } from "../lib/live.ts"
 
 type BookRow = { price: number; amount: number; total: number; id?: string }
@@ -110,7 +111,7 @@ export default function MarketDetail() {
   const amountDp = columnFractionDigits(peekAsset(left)?.precision ?? 4, mid(book.map((row) => row.amount)), "amount")
   const totalDp = columnFractionDigits(peekAsset(right)?.precision ?? 4, mid(book.map((row) => row.total)), "total")
   const volumeDp = columnFractionDigits(peekAsset(volumeAsset)?.precision ?? 4, Number(volume) || 0, "amount")
-  const num = "px-4 py-1.5 text-end font-mono tabular-nums"
+  const num = "px-2 py-1.5 text-end font-mono tabular-nums sm:px-4"
   const [liveStatus, setLiveStatus] = useState<LiveStatus>("connecting")
   const liveStatusRef = useRef(liveStatus)
   useEffect(() => {
@@ -182,12 +183,13 @@ export default function MarketDetail() {
           ) : null}
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Order book" extra={<LiveBadge status={liveStatus} />}>
+              <TableScroll>
               <table className="w-full text-start text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
                   <tr>
-                    <th className="px-4 py-2 text-end font-medium">{t("Price")} ({right})</th>
-                    <th className="px-4 py-2 text-end font-medium">{t("Amount")} ({left})</th>
-                    <th className="px-4 py-2 text-end font-medium">{t("Total")} ({right})</th>
+                    <th className="px-2 py-2 sm:px-4 text-end font-medium">{t("Price")} ({right})</th>
+                    <th className="px-2 py-2 sm:px-4 text-end font-medium">{t("Amount")} ({left})</th>
+                    <th className="px-2 py-2 sm:px-4 text-end font-medium">{t("Total")} ({right})</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,7 +202,7 @@ export default function MarketDetail() {
                   ))}
                   <tr className="bg-canvas text-xs text-muted">
                     <td className={num}>{spread == null ? "—" : formatFixed(spread, priceDp)}</td>
-                    <td className="px-4 py-2" colSpan={2}>{t("Spread")}</td>
+                    <td className="px-2 py-2 sm:px-4" colSpan={2}>{t("Spread")}</td>
                   </tr>
                   {bids.map((level) => (
                     <tr key={`bid-${level.id ?? level.price}`}>
@@ -211,16 +213,18 @@ export default function MarketDetail() {
                   ))}
                 </tbody>
               </table>
+              </TableScroll>
             </Panel>
             <Panel title="Recent trades" extra={<LiveBadge status={liveStatus} />}>
+              <TableScroll>
               <table className="w-full text-start text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
                   <tr>
-                    <th className="px-4 py-2 text-end font-medium">{t("Price")} ({right})</th>
-                    <th className="px-4 py-2 text-end font-medium">{left}</th>
-                    <th className="px-4 py-2 font-medium">{t("Side")}</th>
-                    <th className="px-4 py-2 font-medium">{t("Account")}</th>
-                    <th className="px-4 py-2 font-medium"><TimeHead /></th>
+                    <th className="px-2 py-2 sm:px-4 text-end font-medium">{t("Price")} ({right})</th>
+                    <th className="px-2 py-2 sm:px-4 text-end font-medium">{left}</th>
+                    <th className="px-2 py-2 sm:px-4 font-medium">{t("Side")}</th>
+                    <th className="px-2 py-2 sm:px-4 font-medium">{t("Account")}</th>
+                    <th className="px-2 py-2 sm:px-4 font-medium"><TimeHead /></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -232,9 +236,9 @@ export default function MarketDetail() {
                       <tr key={fill.id}>
                         <td className={`${num} ${buy ? "text-success" : "text-danger"}`}>{price == null || !Number.isFinite(price) ? "—" : formatFixed(price, priceDp)}</td>
                         <td className={`${num} text-ink`}>{Number.isFinite(qty) ? formatFixed(qty, amountDp) : "—"}</td>
-                        <td className={`px-4 py-2 ${buy ? "text-success" : "text-danger"}`}>{buy ? t("Buy") : t("Sell")}</td>
-                        <td className="px-4 py-2"><AccountLink id={fill.account} /></td>
-                        <td className="px-4 py-2 text-muted"><TimeAgo time={fill.time} /></td>
+                        <td className={`px-2 py-2 sm:px-4 ${buy ? "text-success" : "text-danger"}`}>{buy ? t("Buy") : t("Sell")}</td>
+                        <td className="px-2 py-2 sm:px-4"><AccountLink id={fill.account} /></td>
+                        <td className="px-2 py-2 sm:px-4 text-muted"><TimeAgo time={fill.time} /></td>
                       </tr>
                     )
                   })}
@@ -243,6 +247,7 @@ export default function MarketDetail() {
                   ) : null}
                 </tbody>
               </table>
+              </TableScroll>
             </Panel>
           </div>
           <PoolVsBook leftId={leftId} rightId={flipped ? quoteId : baseId} left={left} right={right} bids={bids} asks={asks} priceDp={priceDp} />
