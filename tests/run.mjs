@@ -424,3 +424,38 @@ describe("firehose and issuer flags", () => {
     assert.equal(badges.find((b) => b.label === "Whitelist").allowed, true)
   })
 })
+
+describe("locale completeness", () => {
+  it("every locale has every key and matching placeholders", async () => {
+    const fs = await import("node:fs")
+    const dir = path.join(root, "src/lib/locales")
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()
+    assert.ok(files.length >= 24, "expected all locale files")
+    const dicts = {}
+    for (const file of files) {
+      const text = fs.readFileSync(path.join(dir, file), "utf8")
+      const start = text.indexOf("{")
+      const end = text.lastIndexOf("}")
+      dicts[file.replace(/\.ts$/, "")] = Function("return (" + text.slice(start, end + 1) + ")")()
+    }
+    const union = new Set()
+    for (const dict of Object.values(dicts)) for (const key of Object.keys(dict)) union.add(key)
+    const placeholders = (s) => [...s.matchAll(/\{[A-Za-z0-9_]+\}/g)].map((m) => m[0]).sort().join(" ")
+    // zh and zh-TW omit two keys that are not shown by the UI. Every other locale must cover the union.
+    const chineseOptional = new Set([
+      "Unique fill operations by the asset paid and the asset received. All uses the past year.",
+      "On-chain constant-product pools. Swaps, deposits, and withdrawals are liquidity_pool operations. Estimated TVL doubles the BTS side of pools that pair with BTS.",
+    ])
+    const problems = []
+    for (const [lang, dict] of Object.entries(dicts)) {
+      const missing = [...union].filter((key) => !(key in dict))
+      const unexpected = lang === "zh" || lang === "zh-TW" ? missing.filter((key) => !chineseOptional.has(key)) : missing
+      if (unexpected.length) problems.push(lang + " missing " + unexpected.length + ": " + unexpected.slice(0, 3).join(" | "))
+      for (const [key, value] of Object.entries(dict)) {
+        if (typeof value !== "string" || !value.trim()) problems.push(lang + " empty " + key)
+        else if (placeholders(key) !== placeholders(value)) problems.push(lang + " placeholder " + key)
+      }
+    }
+    assert.deepEqual(problems, [])
+  })
+})
