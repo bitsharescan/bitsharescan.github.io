@@ -1,5 +1,6 @@
 /** Korean translations for BitSharesScan. */
 export const ko: Record<string, string> = {
+  "To / counterparty": "받는 곳 / 상대방",
   "Analytics": "분석",
   "Transaction Heatmap": "거래 히트맵",
   "Operations per day involving this account · days in {zone}": "이 계정이 관련된 하루 작업 수 · 날짜는 {zone} 기준",

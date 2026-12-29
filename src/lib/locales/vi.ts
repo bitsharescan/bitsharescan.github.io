@@ -1,5 +1,6 @@
 /** Vietnamese translations for BitSharesScan. */
 export const vi: Record<string, string> = {
+  "To / counterparty": "Đến / đối tác",
   "Analytics": "Phân tích",
   "Transaction Heatmap": "Bản đồ nhiệt giao dịch",
   "Operations per day involving this account · days in {zone}": "Số thao tác mỗi ngày liên quan đến tài khoản này · ngày theo {zone}",

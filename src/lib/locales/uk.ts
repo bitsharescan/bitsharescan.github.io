@@ -1,5 +1,6 @@
 /** Ukrainian translations for BitSharesScan. */
 export const uk: Record<string, string> = {
+  "To / counterparty": "Кому / контрагент",
   "Analytics": "Аналітика",
   "Transaction Heatmap": "Теплова карта транзакцій",
   "Operations per day involving this account · days in {zone}": "Операції на день за участю цього рахунку · дні в {zone}",

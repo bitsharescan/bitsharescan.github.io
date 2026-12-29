@@ -1,5 +1,6 @@
 /** Arabic translations for BitSharesScan. */
 export const ar: Record<string, string> = {
+  "To / counterparty": "إلى / الطرف المقابل",
   "Analytics": "التحليلات",
   "Transaction Heatmap": "خريطة حرارة المعاملات",
   "Operations per day involving this account · days in {zone}": "العمليات يوميًا التي تخص هذا الحساب · الأيام حسب {zone}",

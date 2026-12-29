@@ -1,5 +1,6 @@
 /** Urdu translations for BitSharesScan. */
 export const ur: Record<string, string> = {
+  "To / counterparty": "وصول کنندہ / فریق",
   "Analytics": "تجزیہ",
   "Transaction Heatmap": "لین دین ہیٹ میپ",
   "Operations per day involving this account · days in {zone}": "اس اکاؤنٹ سے متعلق روزانہ آپریشنز · {zone} میں دن",

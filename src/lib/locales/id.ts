@@ -1,5 +1,6 @@
 /** Indonesian translations for BitSharesScan. */
 export const id: Record<string, string> = {
+  "To / counterparty": "Kepada / pihak lawan",
   "Analytics": "Analitik",
   "Transaction Heatmap": "Peta panas transaksi",
   "Operations per day involving this account · days in {zone}": "Operasi per hari yang melibatkan akun ini · hari dalam {zone}",

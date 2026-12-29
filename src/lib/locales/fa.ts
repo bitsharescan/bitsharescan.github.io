@@ -1,5 +1,6 @@
 /** Persian (Farsi) translations for BitSharesScan. */
 export const fa: Record<string, string> = {
+  "To / counterparty": "به / طرف مقابل",
   "Analytics": "تحلیل‌ها",
   "Transaction Heatmap": "نقشه حرارتی تراکنش‌ها",
   "Operations per day involving this account · days in {zone}": "عملیات روزانه مرتبط با این حساب · روزها در {zone}",

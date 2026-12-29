@@ -1,5 +1,6 @@
 /** Thai translations for BitSharesScan. */
 export const th: Record<string, string> = {
+  "To / counterparty": "ถึง / คู่สัญญา",
   "Analytics": "การวิเคราะห์",
   "Transaction Heatmap": "แผนที่ความร้อนของธุรกรรม",
   "Operations per day involving this account · days in {zone}": "ปฏิบัติการต่อวันที่เกี่ยวข้องกับบัญชีนี้ · วันใน {zone}",

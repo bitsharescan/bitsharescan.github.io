@@ -2,30 +2,27 @@ import { CopyLinkButton } from "../components/PageTools.tsx"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useCallback, useEffect } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { TimeDetail, useFormatTime } from "../components/Now.tsx"
+import { TimeDetail } from "../components/Now.tsx"
 import { BetaBadge, BlockActions } from "../components/BlockActions.tsx"
 import {
   AccountLink,
-  AmountView,
   CopyButton,
   Crumbs,
   ErrorBox,
   KeyValue,
   LoadingBlock,
-  OpAction,
   OpTable,
   Panel,
   StatusBadge,
-  TxLink,
-  TypeBadge,
 } from "../components/widgets.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
+import { BlockTransactions } from "../components/BlockTransactions.tsx"
 import { RawDataViewer } from "../components/RawDataViewer.tsx"
 import { db } from "../lib/node.ts"
 import { blockFeeText, blockParticipants, fetchBlock, fetchDynamic, signedOpsForBlock, type BlockParticipant, type BlockRow } from "../lib/chain.ts"
 import { formatInt, shortHash } from "../lib/format.ts"
 import { fetchBlockOps } from "../lib/history.ts"
-import { computeTxId, rememberTxLocation, txPath } from "../lib/txid.ts"
+import { computeTxId, rememberTxLocation } from "../lib/txid.ts"
 import { cn, linkClass } from "../lib/utils.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -55,7 +52,6 @@ export default function BlockDetail() {
   const [search, setSearch] = useSearchParams()
   const tab = parseTab(search.get("tab"))
   const { t } = useI18n()
-  const formatTime = useFormatTime()
   useTitle(Number.isFinite(blockNum) ? t("Block {n}", { n: formatInt(blockNum) }) : t("Block"))
   const query = useQuery(async () => {
     if (!Number.isFinite(blockNum) || blockNum <= 0) throw new Error(t("That block number is not valid."))
@@ -193,38 +189,7 @@ export default function BlockDetail() {
             </TabsContent>
             <TabsContent value="transactions" className="pt-0">
               {data.grouped.transactions.length ? (
-                <div className="divide-y divide-line">
-                  {data.grouped.transactions.map((tx) => (
-                    <article key={tx.index} className="px-4 py-4">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm">
-                          <span className="text-muted">#{tx.index}</span>
-                          <TxLink id={tx.trxId} to={txPath(tx.trxId, { blockNum: block.num, trxInBlock: tx.index }, data.nodeTx)} />
-                        </div>
-                        <span className="text-xs text-muted">{t("Expires {time}", { time: formatTime(tx.expiration) })}</span>
-                      </div>
-                      <ul className="space-y-2">
-                        {tx.ops.map((op) => (
-                          <li key={op.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-canvas px-3 py-2">
-                            <div className="min-w-0">
-                              <TypeBadge type={op.type} orderId={op.body.order_id} op={op} />
-                              <p className="mt-1 text-sm"><OpAction op={op} /></p>
-                              <p className="text-xs text-muted">
-                                {t("From")} <AccountLink id={op.feePayer} />
-                              </p>
-                            </div>
-                            <div className="text-sm"><AmountView value={op.fee} /></div>
-                          </li>
-                        ))}
-                      </ul>
-                      {tx.signatures.length ? (
-                        <p className="mt-2 truncate font-mono text-xs text-muted" title={tx.signatures.join("\n")}>
-                          {t("Signature")} {shortHash(tx.signatures[0] ?? "", 16, 10)}
-                        </p>
-                      ) : null}
-                    </article>
-                  ))}
-                </div>
+                <BlockTransactions key={block.num} transactions={data.grouped.transactions} blockNum={block.num} nodeTx={data.nodeTx} />
               ) : (
                 <p className="px-4 py-8 text-center text-sm text-muted">{t("This block has no signed transactions.")}</p>
               )}

@@ -1,5 +1,6 @@
 /** Simplified Chinese translations for BitSharesScan. */
 export const zh: Record<string, string> = {
+  "To / counterparty": "接收方 / 对手方",
   "First": "首页",
   "First page": "第一页",
   "Last page": "末页",

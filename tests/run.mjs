@@ -459,3 +459,31 @@ describe("locale completeness", () => {
     assert.deepEqual(problems, [])
   })
 })
+
+describe("block transaction summaries", () => {
+  it("summarizes transfers, orders and fees without counting the fee as the amount", async () => {
+    const { blockTxAmounts, blockTxFees, blockTxTargets } = await server.ssrLoadModule("/src/lib/blockTransactions.ts")
+    const fee = (amount, asset_id = "1.3.0") => ({ amount, asset_id })
+    const transfer = mods.ops.fromSignedOp(1, "", "", 0, 0, [0, {
+      fee: fee(10), from: "1.2.1", to: "1.2.2", amount: { amount: 500, asset_id: "1.3.120" },
+    }])
+    assert.deepEqual(blockTxTargets(transfer), [{ kind: "object", id: "1.2.2" }])
+    assert.deepEqual(blockTxAmounts(transfer), [{ amount: 500, asset_id: "1.3.120" }])
+
+    const order = mods.ops.fromSignedOp(1, "", "", 0, 1, [1, {
+      fee: fee(20), seller: "1.2.1",
+      amount_to_sell: { amount: 100, asset_id: "1.3.0" },
+      min_to_receive: { amount: 90, asset_id: "1.3.120" },
+    }])
+    assert.deepEqual(blockTxTargets(order), [])
+    assert.deepEqual(blockTxAmounts(order), [{ amount: 100, asset_id: "1.3.0" }])
+    assert.deepEqual(blockTxFees([transfer, order]), [{ amount: "30", asset_id: "1.3.0" }])
+
+    const cancel = mods.ops.fromSignedOp(1, "", "", 0, 2, [2, { fee: fee(7, "1.3.120"), fee_paying_account: "1.2.1", order: "1.7.1" }])
+    assert.deepEqual(blockTxAmounts(cancel), [])
+    assert.deepEqual(blockTxFees([transfer, cancel]), [
+      { amount: "10", asset_id: "1.3.0" },
+      { amount: "7", asset_id: "1.3.120" },
+    ])
+  })
+})

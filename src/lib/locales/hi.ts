@@ -1,5 +1,6 @@
 /** Hindi translations for BitSharesScan. */
 export const hi: Record<string, string> = {
+  "To / counterparty": "प्राप्तकर्ता / प्रतिपक्ष",
   "Analytics": "विश्लेषण",
   "Transaction Heatmap": "लेन-देन हीटमैप",
   "Operations per day involving this account · days in {zone}": "इस खाते से जुड़ी प्रतिदिन की संक्रियाएँ · {zone} में दिन",

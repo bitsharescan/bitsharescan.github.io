@@ -1,5 +1,6 @@
 /** Turkish translations for BitSharesScan. */
 export const tr: Record<string, string> = {
+  "To / counterparty": "Alıcı / karşı taraf",
   "Analytics": "Analiz",
   "Transaction Heatmap": "İşlem ısı haritası",
   "Operations per day involving this account · days in {zone}": "Bu hesabı içeren günlük işlemler · {zone} günleri",

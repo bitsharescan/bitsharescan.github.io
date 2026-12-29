@@ -1,5 +1,6 @@
 /** Japanese translations for BitSharesScan. */
 export const ja: Record<string, string> = {
+  "To / counterparty": "送信先 / 相手",
   "Analytics": "分析",
   "Transaction Heatmap": "取引ヒートマップ",
   "Operations per day involving this account · days in {zone}": "このアカウントが関与した1日あたりのオペレーション数 · 日付は {zone}",

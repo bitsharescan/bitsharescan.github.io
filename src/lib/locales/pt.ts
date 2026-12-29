@@ -1,5 +1,6 @@
 /** Portuguese translations for BitSharesScan. */
 export const pt: Record<string, string> = {
+  "To / counterparty": "Para / contraparte",
   "Analytics": "Análises",
   "Transaction Heatmap": "Mapa de calor de transações",
   "Operations per day involving this account · days in {zone}": "Operações por dia envolvendo esta conta · dias em {zone}",
