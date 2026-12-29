@@ -35,7 +35,7 @@ const mods = {}
 
 before(async () => {
   server = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error" })
-  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget", "marketPath", "routePreload", "svg"]) {
+  for (const name of ["assetPage", "json", "format", "search", "ops", "netflow", "network", "workerBudget", "marketPath", "routePreload", "svg", "liquidationSim", "proposalDiff", "addressBook", "alertRules", "firehose", "issuerAudit"]) {
     mods[name] = await server.ssrLoadModule(`/src/lib/${name}.ts`)
   }
 })
@@ -297,5 +297,130 @@ describe("svg.svgPointerX", () => {
     assert.equal(mods.svg.clampSvgX(-20, 8, 752), 8)
     assert.equal(mods.svg.clampSvgX(400, 8, 752), 400)
     assert.equal(mods.svg.clampSvgX(900, 8, 752), 752)
+  })
+})
+
+describe("liquidationSim", () => {
+  const asset = {
+    mcrRaw: 1750,
+    mssrRaw: 1100,
+    feedDebtPerColl: 0.5,
+    minRatio: 2,
+    positions: [
+      { id: "1.8.0", borrower: "1.2.1", debt: 100n, collateral: 400n, ratio: 2, callPrice: null },
+      { id: "1.8.1", borrower: "1.2.2", debt: 100n, collateral: 800n, ratio: 4, callPrice: null },
+    ],
+  }
+
+  it("marks positions called after a shock and reports the black swan distance", () => {
+    const now = mods.liquidationSim.simulateShock(asset, 0)
+    assert.equal(now.calledCount, 0)
+    assert.ok(Math.abs(now.dropToBlackSwan - 45) < 1e-9)
+    assert.ok(Math.abs(now.blackSwanPrice - 0.275) < 1e-9)
+    const shocked = mods.liquidationSim.simulateShock(asset, -20)
+    assert.equal(shocked.calledCount, 1)
+    assert.equal(shocked.calledDebt, 100n)
+    assert.equal(shocked.rows[0].status, "call")
+    assert.ok(Math.abs(shocked.shockedPrice - 0.4) < 1e-9)
+    assert.ok(Math.abs(shocked.callOrderPrice - 0.44) < 1e-9)
+    const crash = mods.liquidationSim.simulateShock(asset, -50)
+    assert.equal(crash.rows[0].status, "swan")
+    assert.equal(crash.swanCount, 1)
+  })
+
+  it("calculates a single position", () => {
+    const input = { collateral: 1000, debt: 100, feedPrice: 0.5, mcr: 1.75, mssr: 1.1 }
+    const calc = mods.liquidationSim.calcPosition(input)
+    assert.equal(calc.ratio, 5)
+    assert.ok(Math.abs(calc.marginCallPrice - 0.175) < 1e-12)
+    assert.ok(Math.abs(calc.blackSwanPrice - 0.11) < 1e-12)
+    assert.equal(calc.status, "ok")
+    assert.equal(mods.liquidationSim.collateralForTarget(input, 2), 0)
+    assert.equal(mods.liquidationSim.collateralForTarget({ ...input, collateral: 300 }, 2), 100)
+  })
+})
+
+describe("proposalDiff", () => {
+  it("diffs only the chain parameters a proposal sets, including fees", () => {
+    const current = { block_interval: 3, maximum_transaction_size: 2048, current_fees: { scale: 10000, parameters: [[0, { fee: 100 }]] } }
+    const proposed = { block_interval: 6, current_fees: { scale: 10000, parameters: [[0, { fee: 150 }]] } }
+    const rows = mods.proposalDiff.diffChainParameters(current, proposed)
+    const byField = Object.fromEntries(rows.map((row) => [row.field, row]))
+    assert.equal(rows.length, 2)
+    assert.equal(byField.block_interval.before, 3)
+    assert.equal(byField.block_interval.after, 6)
+    assert.equal(byField.block_interval.pct, 100)
+    assert.equal(byField["fee.0.fee"].pct, 50)
+    assert.equal(byField.maximum_transaction_size, undefined)
+  })
+
+  it("diffs asset options and feed producers", () => {
+    const rows = mods.proposalDiff.diffOptions({ max_supply: "1000", flags: 0 }, { max_supply: "2000", flags: 0 })
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].field, "max_supply")
+    assert.equal(rows[0].pct, 100)
+    assert.equal(mods.proposalDiff.diffFeedProducers(["1.2.1"], ["1.2.1"]).length, 0)
+    assert.equal(mods.proposalDiff.diffFeedProducers(["1.2.1"], ["1.2.2"]).length, 1)
+  })
+})
+
+describe("address book and alert rules", () => {
+  it("parses address book entries and drops invalid ones", () => {
+    const entries = mods.addressBook.parseAddressBook({ entries: [
+      { id: "1.2.5", name: "Clone", label: " Me ", color: "blue" },
+      { name: "bob", label: "" },
+      { key: "alice", label: "Alice", color: "neon" },
+    ] })
+    assert.equal(entries.length, 2)
+    const clone = entries.find((e) => e.id === "1.2.5")
+    assert.equal(clone.label, "Me")
+    assert.equal(clone.name, "clone")
+    assert.equal(entries.find((e) => e.key === "alice").color, "slate")
+  })
+
+  it("stores, finds and removes labels by id or name", () => {
+    storage.clear()
+    mods.addressBook.saveAddressBookEntry({ ref: "1.2.9", id: "1.2.9", name: "alice", label: "Desk", color: "green" })
+    assert.equal(mods.addressBook.findAddressBookEntry("alice").label, "Desk")
+    assert.equal(mods.addressBook.findAddressBookEntry("1.2.9").color, "green")
+    assert.equal(mods.addressBook.importAddressBook({ addressBook: [] }), 0)
+    mods.addressBook.removeAddressBookEntry("1.2.9")
+    assert.equal(mods.addressBook.getAddressBook().length, 0)
+  })
+
+  it("serializes alert rules and evaluates thresholds", () => {
+    const rules = mods.alertRules.parseRules([{ kind: "cr", target: "clone", threshold: 180 }, { kind: "bogus", target: "x", threshold: 1 }, { kind: "balance", target: "", threshold: 1 }])
+    assert.equal(rules.length, 1)
+    assert.equal(rules[0].enabled, true)
+    assert.equal(mods.alertRules.balanceChanged(undefined, "100", 1).changed, false)
+    assert.equal(mods.alertRules.balanceChanged("100000", "300000", 1).changed, true)
+    assert.equal(mods.alertRules.balanceChanged("100000", "150000", 1).changed, false)
+    assert.equal(mods.alertRules.missedIncreased("5", 6, 1), true)
+    assert.equal(mods.alertRules.missedIncreased("5", 5, 1), false)
+    const now = Date.parse("2026-12-29T00:00:00Z")
+    assert.equal(mods.alertRules.proposalExpiringSoon("2026-12-29T10:00:00", 24, now), true)
+    assert.equal(mods.alertRules.proposalExpiringSoon("2027-01-05T00:00:00", 24, now), false)
+  })
+})
+
+describe("firehose and issuer flags", () => {
+  it("filters categories and computes rolling tps", () => {
+    assert.equal(mods.firehose.inCategory(0, "transfers"), true)
+    assert.equal(mods.firehose.inCategory(63, "dex"), false)
+    assert.equal(mods.firehose.inCategory(31, "gov"), true)
+    const stats = mods.firehose.rollingTps([
+      { num: 1, time: "2026-12-29T00:00:00", ops: 3, txs: 1 },
+      { num: 2, time: "2026-12-29T00:00:03", ops: 3, txs: 1 },
+    ])
+    assert.equal(stats.tps, 1)
+    assert.equal(stats.opsPerBlock, 3)
+  })
+
+  it("counts enabled risk flags only", () => {
+    assert.equal(mods.issuerAudit.riskFlagCount(0x04 | 0x01, 0xff), 1)
+    assert.equal(mods.issuerAudit.riskFlagCount(0, 0xff), 0)
+    const badges = mods.issuerAudit.auditFlags(0x04, 0x04 | 0x02)
+    assert.equal(badges.find((b) => b.label === "Override authority").enabled, true)
+    assert.equal(badges.find((b) => b.label === "Whitelist").allowed, true)
   })
 })

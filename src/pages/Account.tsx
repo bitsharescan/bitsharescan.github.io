@@ -14,6 +14,7 @@ import { SettlementBadge, takeProfitOf, TakeProfitBadge } from "../components/Or
 import { AccountQr } from "../components/AccountQr.tsx"
 import { AccountLabelHeader, AccountTags } from "../components/AccountTags.tsx"
 import { NoteButton, PrivateNote, WatchStar } from "../components/WatchControls.tsx"
+import { AddressBookEditor } from "../components/AddressBookEditor.tsx"
 import { AccountLink, CopyButton, Crumbs, Empty, ErrorBox, LoadingBlock, OpTable, Panel } from "../components/widgets.tsx"
 import { Pagination, useUrlPaging } from "../components/Pagination.tsx"
 import { Tabs, TabsContent } from "../components/ui/tabs.tsx"
@@ -250,6 +251,7 @@ export default function AccountPage() {
             </div>
           </header>
           <PrivateNote kind="account" id={full.account.name} />
+          <AddressBookEditor id={full.account.id} name={full.account.name} />
           {systemRole ? (
             <div className="mt-3 rounded-lg border border-line bg-chip px-3 py-2 text-sm text-ink" data-system-account-note={systemRole.id}>
               <span className="font-medium">{t(systemRole.label)}</span>

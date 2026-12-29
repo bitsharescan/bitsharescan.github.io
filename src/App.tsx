@@ -108,6 +108,11 @@ function AppShell() {
             <Route path="trace" element={<pages.TracePage />} />
             <Route path="trace/:id" element={<pages.TracePage />} />
             <Route path="batch-tools" element={<pages.BatchTools />} />
+            <Route path="live" element={<pages.LiveMonitor />} />
+            <Route path="liquidation-sim" element={<pages.LiquidationSim />} />
+            <Route path="issuers" element={<pages.Issuers />} />
+            <Route path="issuers/:account" element={<pages.Issuers />} />
+            <Route path="compare" element={<pages.Compare />} />
             <Route path="supply" element={<pages.SupplyComposition />} />
             <Route path="chain-activity" element={<pages.ChainActivity />} />
             <Route path="op-activity" element={<pages.OpActivity />} />

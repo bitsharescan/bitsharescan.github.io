@@ -19,6 +19,7 @@ import { txPath } from "../lib/txid.ts"
 import { opPath } from "../lib/oploc.ts"
 import { cn, linkClass, routeForObject } from "../lib/utils.ts"
 import { AccountTags } from "./AccountTags.tsx"
+import { AddressBookPill } from "./AddressBookPill.tsx"
 import { HoverLabel, TimeAgo, TimeHead, useTimeMode } from "./Now.tsx"
 import { TableScroll } from "./ui/table-scroll.tsx"
 import { groupOpsByTx, groupVirtualFees, sumGroupFees } from "../lib/txGroups.ts"
@@ -58,6 +59,7 @@ export function AccountLink({ id, className, showTags = true }: { id?: string | 
         {label}
       </Link>
       {showTags ? <AccountTags id={id} name={label} compact /> : null}
+      <AddressBookPill id={id} name={label} />
     </span>
   )
 }

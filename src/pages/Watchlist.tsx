@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Link } from "react-router-dom"
 import { CopyButton, Crumbs, Empty, Panel } from "../components/widgets.tsx"
 import { AlertSettingsPanel } from "../components/AlertSettings.tsx"
+import { AddressBookPanel, AlertRulesPanel } from "../components/WatchlistExtras.tsx"
 import { fetchAccountCoreBalances, type AccountCoreBalance } from "../lib/chain.ts"
 import { formatRaw, shortHash } from "../lib/format.ts"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -76,7 +78,7 @@ function AccountCoreBalanceView({
   )
 }
 
-export default function WatchlistPage() {
+function WatchlistMain() {
   const { t } = useI18n()
   useTitle(t("Watchlist"))
   const store = useSyncExternalStore(subscribeWatchlist, getWatchStore, getWatchStore)
@@ -290,6 +292,43 @@ export default function WatchlistPage() {
           </ul>
         </Panel>
       )}
+    </div>
+  )
+}
+
+export default function WatchlistPage() {
+  const { t } = useI18n()
+  const [params, setParams] = useSearchParams()
+  const raw = params.get("tab")
+  const tab = raw === "address-book" || raw === "alerts" ? raw : "watchlist"
+  const tabs = [
+    ["watchlist", t("Watchlist")],
+    ["address-book", t("Address book")],
+    ["alerts", t("Alerts")],
+  ] as const
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            data-watch-tab={id}
+            onClick={() => {
+              const copy = new URLSearchParams(params)
+              if (id === "watchlist") copy.delete("tab")
+              else copy.set("tab", id)
+              setParams(copy, { replace: true })
+            }}
+            className={`rounded-md border px-3 py-1.5 text-sm ${tab === id ? "border-link bg-link text-white" : "border-line hover:border-link"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "watchlist" ? <WatchlistMain /> : tab === "address-book" ? <AddressBookPanel initialAccount={params.get("account") ?? ""} /> : <AlertRulesPanel />}
     </div>
   )
 }

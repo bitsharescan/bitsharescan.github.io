@@ -87,6 +87,8 @@ export default function Smartcoins() {
       </div>
       <p className="mb-4 mt-1 max-w-3xl text-sm text-muted">
         {t("Every market-pegged asset and prediction market in one view, read from a single index query: backing asset, current feed price, collateral ratios, settlement status and funds.")}
+        {" "}
+        <Link className={linkClass} to="/liquidation-sim">{t("Liquidation stress simulator")}</Link>
       </p>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Mini label={t("Smartcoins")} value={data ? formatInt(coinTotal) : "—"} />

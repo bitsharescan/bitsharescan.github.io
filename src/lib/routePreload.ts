@@ -71,6 +71,10 @@ const load = {
   AuthorityPage: () => import("../pages/Authority.tsx"),
   TracePage: () => import("../pages/Trace.tsx"),
   BatchTools: () => import("../pages/BatchTools.tsx"),
+  LiveMonitor: () => import("../pages/LiveMonitor.tsx"),
+  LiquidationSim: () => import("../pages/LiquidationSim.tsx"),
+  Issuers: () => import("../pages/Issuers.tsx"),
+  Compare: () => import("../pages/Compare.tsx"),
 }
 
 export const AccountPage = lazyPage(load.Account)
@@ -142,6 +146,10 @@ export const RouteScanner = lazyPage(load.RouteScanner)
 export const AuthorityPage = lazyPage(load.AuthorityPage)
 export const TracePage = lazyPage(load.TracePage)
 export const BatchTools = lazyPage(load.BatchTools)
+export const LiveMonitor = lazyPage(load.LiveMonitor)
+export const LiquidationSim = lazyPage(load.LiquidationSim)
+export const Issuers = lazyPage(load.Issuers)
+export const Compare = lazyPage(load.Compare)
 
 type Loader = () => Promise<{ default: ComponentType<object> }>
 
@@ -192,6 +200,10 @@ const STATIC_ROUTES: Record<string, Loader> = {
   "/authority": load.AuthorityPage,
   "/trace": load.TracePage,
   "/batch-tools": load.BatchTools,
+  "/live": load.LiveMonitor,
+  "/liquidation-sim": load.LiquidationSim,
+  "/issuers": load.Issuers,
+  "/compare": load.Compare,
   "/supply": load.SupplyComposition,
   "/chain-activity": load.ChainActivity,
   "/op-activity": load.OpActivity,
@@ -201,6 +213,7 @@ const STATIC_ROUTES: Record<string, Loader> = {
 }
 
 const DYNAMIC_ROUTES: Array<[RegExp, Loader]> = [
+  [/^\/issuers\/[^/]+$/, load.Issuers],
   [/^\/block\/[^/]+$/, load.BlockDetail],
   [/^\/tx\/[^/]+$/, load.TxDetail],
   [/^\/op\/[^/]+$/, load.OpDetail],

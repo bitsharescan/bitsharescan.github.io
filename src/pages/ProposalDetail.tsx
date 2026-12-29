@@ -8,6 +8,7 @@ import { fetchProposal, ProposalNotFound } from "../lib/proposals.ts"
 import { linkClass } from "../lib/utils.ts"
 import { AccountList, ApprovalTimeline, AuthorityTrees, OutcomeDetail, ProposalStatus } from "./proposalWidgets.tsx"
 import { fetchRawObject, RawJsonButton } from "../components/RawJsonButton.tsx"
+import { ApprovalProgressPanel, ProposalDiffPanel } from "../components/ProposalAnalysis.tsx"
 
 export default function ProposalDetail() {
   const { id: raw = "" } = useParams()
@@ -95,6 +96,8 @@ export default function ProposalDetail() {
               ]})()}
             />
           </Panel>
+          <ApprovalProgressPanel summary={data.approval ?? obj.approval} expiration={obj.expiration_time} live={data.live} />
+          <ProposalDiffPanel ops={data.ops} />
           <Panel title="Approvers">
             <div className="px-4 py-3">
               <AuthorityTrees summary={data.approval ?? obj.approval} />

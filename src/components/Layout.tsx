@@ -16,6 +16,7 @@ import { NowProvider, useTimeMode } from "./Now.tsx"
 import { localOffsetLabel, localTimeZoneName, setTimeMode } from "../lib/timePref.ts"
 import { NoticeBanner } from "./NoticeBanner.tsx"
 import { AlertRunner } from "./AlertRunner.tsx"
+import { AlertBell } from "./AlertBell.tsx"
 import { ensureAccountRoleTags } from "../lib/labels.ts"
 import { SearchBar } from "./SearchBar.tsx"
 import { Button } from "./ui/button.tsx"
@@ -39,6 +40,7 @@ const NAV: NavItem[] = [
       { label: "BitShares Chronicle", to: "/history" },
       { label: "BitShares technical docs", to: "/docs" },
       { label: "Watchlist", to: "/watchlist" },
+      { label: "Live chain monitor", to: "/live" },
     ],
   },
   {
@@ -53,6 +55,7 @@ const NAV: NavItem[] = [
       { label: "24h Large Transfers", to: "/large-transfers" },
       { label: "Operation activity", to: "/op-activity" },
       { label: "Referral leaderboard", to: "/referrals" },
+      { label: "Side-by-side compare", to: "/compare" },
     ],
   },
   {
@@ -62,6 +65,8 @@ const NAV: NavItem[] = [
       { label: "Smartcoins & prediction markets", to: "/smartcoins" },
       { label: "Smartcoin risk & collateral", to: "/collateral-risk" },
       { label: "Issuer income", to: "/issuer-income" },
+      { label: "Gateway & issuer audit", to: "/issuers" },
+      { label: "Liquidation stress simulator", to: "/liquidation-sim" },
       { label: "Unclaimed balances", to: "/unclaimed-balances" },
     ],
   },
@@ -567,6 +572,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 <Star className="h-5 w-5" />
               </NavLink>
+              <AlertBell />
               <div ref={settingsRef} className="relative">
                 <button
                   type="button"

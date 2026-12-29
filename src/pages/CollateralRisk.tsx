@@ -45,6 +45,8 @@ export default function CollateralRisk() {
         <Link className={linkClass} to="/assets?view=risk">{t("Smart asset risk")}</Link>
         {" · "}
         <Link className={linkClass} to="/open-interest">{t("Open interest")}</Link>
+        {" · "}
+        <Link className={linkClass} to="/liquidation-sim">{t("Liquidation stress simulator")}</Link>
       </p>
 
       {query.loading && !data ? <LoadingBlock lines={8} /> : null}
