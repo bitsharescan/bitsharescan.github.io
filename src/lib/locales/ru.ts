@@ -3280,4 +3280,8 @@ export const ru: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "Префикс идентификатора опорного блока, используемого для привязки этой транзакции (TaPoS).",
   "Optional extension fields of the transaction.": "Необязательные поля расширения транзакции.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Транзакция — это криптографически подписанная инструкция, которая изменяет состояние блокчейна BitShares.",
+  "Fee payers": "Плательщики комиссий",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Все аккаунты, заплатившие сетевые комиссии в этой транзакции. Число в скобках — количество операций, за которые заплатил этот аккаунт.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Некоторые из перечисленных аккаунтов также используют ключ подписи как ключ для заметок (memo). Ключи для заметок не дают права подтверждать транзакции.",
+  "operation_results were filled in from the operation index because the node did not return them.": "Поле operation_results заполнено из индекса операций, поскольку узел не вернул эти данные.",
 }

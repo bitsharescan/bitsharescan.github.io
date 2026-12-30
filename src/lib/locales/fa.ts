@@ -3278,4 +3278,8 @@ export const fa: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "پیشوندی از شناسه بلاک مرجع که برای لنگر کردن این تراکنش استفاده می‌شود (TaPoS).",
   "Optional extension fields of the transaction.": "فیلدهای افزونه اختیاری تراکنش.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "تراکنش دستوری است که به‌صورت رمزنگاری امضا شده و وضعیت بلاک‌چین BitShares را تغییر می‌دهد.",
+  "Fee payers": "پرداخت‌کنندگان کارمزد",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "هر حسابی که در این تراکنش کارمزد شبکه پرداخت کرده است. عدد داخل پرانتز تعداد عملیات‌هایی است که آن حساب کارمزدشان را پرداخت کرده است.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "برخی از حساب‌های فهرست‌شده از یک کلید امضا به‌عنوان کلید یادداشت نیز استفاده می‌کنند. کلیدهای یادداشت تراکنش‌ها را تأیید نمی‌کنند.",
+  "operation_results were filled in from the operation index because the node did not return them.": "چون گره operation_results را برنگرداند، این داده‌ها از نمایه عملیات تکمیل شدند.",
 }

@@ -3277,4 +3277,9 @@ export const nl: Record<string, string> = {
   "The lower 16 bits of the reference block number used to anchor this transaction (TaPoS).": "De laagste 16 bits van het referentiebloknummer waarmee deze transactie wordt verankerd (TaPoS).",
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "Een voorvoegsel van de referentieblok-id waarmee deze transactie wordt verankerd (TaPoS).",
   "Optional extension fields of the transaction.": "Optionele extensievelden van de transactie.",
-  "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Een transactie is een cryptografisch ondertekende instructie die de toestand van de BitShares-blockchain wijzigt.",}
+  "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Een transactie is een cryptografisch ondertekende instructie die de toestand van de BitShares-blockchain wijzigt.",
+  "Fee payers": "Betalers van kosten",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Elk account dat in deze transactie netwerkkosten heeft betaald. Het getal tussen haakjes geeft aan voor hoeveel bewerkingen dat account heeft betaald.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Sommige vermelde accounts gebruiken een ondertekeningssleutel ook als memosleutel. Memosleutels autoriseren geen transacties.",
+  "operation_results were filled in from the operation index because the node did not return them.": "operation_results is aangevuld vanuit de bewerkingsindex omdat de node deze gegevens niet heeft teruggegeven.",
+}

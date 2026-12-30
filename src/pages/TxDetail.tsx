@@ -30,10 +30,11 @@ import { resolveTxSigners, type SignerRole, type TxSigners } from "../lib/signat
 import { formatInt, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
 import { fetchTransaction, TxLocationUnknown } from "../lib/history.ts"
 import { opPath } from "../lib/oploc.ts"
+import { rawTransactionWithResults, transactionFeePayers } from "../lib/txDetails.ts"
 import { asAmount, asPositiveAmount, deletedObjectKeys, isZeroFeeVirtualOp, type OpView } from "../lib/ops.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { fetchBtsUsd, priceHint, type BtsUsd } from "../lib/usd.ts"
-import { linkClass } from "../lib/utils.ts"
+import { cn, linkClass } from "../lib/utils.ts"
 import { Link } from "react-router-dom"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { useI18n } from "../lib/i18n.tsx"
@@ -107,7 +108,7 @@ export default function TxDetail() {
   // return the transaction (e.g. a pruned node or a virtual-only transaction).
   const rawTx = useMemo(() => {
     if (!data) return null
-    if (data.signed) return data.signed
+    if (data.signed) return rawTransactionWithResults(data.signed, data.ops)
     return {
       transaction_id: trxId,
       block_num: data.first.blockNum,
@@ -153,6 +154,9 @@ export default function TxDetail() {
   // Net fund changes are computed once here: the count feeds the "Fund changes" tab badge and the result is
   // handed to TxNetFlow, so the flows tab does not recompute it.
   const netFlow = useMemo(() => (data ? computeNetFlows(data.ops) : null), [data])
+  const feePayers = useMemo(() => (data ? transactionFeePayers(data.ops) : []), [data])
+  // Preserve the original single-payer view, unless the first indexed operation was an unpaid virtual operation.
+  const singleFeeOp = first && feePayers.length === 1 && feePayers[0]!.account !== first.feePayer ? feePayers[0]!.first : first
   const showFlows = Boolean(
     data && netFlow && !(allTransfers && data.ops.length === 1) && netFlow.accounts.length > 0,
   )
@@ -262,6 +266,11 @@ export default function TxDetail() {
                 label={signed ? "get_transaction" : undefined}
                 raw={rawSource}
               />
+              {signed && rawTx !== signed ? (
+                <p className="border-t border-line px-4 py-2 text-xs text-muted" data-raw-results-note="">
+                  {t("operation_results were filled in from the operation index because the node did not return them.")}
+                </p>
+              ) : null}
             </Panel>
           </TabsContent>
           <TabsContent value="overview" className="pt-0">
@@ -314,7 +323,13 @@ export default function TxDetail() {
             <div className="border-t border-line" data-tx-section="actions">
               <KeyValue
                 rows={[
-                  { label: "Fee payer", hint: isBlindFeeOp(first) ? BLIND_FEE_HINT : "The account that paid the fee for this transaction.", value: <BlindFeePayerValue op={first} /> },
+                  feePayers.length > 1
+                    ? {
+                        label: "Fee payers",
+                        hint: "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.",
+                        value: <FeePayers key={trxId} payers={feePayers} ops={data!.ops} />,
+                      }
+                    : { label: "Fee payer", hint: isBlindFeeOp(singleFeeOp ?? first) ? BLIND_FEE_HINT : "The account that paid the fee for this transaction.", value: <BlindFeePayerValue op={singleFeeOp ?? first} /> },
                 ]}
               />
               {allTransfers ? null : actionRow}
@@ -416,6 +431,33 @@ export default function TxDetail() {
 }
 
 
+const FEE_PAYERS_SHOWN = 8
+
+function FeePayers({ payers, ops }: { payers: ReturnType<typeof transactionFeePayers>; ops: OpView[] }) {
+  const { t } = useI18n()
+  const [expanded, setExpanded] = useState(false)
+  const visible = expanded ? payers : payers.slice(0, FEE_PAYERS_SHOWN)
+  return (
+    <div className="min-w-0 break-normal" data-tx-fee-payers="">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        {visible.map((payer, index) => (
+          <span key={payer.account} className="inline-flex min-w-0 max-w-full items-center" data-tx-fee-payer={payer.account}>
+            <AccountLink id={payer.account} className="min-w-0 break-all" />
+            <span className="ms-1 text-muted tabular-nums">({formatInt(payer.count)})</span>
+            {index < visible.length - 1 ? <span className="text-muted">,</span> : null}
+          </span>
+        ))}
+      </div>
+      {payers.length > FEE_PAYERS_SHOWN ? (
+        <button type="button" className={cn("mt-1 text-xs", linkClass)} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+          {expanded ? t("Show less") : t("Show all {n}", { n: formatInt(payers.length) })}
+        </button>
+      ) : null}
+      {ops.some((op) => isBlindFeeOp(op)) ? <p className="mt-1 text-xs text-muted">{t(BLIND_FEE_HINT)}</p> : null}
+    </div>
+  )
+}
+
 const ROLE_CLASS: Record<SignerRole, string> = {
   owner: "bg-red-50 text-red-700",
   active: "bg-chip text-link",
@@ -465,7 +507,7 @@ function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx })
                   row.accounts.map((account) => (
                     <span key={account.id} className="inline-flex flex-wrap items-center gap-1" data-signer-account={account.name}>
                       <AccountLink id={account.id} />
-                      {account.roles.map((role) => (
+                      {account.roles.filter((role) => role === "owner" || role === "active").map((role) => (
                         <span key={role} className={`rounded px-1.5 py-0.5 text-[11px] leading-none ${ROLE_CLASS[role]}`} data-signer-role={role}>
                           {role}
                         </span>
@@ -514,6 +556,11 @@ function SignaturesValue({ trxId, signed }: { trxId: string; signed: SignedTx })
           </li>
         )
       })}
+      {signers && signers.signatures.some((row) => row.accounts.some((account) => account.roles.includes("memo"))) ? (
+        <li className="text-xs text-muted" data-signer-memo-note="">
+          {t("Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.")}
+        </li>
+      ) : null}
       {signers && signers.signatures.some((row) => row.publicKey) ? (
         <li className="text-xs text-muted" data-signer-note="">
           {t("Account names reflect the current on-chain key bindings and may differ if a key was changed later.")}
@@ -785,7 +832,7 @@ function OperationPanel({
               >
                 <KeyValue
                   rows={[
-                    { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} /> },
+                    { label: "Summary", hint: "A human-readable summary of what this operation does.", value: <OpSummary op={op} detailed /> },
                     { label: isZeroFeeVirtualOp(op) ? "Related account" : "Fee payer", hint: isBlindFeeOp(op) ? BLIND_FEE_HINT : isZeroFeeVirtualOp(op) ? "The account this virtual operation is recorded for. Virtual operations with no fee have no fee payer." : "The account charged the fee for this operation.", value: <BlindFeePayerValue op={op} /> },
                     {
                       label: op.type === 4 ? "Market fee" : "Fee",

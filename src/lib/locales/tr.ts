@@ -3278,4 +3278,8 @@ export const tr: Record<string, string> = {
   "1M": "1M",
   "6M": "6M",
   "1Y": "1Y",
+  "Fee payers": "Ücret ödeyenler",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Bu işlemde ağ ücreti ödeyen her hesap. Parantez içindeki sayı, ilgili hesabın kaç operasyonun ücretini ödediğini gösterir.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Listelenen bazı hesaplar bir imza anahtarını not anahtarı olarak da kullanıyor. Not anahtarları işlemlere yetki vermez.",
+  "operation_results were filled in from the operation index because the node did not return them.": "Düğüm operation_results verilerini döndürmediği için bu alan operasyon dizininden dolduruldu.",
 }

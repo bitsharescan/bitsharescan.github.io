@@ -487,3 +487,48 @@ describe("block transaction summaries", () => {
     ])
   })
 })
+
+describe("transaction detail fixes", () => {
+  const make = (type, body, extra = {}) => ({
+    ...mods.ops.fromSignedOp(1, "", "abc", 0, 0, [type, body]),
+    ...extra,
+  });
+  const fee = { amount: 10, asset_id: "1.3.0" };
+
+  it("counts each fee-paying account and ignores unpaid virtual operations and market fees", async () => {
+    const { transactionFeePayers } = await server.ssrLoadModule("/src/lib/txDetails.ts");
+    const ops = [
+      make(0, { fee, from: "1.2.1", to: "1.2.2" }),
+      make(0, { fee, from: "1.2.2", to: "1.2.1" }),
+      make(0, { fee, from: "1.2.1", to: "1.2.3" }),
+      make(4, { fee, account_id: "1.2.4" }, { virtual: true }),
+      make(0, { fee: { amount: 0, asset_id: "1.3.0" }, from: "1.2.5" }, { virtual: true }),
+    ];
+    assert.deepEqual(transactionFeePayers(ops).map(({ account, count }) => [account, count]), [["1.2.1", 2], ["1.2.2", 1]]);
+  });
+
+  it("fills missing raw results from indexed operations without changing node results", async () => {
+    const { rawTransactionWithResults } = await server.ssrLoadModule("/src/lib/txDetails.ts");
+    const signed = { operations: [[0, {}], [1, {}]], operation_results: [] };
+    const ops = [
+      make(1, {}, { opInTrx: 1, result: { which: 1, data: "1.7.1" } }),
+      make(0, {}, { opInTrx: 0, rawResult: "[0,{}]", result: { which: 0, data: {} } }),
+      make(4, {}, { opInTrx: 1, virtual: true, result: { which: 0, data: {} } }),
+    ];
+    assert.deepEqual(rawTransactionWithResults(signed, ops).operation_results, [[0, {}], [1, "1.7.1"]]);
+    assert.deepEqual(signed.operation_results, []);
+    assert.equal(rawTransactionWithResults(signed, ops.slice(0, 1)), signed);
+    const existing = { ...signed, operation_results: [[0, {}], [0, {}]] };
+    assert.equal(rawTransactionWithResults(existing, ops), existing);
+  });
+
+  it("includes transfer senders and preserves operation results in detailed summaries", async () => {
+    const { transactionOpSummaryBits } = await server.ssrLoadModule("/src/lib/actions.ts");
+    const amount = { amount: 500, asset_id: "1.3.120" };
+    const transfer = make(0, { fee, from: "1.2.1", to: "1.2.2", amount });
+    const text = mods.ops.summaryText(transactionOpSummaryBits(transfer));
+    assert.ok(text.includes("1.2.1") && text.includes("1.2.2"), text);
+    const proposal = make(22, { fee, fee_paying_account: "1.2.1", proposed_ops: [{}] }, { result: { which: 1, data: "1.10.99" } });
+    assert.ok(mods.ops.summaryText(transactionOpSummaryBits(proposal)).includes("1.10.99"));
+  });
+});

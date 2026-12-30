@@ -44,6 +44,8 @@ export type OpView = {
   trxFee?: Amount
   body: Record<string, unknown>
   result?: OpResult
+  /** Original serialized result from the operation index, when available. */
+  rawResult?: string
 }
 
 export const OPERATIONS: { slug: string; label: string; virtual?: boolean }[] = [
@@ -1554,6 +1556,7 @@ type EsSource = {
     fee_payer?: string
     op?: string
     op_object?: Record<string, unknown>
+    operation_result?: string
     operation_result_object?: { which?: number; data_object?: unknown; data_string?: unknown }
   }
   operation_type?: number
@@ -1612,6 +1615,7 @@ export function toOpView(src: EsSource, index = 0): OpView {
           data: hist.operation_result_object.data_object ?? hist.operation_result_object.data_string,
         }
       : undefined,
+    ...(typeof hist.operation_result === "string" && hist.operation_result ? { rawResult: hist.operation_result } : {}),
   }
 }
 

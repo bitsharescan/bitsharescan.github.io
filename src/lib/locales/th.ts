@@ -3278,4 +3278,8 @@ export const th: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "คำนำหน้าของรหัสบล็อกอ้างอิงที่ใช้ยึดธุรกรรมนี้ (TaPoS)",
   "Optional extension fields of the transaction.": "ฟิลด์ส่วนขยายที่ไม่บังคับของธุรกรรม",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "ธุรกรรมคือคำสั่งที่ลงนามด้วยวิธีเข้ารหัสซึ่งเปลี่ยนสถานะของบล็อกเชน BitShares",
+  "Fee payers": "ผู้ชำระค่าธรรมเนียม",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "บัญชีทั้งหมดที่ชำระค่าธรรมเนียมเครือข่ายในธุรกรรมนี้ ตัวเลขในวงเล็บคือจำนวนการดำเนินการที่บัญชีนั้นชำระค่าธรรมเนียม",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "บัญชีบางบัญชีที่แสดงใช้คีย์ลงนามเป็นคีย์บันทึกข้อความด้วย คีย์บันทึกข้อความไม่สามารถอนุมัติธุรกรรมได้",
+  "operation_results were filled in from the operation index because the node did not return them.": "operation_results ถูกเติมข้อมูลจากดัชนีการดำเนินการ เนื่องจากโหนดไม่ได้ส่งข้อมูลนี้กลับมา",
 }

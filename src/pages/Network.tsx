@@ -93,7 +93,7 @@ export default function Network() {
               <table className="w-full min-w-[760px] text-start text-sm">
                 <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
                   <tr>
-                    <th className="w-px px-4 py-2.5 text-start font-medium whitespace-nowrap">{t("Op")}</th>
+                    <th data-index-column="" className="w-px px-4 py-2.5 text-start font-medium whitespace-nowrap">{t("Op")}</th>
                     <th className="px-4 py-2.5 text-start font-medium">{t("Operation")}</th>
                     <th className="px-4 py-2.5 text-start font-medium">{t("Component")}</th>
                     <th className="px-4 py-2.5 text-end font-medium whitespace-nowrap">{t("Amount")}</th>

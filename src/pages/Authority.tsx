@@ -154,7 +154,7 @@ function AuthPanel({ title, auth, tree, role }: { title: string; auth: { weight_
         <table className="w-full min-w-[420px] text-start text-sm">
           <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-4 py-2 font-medium">{t("Depth")}</th>
+              <th data-index-column="" className="px-4 py-2 font-medium">{t("Depth")}</th>
               <th className="px-4 py-2 font-medium">{t("Member")}</th>
               <th className="px-4 py-2 text-end font-medium">{t("Weight")}</th>
             </tr>

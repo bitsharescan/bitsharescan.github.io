@@ -6,7 +6,7 @@ import { svgPointerX } from "../lib/svg.ts"
 import { accountLabel, accountPath, assetSymbol, peekAsset } from "../lib/directory.ts"
 import type { Amount } from "../lib/directory.ts"
 import { formatInt, formatRaw, formatTime, formatUsdParen, shortHash, toFloat } from "../lib/format.ts"
-import { opActionBits } from "../lib/actions.ts"
+import { opActionBits, transactionOpSummaryBits } from "../lib/actions.ts"
 import { isVirtualType, opLabel, opSummaryBits } from "../lib/ops.ts"
 import { fillKindOf, rememberFillOps, useFillKinds } from "../lib/fillKind.ts"
 import type { SummaryBit } from "../lib/ops.ts"
@@ -337,8 +337,8 @@ export function Pager({
   )
 }
 
-export function OpSummary({ op }: { op: OpView }) {
-  return <SummaryBits bits={opSummaryBits(op)} />
+export function OpSummary({ op, detailed = false }: { op: OpView; detailed?: boolean }) {
+  return <SummaryBits bits={detailed ? transactionOpSummaryBits(op) : opSummaryBits(op)} />
 }
 
 /** Etherscan-style Transaction Action: a full sentence for one operation. */

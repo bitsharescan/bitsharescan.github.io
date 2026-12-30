@@ -3279,4 +3279,8 @@ export const zhTW: Record<string, string> = {
   "Margin / smartcoin": "保證金 / 智能幣",
   "Governance / proposals": "治理 / 提案",
   "Field": "欄位",
+  "Fee payers": "手續費支付方",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "這筆交易中支付了網路手續費的各個帳戶。括號中的數字是該帳戶支付手續費的操作數。",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "列出的部分帳戶也將簽名金鑰用作備忘錄金鑰。備忘錄金鑰不能授權交易。",
+  "operation_results were filled in from the operation index because the node did not return them.": "節點未傳回 operation_results，因此已從操作索引補全此資料。",
 }

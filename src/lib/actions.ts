@@ -59,7 +59,10 @@ import {
   objectBit,
   opLabel,
   phrase,
+  summarizeBits,
   summaryText,
+  opSummaryBits,
+  OPERATIONS,
   whoBit,
   type OpView,
   type SummaryBit,
@@ -364,4 +367,28 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
 
 export function opActionText(op: OpView): string {
   return summaryText(opActionBits(op))
+}
+
+/** The operations tab uses the same full sentences as the overview, including the account that acted. */
+export function transactionOpSummaryBits(op: OpView): SummaryBit[] {
+  const full = opSummaryBits(op)
+  if (!OPERATIONS[op.type]) return full
+  if (op.type === 0 && (typeof op.body.from !== "string" || !op.body.from)) return full
+  if (op.type === 73) return creditRepayReturnedBits(creditRepayBits(op.body, true, isAutoRepayAtExpiry(op)), op)
+  const action = opActionBits(op, null)
+  const base = summarizeBits(op.type, op.body, op)
+  const out = [...action]
+  if (op.type === 59 && typeof op.body.share_asset === "string" && op.body.share_asset) {
+    out.push(...phrase(" · share {symbol}", { symbol: whoBit(op.body.share_asset) }))
+  }
+  // Keep any result that the previous summary appended, unless the full sentence already includes it.
+  const same = (a: SummaryBit, b: SummaryBit) => JSON.stringify(a) === JSON.stringify(b)
+  if (full.length > base.length && base.every((bit, index) => same(bit, full[index]!))) {
+    const suffix = full.slice(base.length)
+    const first = suffix[0]
+    const rest = first && typeof first !== "string" && first.kind === "arrow" ? suffix.slice(1) : suffix
+    const restText = summaryText(rest)
+    if (restText && !summaryText(action).includes(restText)) out.push(...suffix)
+  }
+  return out
 }

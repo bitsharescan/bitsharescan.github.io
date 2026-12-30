@@ -3277,4 +3277,9 @@ export const fr: Record<string, string> = {
   "The lower 16 bits of the reference block number used to anchor this transaction (TaPoS).": "Les 16 bits de poids faible du numéro du bloc de référence utilisé pour ancrer cette transaction (TaPoS).",
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "Un préfixe de l’identifiant du bloc de référence utilisé pour ancrer cette transaction (TaPoS).",
   "Optional extension fields of the transaction.": "Champs d’extension facultatifs de la transaction.",
-  "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Une transaction est une instruction signée cryptographiquement qui modifie l’état de la blockchain BitShares.",}
+  "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Une transaction est une instruction signée cryptographiquement qui modifie l’état de la blockchain BitShares.",
+  "Fee payers": "Payeurs des frais",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Chaque compte ayant payé des frais de réseau dans cette transaction. Le nombre entre parenthèses indique le nombre d’opérations payées par ce compte.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Certains comptes affichés utilisent également une clé de signature comme clé de mémo. Les clés de mémo n’autorisent pas les transactions.",
+  "operation_results were filled in from the operation index because the node did not return them.": "operation_results a été complété à partir de l’index des opérations, car le nœud ne les a pas renvoyés.",
+}

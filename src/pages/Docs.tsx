@@ -137,7 +137,7 @@ function ObjectTable({ rows }: { rows: DocObjectType[] }) {
         <table className="w-full text-sm">
           <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className={TH}>ID</th>
+              <th data-index-column="" className={TH}>ID</th>
               <th className={TH}>{t("Object type")}</th>
               <th className={TH}>{t("Chinese name")}</th>
               <th className={TH}>{t("Notes")}</th>

@@ -22,12 +22,18 @@ export function TableScroll({ children, className, hint = true }: { children: Re
       if (!el) return
       setOverflowing(el.scrollWidth > el.clientWidth + 2)
       const first = el.querySelector("thead th:first-child, tr:first-child > th:first-child")
-      const rank = first ? (first.textContent ?? "").trim().length <= 2 : false
+      const label = first ? (first.textContent ?? "").trim() : ""
+      // Only a numbered or explicitly marked column is an index. Short translated headers such as "账户" are not.
+      const rank = first
+        ? first.hasAttribute("data-index-column") || label === "#" || /^\p{Nd}+$/u.test(label)
+        : false
       const cells = first?.parentElement?.children
       const width = (first as HTMLElement | null)?.offsetWidth ?? 0
       const frozenWidth = rank && cells?.[1] ? width + (cells[1] as HTMLElement).offsetWidth : width
       // Freezing more than half the viewport would leave no room for the scrolling columns.
-      setFrozen(frozenWidth > el.clientWidth * 0.5 ? 0 : rank ? 2 : 1)
+      // If an index column and the next column do not fit together, keep the index column frozen when it fits.
+      if (frozenWidth <= el.clientWidth * 0.5) setFrozen(rank ? 2 : 1)
+      else setFrozen(rank && width <= el.clientWidth * 0.5 ? 1 : 0)
       if (rank) el.style.setProperty("--bx-col1", `${width}px`)
     }
     measure()

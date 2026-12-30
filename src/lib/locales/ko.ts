@@ -3280,4 +3280,8 @@ export const ko: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "이 트랜잭션을 고정하는 데 사용되는 참조 블록 ID의 접두사(TaPoS).",
   "Optional extension fields of the transaction.": "트랜잭션의 선택적 확장 필드.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "트랜잭션은 BitShares 블록체인의 상태를 변경하는, 암호학적으로 서명된 명령입니다.",
+  "Fee payers": "수수료 지불 계정",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "이 트랜잭션에서 네트워크 수수료를 지불한 각 계정입니다. 괄호 안의 숫자는 해당 계정이 수수료를 지불한 작업 수입니다.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "나열된 일부 계정은 서명 키를 메모 키로도 사용합니다. 메모 키는 트랜잭션을 승인하지 않습니다.",
+  "operation_results were filled in from the operation index because the node did not return them.": "노드가 operation_results를 반환하지 않아 작업 인덱스의 데이터로 채웠습니다.",
 }

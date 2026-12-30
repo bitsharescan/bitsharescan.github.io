@@ -3278,4 +3278,8 @@ export const hi: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "इस लेन-देन को बाँधने के लिए उपयोग किए गए संदर्भ ब्लॉक id का उपसर्ग (TaPoS)।",
   "Optional extension fields of the transaction.": "लेन-देन के वैकल्पिक एक्सटेंशन फ़ील्ड।",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "लेन-देन एक क्रिप्टोग्राफ़िक रूप से हस्ताक्षरित निर्देश है जो BitShares ब्लॉकचेन की स्थिति बदलता है।",
+  "Fee payers": "शुल्क भुगतानकर्ता",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "इस लेन-देन में नेटवर्क शुल्क चुकाने वाले सभी खाते। कोष्ठक में दी गई संख्या बताती है कि उस खाते ने कितने ऑपरेशन का शुल्क चुकाया।",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "सूची में दिए गए कुछ खाते हस्ताक्षर कुंजी को मेमो कुंजी के रूप में भी उपयोग करते हैं। मेमो कुंजियाँ लेन-देन को अधिकृत नहीं करतीं।",
+  "operation_results were filled in from the operation index because the node did not return them.": "नोड ने operation_results नहीं लौटाए, इसलिए इन्हें ऑपरेशन इंडेक्स से भरा गया है।",
 }

@@ -3280,4 +3280,8 @@ export const ja: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "このトランザクションを固定するために使われる参照ブロック ID のプレフィックス（TaPoS）。",
   "Optional extension fields of the transaction.": "トランザクションの任意の拡張フィールド。",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "トランザクションとは、BitShares ブロックチェーンの状態を変更する、暗号学的に署名された命令です。",
+  "Fee payers": "手数料の支払元",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "このトランザクションでネットワーク手数料を支払った各アカウントです。括弧内の数字は、そのアカウントが手数料を支払った操作の数です。",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "表示されている一部のアカウントは、署名キーをメモキーとしても使用しています。メモキーでトランザクションを承認することはできません。",
+  "operation_results were filled in from the operation index because the node did not return them.": "ノードが operation_results を返さなかったため、操作インデックスから補完しました。",
 }

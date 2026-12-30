@@ -3278,4 +3278,8 @@ export const bn: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "এই লেনদেন নোঙর করতে ব্যবহৃত রেফারেন্স ব্লক id-এর উপসর্গ (TaPoS)।",
   "Optional extension fields of the transaction.": "লেনদেনের ঐচ্ছিক এক্সটেনশন ফিল্ড।",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "লেনদেন হলো ক্রিপ্টোগ্রাফিকভাবে স্বাক্ষরিত নির্দেশ যা BitShares ব্লকচেইনের অবস্থা বদলায়।",
+  "Fee payers": "ফি প্রদানকারী অ্যাকাউন্ট",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "এই লেনদেনে যেসব অ্যাকাউন্ট নেটওয়ার্ক ফি দিয়েছে। বন্ধনীর ভেতরের সংখ্যাটি নির্দেশ করে ওই অ্যাকাউন্ট কতটি অপারেশনের ফি দিয়েছে।",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "তালিকার কিছু অ্যাকাউন্ট একটি স্বাক্ষর কী-কে মেমো কী হিসেবেও ব্যবহার করে। মেমো কী লেনদেনে অনুমোদন দেয় না।",
+  "operation_results were filled in from the operation index because the node did not return them.": "নোড operation_results ফেরত না দেওয়ায় তা অপারেশন সূচি থেকে পূরণ করা হয়েছে।",
 }

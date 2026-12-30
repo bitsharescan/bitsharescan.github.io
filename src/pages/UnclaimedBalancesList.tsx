@@ -124,7 +124,7 @@ export default function UnclaimedBalancesList() {
                 <table className="w-full min-w-[820px] text-start text-sm">
                   <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
                     <tr>
-                      <th className="px-4 py-2.5 text-end font-medium">{t("Rank")}</th>
+                      <th data-index-column="" className="px-4 py-2.5 text-end font-medium">{t("Rank")}</th>
                       <th className="px-4 py-2.5 text-start font-medium">{t("Object")}</th>
                       <th className="px-4 py-2.5 text-start font-medium">{t("Owner address")}</th>
                       <th className="px-4 py-2.5 text-end font-medium">{t("Amount (BTS)")}</th>

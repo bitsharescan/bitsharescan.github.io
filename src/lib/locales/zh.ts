@@ -3279,4 +3279,8 @@ export const zh: Record<string, string> = {
   "Margin / smartcoin": "保证金 / 智能币",
   "Governance / proposals": "治理 / 提案",
   "Field": "字段",
+  "Fee payers": "手续费支付方",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "这笔交易中支付了网络手续费的各个账户。括号中的数字是该账户支付手续费的操作数。",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "列出的部分账户也将签名密钥用作备注密钥。备注密钥不能授权交易。",
+  "operation_results were filled in from the operation index because the node did not return them.": "节点未返回 operation_results，因此已从操作索引补全此数据。",
 }

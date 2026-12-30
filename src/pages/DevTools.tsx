@@ -256,7 +256,7 @@ function FeesTab() {
           <table className="w-full text-sm">
             <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">ID</th>
+                <th data-index-column="" className="px-3 py-2 text-start font-medium">ID</th>
                 <th className="px-3 py-2 text-start font-medium">Operation</th>
                 <th className="px-3 py-2 text-start font-medium">{t("Chinese name")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("Fee parameters (raw → core)")}</th>

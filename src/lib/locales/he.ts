@@ -3278,4 +3278,8 @@ export const he: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "קידומת של מזהה בלוק הייחוס המשמש לעיגון עסקה זו (TaPoS).",
   "Optional extension fields of the transaction.": "שדות הרחבה אופציונליים של העסקה.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "עסקה היא הוראה חתומה קריפטוגרפית שמשנה את מצב שרשרת הבלוקים של BitShares.",
+  "Fee payers": "משלמי העמלות",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "כל חשבון ששילם עמלות רשת בעסקה זו. המספר בסוגריים מציין בעבור כמה פעולות שילם אותו חשבון.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "חלק מהחשבונות המוצגים משתמשים במפתח חתימה גם כמפתח מזכר. מפתחות מזכר אינם מאשרים עסקאות.",
+  "operation_results were filled in from the operation index because the node did not return them.": "השדה operation_results הושלם מאינדקס הפעולות מכיוון שהצומת לא החזיר את הנתונים.",
 }

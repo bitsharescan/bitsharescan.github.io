@@ -3278,4 +3278,8 @@ export const ur: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "اس لین دین کو لنگر کرنے کے لیے استعمال شدہ حوالہ بلاک id کا سابقہ (TaPoS)۔",
   "Optional extension fields of the transaction.": "لین دین کے اختیاری توسیع فیلڈز۔",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "لین دین ایک خفیہ نگاری سے دستخط شدہ ہدایت ہے جو BitShares بلاک چین کی حالت بدلتی ہے۔",
+  "Fee payers": "فیس ادا کرنے والے",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "اس ٹرانزیکشن میں نیٹ ورک فیس ادا کرنے والا ہر اکاؤنٹ۔ قوسین میں عدد بتاتا ہے کہ اس اکاؤنٹ نے کتنے آپریشنز کی فیس ادا کی۔",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "درج بعض اکاؤنٹس دستخط کی کلید کو میمو کلید کے طور پر بھی استعمال کرتے ہیں۔ میمو کلیدیں ٹرانزیکشنز کی اجازت نہیں دیتیں۔",
+  "operation_results were filled in from the operation index because the node did not return them.": "چونکہ نوڈ نے operation_results واپس نہیں بھیجے، اس لیے یہ ڈیٹا آپریشنز کی اشاریہ سے پُر کیا گیا ہے۔",
 }

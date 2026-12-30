@@ -3278,4 +3278,8 @@ export const vi: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "Tiền tố của ID khối tham chiếu dùng để neo giao dịch này (TaPoS).",
   "Optional extension fields of the transaction.": "Các trường mở rộng tùy chọn của giao dịch.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Giao dịch là một chỉ thị được ký bằng mật mã làm thay đổi trạng thái của blockchain BitShares.",
+  "Fee payers": "Tài khoản trả phí",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Mỗi tài khoản đã trả phí mạng trong giao dịch này. Số trong ngoặc là số thao tác mà tài khoản đó đã trả phí.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Một số tài khoản được liệt kê cũng dùng khóa ký làm khóa ghi nhớ (memo). Khóa ghi nhớ không có quyền xác thực giao dịch.",
+  "operation_results were filled in from the operation index because the node did not return them.": "operation_results đã được điền từ chỉ mục thao tác vì nút mạng không trả về dữ liệu này.",
 }

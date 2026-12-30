@@ -3278,4 +3278,8 @@ export const ms: Record<string, string> = {
   "A prefix of the reference block id used to anchor this transaction (TaPoS).": "Prefiks dari ID blok referensi yang dipakai untuk menambatkan transaksi ini (TaPoS).",
   "Optional extension fields of the transaction.": "Bidang ekstensi opsional dari transaksi.",
   "A transaction is a cryptographically signed instruction that changes the state of the BitShares blockchain.": "Transaksi adalah instruksi yang ditandatangani secara kriptografis yang mengubah keadaan blockchain BitShares.",
+  "Fee payers": "Pembayar yuran",
+  "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Setiap akaun yang membayar yuran rangkaian dalam transaksi ini. Nombor dalam kurungan menunjukkan bilangan operasi yang yurannya dibayar oleh akaun tersebut.",
+  "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Sesetengah akaun yang disenaraikan juga menggunakan kunci tandatangan sebagai kunci memo. Kunci memo tidak membenarkan transaksi.",
+  "operation_results were filled in from the operation index because the node did not return them.": "operation_results telah diisi daripada indeks operasi kerana nod tidak mengembalikan data tersebut.",
 }

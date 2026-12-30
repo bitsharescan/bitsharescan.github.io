@@ -272,7 +272,7 @@ function ParticipantsTable({ rows }: { rows: BlockParticipant[] }) {
         <table className="w-full min-w-[640px] text-start text-sm">
           <thead className="bg-canvas text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-4 py-2.5 font-medium">{t("Rank")}</th>
+              <th data-index-column="" className="px-4 py-2.5 font-medium">{t("Rank")}</th>
               <th className="px-4 py-2.5 font-medium">{t("Participants")}</th>
               <th className="px-4 py-2.5 text-end font-medium">{t("Txn Count")}</th>
               <th className="px-4 py-2.5 text-end font-medium">{t("% Fees")}</th>
