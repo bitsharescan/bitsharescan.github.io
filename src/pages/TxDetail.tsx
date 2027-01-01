@@ -1,3 +1,4 @@
+import { assetOperationFeeRows } from "../components/AssetFees.tsx"
 import { CopyLinkButton } from "../components/PageTools.tsx"
 import { RawDataViewer, RAW_TAB_PILL, type RawSource } from "../components/RawDataViewer.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx"
@@ -847,6 +848,7 @@ function OperationPanel({
                       ),
                     },
                     ...loanFeeRows(op.body),
+                    ...assetOperationFeeRows(op.type, op.body),
                   ]}
                 />
                 <details className="border-t border-line px-4 py-3 text-sm">

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react"
+import { AssetFeeValue } from "../components/AssetFees.tsx"
+import { assetFees } from "../lib/assetFees.ts"
 import { Link, useSearchParams } from "react-router-dom"
 import { AccountLink, AssetLink, Crumbs, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
@@ -7,7 +9,7 @@ import { fetchAssetBundle, fetchFullAccount, fetchTicker, type FullAccount } fro
 import { fetchAllPools, fetchPool, poolPrice, type Pool } from "../lib/defi.ts"
 import { peekAsset, resolveAssets } from "../lib/directory.ts"
 import { db } from "../lib/node.ts"
-import { formatInt, membershipOf } from "../lib/format.ts"
+import { formatInt, formatRaw, membershipOf, protocolPercent } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { AUDIT_FLAGS } from "../lib/issuerAudit.ts"
 import { marketAssetPath } from "../lib/marketPath.ts"
@@ -254,7 +256,10 @@ function AssetCompare({ a, b }: { a: string; b: string }) {
       { label: t("Precision"), a: aa.precision, b: bb.precision, differs: aa.precision !== bb.precision },
       { label: t("Current supply"), a: fmt(supply(A), 5), b: fmt(supply(B), 5) },
       { label: t("Max supply"), a: fmt(num(aa.options.max_supply) / 10 ** aa.precision, 2), b: fmt(num(bb.options.max_supply) / 10 ** bb.precision, 2) },
-      { label: t("Market fee"), a: `${(num(aa.options.market_fee_percent) / 100).toFixed(2)}%`, b: `${(num(bb.options.market_fee_percent) / 100).toFixed(2)}%`, differs: aa.options.market_fee_percent !== bb.options.market_fee_percent },
+      { label: t("Maker fee"), a: <AssetFeeValue options={aa.options} role="maker" />, b: <AssetFeeValue options={bb.options} role="maker" />, differs: assetFees(aa.options).enabled !== assetFees(bb.options).enabled || (assetFees(aa.options).enabled && assetFees(aa.options).maker !== assetFees(bb.options).maker) },
+      { label: t("Taker fee"), a: <AssetFeeValue options={aa.options} role="taker" />, b: <AssetFeeValue options={bb.options} role="taker" />, differs: assetFees(aa.options).enabled !== assetFees(bb.options).enabled || (assetFees(aa.options).enabled && assetFees(aa.options).taker !== assetFees(bb.options).taker) },
+      { label: t("Max market fee"), a: formatRaw(assetFees(aa.options).max, aa.precision) + " " + aa.symbol, b: formatRaw(assetFees(bb.options).max, bb.precision) + " " + bb.symbol, differs: formatRaw(assetFees(aa.options).max, aa.precision) !== formatRaw(assetFees(bb.options).max, bb.precision) },
+      { label: t("Referral reward"), a: protocolPercent(assetFees(aa.options).reward), b: protocolPercent(assetFees(bb.options).reward), differs: assetFees(aa.options).reward !== assetFees(bb.options).reward },
       { label: t("Fee pool ({sym})", { sym: coreSymbol() }), a: fmt(pool(A), 5), b: fmt(pool(B), 5), bar: [pool(A), pool(B)] },
       { label: t("Latest price ({sym})", { sym: coreSymbol() }), a: A.price ?? "—", b: B.price ?? "—" },
       { label: t("24h volume ({sym})", { sym: coreSymbol() }), a: A.volume ?? "—", b: B.volume ?? "—" },

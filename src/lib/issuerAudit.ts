@@ -1,5 +1,6 @@
 /** Gateway / issuer audit (#/issuers): assets issued by an account, permission flags, fee pools and recent issuer activity. */
 import { db, hist } from "./node.ts"
+import type { AssetFeeOptions } from "./assetFees.ts"
 import { fetchBlockHeaders } from "./chain.ts"
 import { resolveAccounts, resolveAssets } from "./directory.ts"
 
@@ -62,7 +63,7 @@ type NodeAsset = {
   precision: number
   issuer: string
   dynamic_asset_data_id?: string
-  options?: { max_supply?: string | number; flags?: number; issuer_permissions?: number; market_fee_percent?: number }
+  options?: AssetFeeOptions & { max_supply?: string | number; flags?: number; issuer_permissions?: number; market_fee_percent?: number }
 }
 
 export type IssuerAssetRow = {
@@ -75,6 +76,7 @@ export type IssuerAssetRow = {
   flags: number
   permissions: number
   marketFee: number
+  feeOptions: AssetFeeOptions
   badges: FlagBadge[]
   risk: number
 }
@@ -194,6 +196,7 @@ export async function fetchIssuerAudit(ref: string): Promise<IssuerAudit> {
       flags,
       permissions,
       marketFee: Number(row.options?.market_fee_percent ?? 0),
+      feeOptions: row.options ?? {},
       badges: auditFlags(flags, permissions),
       risk: riskFlagCount(flags, permissions),
     }

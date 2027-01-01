@@ -1,6 +1,7 @@
 import { accountLabel, assetSymbol, peekAsset, resolveAccounts, resolveAssets } from "./directory.ts"
 import type { Amount } from "./directory.ts"
 import { feePayerOf } from "./feePayer.ts"
+import { assetFees, assetOperationOptions, assetOperationTakerFee } from "./assetFees.ts"
 import { feeRatePercent, formatRaw, protocolPercent, formatTime, formatUsdParen, toFloat } from "./format.ts"
 import { translate } from "./i18n.tsx"
 import { isRtl } from "./locale.ts"
@@ -1142,6 +1143,18 @@ export function creditRepayReturnedBits(bits: SummaryBit[], op: MaybeOp): Summar
   return [...bits, { kind: "arrow" }, ...phrase("collateral returned {amount}", { amount: amountListBits(received) })]
 }
 
+/** Show the fee pair in asset creation and update summaries when a separate taker fee is set. */
+export function assetFeeSummaryBits(type: number, body: Record<string, unknown>, head: SummaryBit[]): SummaryBit[] {
+  const taker = assetOperationTakerFee(type, body)
+  if (taker == null) return head
+  const fees = assetFees(assetOperationOptions(type, body))
+  if (!fees.enabled) return joinDetails(head, [[translate("Not charged (market fees disabled)")]])
+  return joinDetails(head, [
+    [translate("Maker fee"), " ", protocolPercent(fees.maker)],
+    [translate("Taker fee"), " ", protocolPercent(taker)],
+  ])
+}
+
 export function summarizeBits(type: number, body: Record<string, unknown>, op?: OpView): SummaryBit[] {
   switch (type) {
     case 0: {
@@ -1171,7 +1184,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 9:
       return accountTransferBits(body, false)
     case 10:
-      return phrase("Create asset {symbol}", { symbol: assetSymbolBit(body.symbol) })
+      return assetFeeSummaryBits(type, body, phrase("Create asset {symbol}", { symbol: assetSymbolBit(body.symbol) }))
     case 14:
       return phrase("Issue {amount} to {to}", { amount: moneyBits(body.asset_to_issue), to: whoBit(body.issue_to_account) })
     case 15:
@@ -1179,7 +1192,7 @@ export function summarizeBits(type: number, body: Record<string, unknown>, op?: 
     case 16:
       return phrase("Fund fee pool {amount}", { amount: moneyBits(coreAmount(body.amount)) })
     case 11:
-      return phrase("Update options of {asset}", { asset: whoBit(body.asset_to_update) })
+      return assetFeeSummaryBits(type, body, phrase("Update options of {asset}", { asset: whoBit(body.asset_to_update) }))
     case 12:
       return phrase("Update BitAsset parameters of {asset}", { asset: whoBit(body.asset_to_update) })
     case 13:

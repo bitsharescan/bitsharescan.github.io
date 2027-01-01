@@ -3284,4 +3284,8 @@ export const ja: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "このトランザクションでネットワーク手数料を支払った各アカウントです。括弧内の数字は、そのアカウントが手数料を支払った操作の数です。",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "表示されている一部のアカウントは、署名キーをメモキーとしても使用しています。メモキーでトランザクションを承認することはできません。",
   "operation_results were filled in from the operation index because the node did not return them.": "ノードが operation_results を返さなかったため、操作インデックスから補完しました。",
+  "Maker fee": "メイカー手数料",
+  "same as maker (not set)": "メイカーと同じ（未設定）",
+  "Not charged (market fees disabled)": "徴収なし（市場手数料が無効）",
+  "Referral reward": "紹介報酬",
 }

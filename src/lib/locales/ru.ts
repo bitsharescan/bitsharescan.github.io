@@ -3284,4 +3284,8 @@ export const ru: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Все аккаунты, заплатившие сетевые комиссии в этой транзакции. Число в скобках — количество операций, за которые заплатил этот аккаунт.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Некоторые из перечисленных аккаунтов также используют ключ подписи как ключ для заметок (memo). Ключи для заметок не дают права подтверждать транзакции.",
   "operation_results were filled in from the operation index because the node did not return them.": "Поле operation_results заполнено из индекса операций, поскольку узел не вернул эти данные.",
+  "Maker fee": "Комиссия мейкера",
+  "same as maker (not set)": "как у мейкера (не задана)",
+  "Not charged (market fees disabled)": "Не взимается (рыночные комиссии отключены)",
+  "Referral reward": "Реферальное вознаграждение",
 }

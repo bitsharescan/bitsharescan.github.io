@@ -532,3 +532,44 @@ describe("transaction detail fixes", () => {
     assert.ok(mods.ops.summaryText(transactionOpSummaryBits(proposal)).includes("1.10.99"));
   });
 });
+
+describe("asset maker and taker fees", () => {
+  it("uses a separate taker fee, preserves zero, and falls back to the maker fee", async () => {
+    const { assetFees } = await server.ssrLoadModule("/src/lib/assetFees.ts")
+    const cny = assetFees({ flags: 1031, market_fee_percent: 8, max_market_fee: "1000", extensions: { taker_fee_percent: 12, reward_percent: 4000 } })
+    assert.equal(cny.enabled, true)
+    assert.equal(cny.maker, 8)
+    assert.equal(cny.taker, 12)
+    assert.equal(cny.takerFallback, false)
+    assert.equal(cny.reward, 4000)
+    assert.equal(cny.max, "1000")
+    const fallback = assetFees({ flags: 1, market_fee_percent: 25, extensions: [] })
+    assert.equal(fallback.taker, 25)
+    assert.equal(fallback.takerFallback, true)
+    const zero = assetFees({ flags: 1, market_fee_percent: 25, extensions: { taker_fee_percent: 0 } })
+    assert.equal(zero.taker, 0)
+    assert.equal(zero.takerFallback, false)
+    assert.equal(assetFees({ flags: 2, market_fee_percent: 8, extensions: { taker_fee_percent: 12 } }).enabled, false)
+  })
+
+  it("decodes maker and taker fees in asset creation and update operations", async () => {
+    const actions = await server.ssrLoadModule("/src/lib/actions.ts")
+    const fee = { amount: 10, asset_id: "1.3.0" }
+    const options = { flags: 1, market_fee_percent: 8, extensions: { taker_fee_percent: 0 } }
+    for (const [type, body] of [
+      [10, { fee, issuer: "1.2.1", symbol: "TEST", precision: 4, common_options: options }],
+      [11, { fee, issuer: "1.2.1", asset_to_update: "1.3.113", new_options: options }],
+    ]) {
+      const op = mods.ops.fromSignedOp(1, "", "abc", 0, 0, [type, body])
+      for (const bits of [mods.ops.summarizeBits(type, body), actions.opActionBits(op), actions.transactionOpSummaryBits(op)]) {
+        const text = mods.ops.summaryText(bits)
+        assert.equal(text.split("Maker fee 0.08%").length - 1, 1, text)
+        assert.equal(text.split("Taker fee 0%").length - 1, 1, text)
+      }
+    }
+    const unset = mods.ops.summarize(11, { fee, asset_to_update: "1.3.113", new_options: { flags: 1, market_fee_percent: 8, extensions: {} } })
+    assert.ok(!unset.includes("Taker fee"), unset)
+    const disabled = mods.ops.summarize(11, { fee, asset_to_update: "1.3.113", new_options: { ...options, flags: 0 } })
+    assert.ok(disabled.includes("Not charged (market fees disabled)"), disabled)
+  })
+})

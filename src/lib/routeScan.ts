@@ -1,3 +1,4 @@
+import { assetFees } from "./assetFees.ts"
 import { fetchOrderBook, type OrderLevel } from "./chain.ts"
 import { fetchAllPools, type Pool } from "./defi.ts"
 import { peekAsset, resolveAssets, type AssetInfo } from "./directory.ts"
@@ -66,7 +67,7 @@ export function formatRawExact(raw: bigint, precision: number, maxFrac = precisi
 
 function marketFee(asset: AssetInfo, gross: bigint): bigint {
   const flags = Number(asset.options.flags ?? 0)
-  const percent = BigInt(Math.trunc(Number(asset.options.market_fee_percent ?? 0)))
+  const percent = BigInt(Math.trunc(assetFees(asset.options).taker))
   if ((flags & CHARGE_MARKET_FEE) === 0 || percent <= 0n || gross <= 0n) return 0n
   let fee = (gross * percent) / 10000n
   const cap = asBig(asset.options.max_market_fee ?? 0)

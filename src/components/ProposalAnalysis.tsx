@@ -6,7 +6,9 @@ import type { ApprovalSummary, AuthMember } from "../lib/approvals.ts"
 import { fetchGlobal } from "../lib/chain.ts"
 import { db } from "../lib/node.ts"
 import { peekAsset, resolveAssets } from "../lib/directory.ts"
-import { parseChainTime } from "../lib/format.ts"
+import { formatRaw, parseChainTime, protocolPercent } from "../lib/format.ts"
+import { assetFees, type AssetFeeOptions } from "../lib/assetFees.ts"
+import { AssetFeeValue } from "./AssetFees.tsx"
 import { useI18n } from "../lib/i18n.tsx"
 import type { OpView } from "../lib/ops.ts"
 import { DIFF_OP_TYPES, diffChainParameters, diffFeedProducers, diffOptions, type DiffRow } from "../lib/proposalDiff.ts"
@@ -19,7 +21,8 @@ function show(value: unknown): string {
   return String(value)
 }
 
-type Section = { title: string; opIndex: number; rows: DiffRow[]; note?: string }
+type FeeSide = AssetFeeOptions
+type Section = { title: string; opIndex: number; rows: DiffRow[]; note?: string; fees?: { before: FeeSide; after: FeeSide; precision: number; symbol: string } }
 
 async function buildSections(ops: OpView[]): Promise<Section[]> {
   const sections: Section[] = []
@@ -43,10 +46,30 @@ async function buildSections(ops: OpView[]): Promise<Section[]> {
     }
     if (op.type === 11) {
       const rows = diffOptions(asset.options, body.new_options)
+      const before = (asset.options ?? {}) as AssetFeeOptions
+      const hasProposed = !!body.new_options && typeof body.new_options === "object" && !Array.isArray(body.new_options)
+      const proposed = (hasProposed ? body.new_options : {}) as AssetFeeOptions
+      const after: AssetFeeOptions = hasProposed && proposed.market_fee_percent != null ? proposed : { ...before, ...proposed }
+      const oldFees = assetFees(before)
+      const newFees = assetFees(after)
+      if (oldFees.takerFallback !== newFees.takerFallback && newFees.takerFallback) {
+        rows.push({ field: "extensions.taker_fee_percent", before: oldFees.taker, after: undefined, kind: "removed", pct: null })
+      }
+      if (newFees.takerFallback && oldFees.takerFallback && oldFees.maker !== newFees.maker) {
+        rows.push({ field: "extensions.taker_fee_percent", before: oldFees.taker, after: newFees.taker, kind: "changed", pct: null })
+      }
+      if (oldFees.enabled !== newFees.enabled) {
+        for (const field of ["market_fee_percent", "extensions.taker_fee_percent"]) {
+          if (!rows.some((row) => row.field === field)) {
+            const maker = field === "market_fee_percent"
+            rows.push({ field, before: maker ? oldFees.maker : oldFees.taker, after: maker ? newFees.maker : newFees.taker, kind: "changed", pct: null })
+          }
+        }
+      }
       if (typeof body.new_issuer === "string" && body.new_issuer !== asset.issuer) {
         rows.unshift({ field: "issuer", before: String(asset.issuer ?? ""), after: body.new_issuer, kind: "changed", pct: null })
       }
-      sections.push({ title: symbol, opIndex: index, rows })
+      sections.push({ title: symbol, opIndex: index, rows, fees: { before, after, precision: Number(asset.precision ?? 0), symbol } })
     } else if (op.type === 12) {
       const bitId = typeof asset.bitasset_data_id === "string" ? asset.bitasset_data_id : null
       const bit = bitId ? (await db<Array<Record<string, unknown> | null>>("get_objects", [[bitId]]))?.[0] : null
@@ -60,6 +83,21 @@ async function buildSections(ops: OpView[]): Promise<Section[]> {
     }
   }
   return sections
+}
+
+const FEE_LABELS: Record<string, string> = {
+  market_fee_percent: "Maker fee",
+  "extensions.taker_fee_percent": "Taker fee",
+  max_market_fee: "Max market fee",
+  "extensions.reward_percent": "Referral reward",
+}
+
+function feeDiffValue(fees: NonNullable<Section["fees"]>, field: string, side: "before" | "after") {
+  const values = assetFees(fees[side])
+  if (field === "market_fee_percent") return <AssetFeeValue options={fees[side]} role="maker" />
+  if (field === "extensions.taker_fee_percent") return <AssetFeeValue options={fees[side]} role="taker" />
+  if (field === "max_market_fee") return formatRaw(values.max, fees.precision) + " " + fees.symbol
+  return protocolPercent(values.reward)
 }
 
 export function ProposalDiffPanel({ ops }: { ops: OpView[] }) {
@@ -94,9 +132,9 @@ export function ProposalDiffPanel({ ops }: { ops: OpView[] }) {
                 <tbody className="divide-y divide-line">
                   {section.rows.map((row) => (
                     <tr key={row.field}>
-                      <td className="px-4 py-1.5 font-mono text-xs">{row.field}</td>
-                      <td className="px-4 py-1.5 font-mono text-xs break-all">{show(row.before)}</td>
-                      <td className="px-4 py-1.5 font-mono text-xs break-all text-ink">{show(row.after)}</td>
+                      <td className="px-4 py-1.5 font-mono text-xs">{section.fees && FEE_LABELS[row.field] ? <span title={row.field}>{t(FEE_LABELS[row.field])}</span> : row.field}</td>
+                      <td className="px-4 py-1.5 font-mono text-xs break-all">{section.fees && FEE_LABELS[row.field] ? feeDiffValue(section.fees, row.field, "before") : show(row.before)}</td>
+                      <td className="px-4 py-1.5 font-mono text-xs break-all text-ink">{section.fees && FEE_LABELS[row.field] ? feeDiffValue(section.fees, row.field, "after") : show(row.after)}</td>
                       <td className="px-4 py-1.5 text-xs">
                         {row.pct != null ? (
                           <span className={`rounded-full px-1.5 py-0.5 ${row.pct > 0 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-red-500/15 text-red-700 dark:text-red-300"}`}>

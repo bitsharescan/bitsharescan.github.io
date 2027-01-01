@@ -3282,4 +3282,8 @@ export const ur: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "اس ٹرانزیکشن میں نیٹ ورک فیس ادا کرنے والا ہر اکاؤنٹ۔ قوسین میں عدد بتاتا ہے کہ اس اکاؤنٹ نے کتنے آپریشنز کی فیس ادا کی۔",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "درج بعض اکاؤنٹس دستخط کی کلید کو میمو کلید کے طور پر بھی استعمال کرتے ہیں۔ میمو کلیدیں ٹرانزیکشنز کی اجازت نہیں دیتیں۔",
   "operation_results were filled in from the operation index because the node did not return them.": "چونکہ نوڈ نے operation_results واپس نہیں بھیجے، اس لیے یہ ڈیٹا آپریشنز کی اشاریہ سے پُر کیا گیا ہے۔",
+  "Maker fee": "میکر فیس",
+  "same as maker (not set)": "میکر فیس کے برابر (سیٹ نہیں کی گئی)",
+  "Not charged (market fees disabled)": "وصول نہیں کی جاتی (مارکیٹ فیس غیر فعال ہے)",
+  "Referral reward": "حوالہ دینے کا انعام",
 }

@@ -3282,4 +3282,8 @@ export const pl: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Każde konto, które zapłaciło opłaty sieciowe w tej transakcji. Liczba w nawiasie oznacza liczbę operacji opłaconych przez to konto.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Niektóre z wymienionych kont używają klucza podpisu również jako klucza memo. Klucze memo nie autoryzują transakcji.",
   "operation_results were filled in from the operation index because the node did not return them.": "Pole operation_results uzupełniono na podstawie indeksu operacji, ponieważ węzeł nie zwrócił tych danych.",
+  "Maker fee": "Opłata maker",
+  "same as maker (not set)": "taka sama jak dla maker (nie ustawiono)",
+  "Not charged (market fees disabled)": "Nie pobierana (opłaty rynkowe wyłączone)",
+  "Referral reward": "Nagroda za polecenie",
 }

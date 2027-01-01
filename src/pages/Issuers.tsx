@@ -1,11 +1,13 @@
 import { useState } from "react"
+import { AssetFeeValue } from "../components/AssetFees.tsx"
+import { assetFees } from "../lib/assetFees.ts"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { AccountLink, AssetLink, Crumbs, Empty, ErrorBox, LoadingBlock, Panel } from "../components/widgets.tsx"
 import { TableScroll } from "../components/ui/table-scroll.tsx"
 import { FormatTime } from "../components/Now.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
 import { assetSymbol } from "../lib/directory.ts"
-import { formatInt } from "../lib/format.ts"
+import { formatInt, formatRaw, protocolPercent } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
 import { fetchIssuerAudit, fetchIssuerDirectory, type FlagBadge } from "../lib/issuerAudit.ts"
 import { marketAssetPath } from "../lib/marketPath.ts"
@@ -147,7 +149,8 @@ function IssuerDetail({ account }: { account: string }) {
                       <th className="px-4 py-2 font-medium">{t("Asset")}</th>
                       <th className="px-4 py-2 text-end font-medium">{t("Supply / max supply")}</th>
                       <th className="px-4 py-2 text-end font-medium">{t("Fee pool")} ({coreSymbol()})</th>
-                      <th className="px-4 py-2 text-end font-medium">{t("Market fee")}</th>
+                      <th className="px-4 py-2 text-end font-medium">{t("Maker fee")}</th>
+                      <th className="px-4 py-2 text-end font-medium">{t("Taker fee")}</th>
                       <th className="px-4 py-2 font-medium">{t("Flags")}</th>
                       <th className="px-4 py-2 font-medium">{t("Links")}</th>
                     </tr>
@@ -158,7 +161,14 @@ function IssuerDetail({ account }: { account: string }) {
                         <td className="px-4 py-2"><AssetLink id={row.id} /> <span className="font-mono text-xs text-muted">{row.id}</span></td>
                         <td className="px-4 py-2 text-end font-mono text-xs tabular-nums">{amount(row.supply, row.precision)} / {amount(row.maxSupply, row.precision, 0)}</td>
                         <td className="px-4 py-2 text-end font-mono text-xs tabular-nums">{amount(row.feePool, 5)}</td>
-                        <td className="px-4 py-2 text-end font-mono text-xs tabular-nums">{(row.marketFee / 100).toFixed(2)}%</td>
+                        <td className="px-4 py-2 text-end font-mono text-xs tabular-nums">
+                          <AssetFeeValue options={row.feeOptions} role="maker" />
+                          <div className="mt-1 font-sans text-muted">{t("Max market fee")}: {formatRaw(assetFees(row.feeOptions).max, row.precision)} {row.symbol}</div>
+                        </td>
+                        <td className="px-4 py-2 text-end font-mono text-xs tabular-nums">
+                          <AssetFeeValue options={row.feeOptions} role="taker" />
+                          <div className="mt-1 font-sans text-muted">{t("Referral reward")}: {protocolPercent(assetFees(row.feeOptions).reward)}</div>
+                        </td>
                         <td className="px-4 py-2">
                           <div className="flex max-w-md flex-wrap gap-1">
                             {row.badges.map((badge) => <Badge key={badge.label} badge={badge} />)}

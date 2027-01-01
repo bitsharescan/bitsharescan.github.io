@@ -3282,4 +3282,8 @@ export const vi: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Mỗi tài khoản đã trả phí mạng trong giao dịch này. Số trong ngoặc là số thao tác mà tài khoản đó đã trả phí.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Một số tài khoản được liệt kê cũng dùng khóa ký làm khóa ghi nhớ (memo). Khóa ghi nhớ không có quyền xác thực giao dịch.",
   "operation_results were filled in from the operation index because the node did not return them.": "operation_results đã được điền từ chỉ mục thao tác vì nút mạng không trả về dữ liệu này.",
+  "Maker fee": "Phí maker",
+  "same as maker (not set)": "giống phí maker (chưa đặt)",
+  "Not charged (market fees disabled)": "Không thu (đã tắt phí thị trường)",
+  "Referral reward": "Phần thưởng giới thiệu",
 }

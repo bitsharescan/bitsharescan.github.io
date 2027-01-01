@@ -1,3 +1,4 @@
+import { assetFeeSummaryBits } from "./ops.ts"
 import { feeRatePercent } from "./format.ts"
 import { translate } from "./i18n.tsx"
 import {
@@ -156,7 +157,7 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         level: translate(b.upgrade_to_lifetime_member ? "lifetime" : "annual"),
       })
     case 10:
-      return phrase("{who} created asset {symbol}", { who: whoBit(b.issuer), symbol: assetSymbolBit(b.symbol) })
+      return assetFeeSummaryBits(op.type, b, phrase("{who} created asset {symbol}", { who: whoBit(b.issuer), symbol: assetSymbolBit(b.symbol) }))
     case 14:
       return phrase("{issuer} issued {amount} to {to}", { issuer: whoBit(b.issuer), amount: moneyBits(b.asset_to_issue), to: whoBit(b.issue_to_account) })
     case 15:
@@ -168,7 +169,7 @@ export function opActionBits(op: OpView, btsUsd?: number | null, opts: { compact
         amount: moneyBits(coreAmount(b.amount)),
       })
     case 11:
-      return phrase("{who} updated options of asset {asset}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update) })
+      return assetFeeSummaryBits(op.type, b, phrase("{who} updated options of asset {asset}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update) }))
     case 12:
       return phrase("{who} updated BitAsset parameters of {asset}", { who: whoBit(b.issuer), asset: whoBit(b.asset_to_update) })
     case 13:

@@ -1,4 +1,5 @@
 import { CopyLinkButton } from "../components/PageTools.tsx"
+import { assetFeeRows } from "../components/AssetFees.tsx"
 import { marketPairPath } from "../lib/marketPath.ts"
 import { useState, type ReactNode } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
@@ -182,8 +183,8 @@ function overviewRows(data: AssetPageData) {
     { label: "Accumulated fees", value: formatRaw(dyn.accumulated_fees ?? 0, asset.precision) },
     { label: "Fee pool", value: `${formatRaw(dyn.fee_pool ?? 0, peekAsset("1.3.0")?.precision ?? 5)} ${coreSymbol()}` },
     { label: "Core exchange rate", value: priceText(asset.options.core_exchange_rate) },
-    { label: "Market fee", value: percentFromScale(Number(asset.options.market_fee_percent ?? 0)) },
-    { label: "Max market fee", value: formatRaw(asset.options.max_market_fee ?? 0, asset.precision) },
+    ...assetFeeRows(asset.options, asset.precision, asset.symbol),
+    ...(asset.options.max_market_fee == null ? [{ label: "Max market fee", value: formatRaw(0, asset.precision) }] : []),
   ]
   const median = data.bitasset?.median_feed?.settlement_price ?? data.bitasset?.current_feed?.settlement_price
   if (median && !globallySettled(data.bitasset)) rows.splice(2, 0, { label: "Feed price", value: priceText(median) })
@@ -200,8 +201,6 @@ function overviewRows(data: AssetPageData) {
     )
   }
   if (backing) rows.push({ label: "Short backing asset", value: <AssetLink id={backing} /> })
-  const reward = Number((asset.options.extensions ?? {}).reward_percent)
-  if (Number.isFinite(reward) && reward) rows.push({ label: "Reward percent", value: percentFromScale(reward) })
   rows.push({ label: "Created", value: asset.creation_time ? <Link className={linkClass} to={`/block/${asset.creation_block_num}`}><FormatTime time={asset.creation_time} /></Link> : "—" })
   return rows
 }
@@ -656,8 +655,10 @@ function Info({ data }: { data: AssetPageData }) {
         { label: "Blacklist authorities", value: names(asset.options.blacklist_authorities) },
         { label: "Whitelist markets", value: markets(asset.options.whitelist_markets) },
         { label: "Blacklist markets", value: markets(asset.options.blacklist_markets) },
-        { label: "Reward percent", value: ext.reward_percent == null ? "—" : percentFromScale(Number(ext.reward_percent)) },
-        { label: "Taker fee", value: ext.taker_fee_percent == null ? "—" : percentFromScale(Number(ext.taker_fee_percent)) },
+        ...assetFeeRows(asset.options, asset.precision, asset.symbol),
+        ...(Array.isArray(ext.whitelist_market_fee_sharing) && ext.whitelist_market_fee_sharing.length
+          ? [{ label: "Market fee sharing whitelist", value: names(ext.whitelist_market_fee_sharing.map(String)) }]
+          : []),
         { label: "Dynamic data", value: <span className="font-mono text-xs">{asset.dynamic_asset_data_id}{asset.bitasset_data_id ? ` · ${asset.bitasset_data_id}` : ""}</span> },
       ]} />
     </div>

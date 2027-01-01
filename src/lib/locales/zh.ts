@@ -3283,4 +3283,8 @@ export const zh: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "这笔交易中支付了网络手续费的各个账户。括号中的数字是该账户支付手续费的操作数。",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "列出的部分账户也将签名密钥用作备注密钥。备注密钥不能授权交易。",
   "operation_results were filled in from the operation index because the node did not return them.": "节点未返回 operation_results，因此已从操作索引补全此数据。",
+  "Maker fee": "挂单手续费（Maker）",
+  "same as maker (not set)": "与挂单手续费相同（未设置）",
+  "Not charged (market fees disabled)": "不收取（市场手续费已停用）",
+  "Referral reward": "推荐奖励",
 }

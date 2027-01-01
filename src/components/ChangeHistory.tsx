@@ -5,7 +5,7 @@ import { Segmented } from "./PriceCharts.tsx"
 import { ASSET_CHANGE_TYPES, fetchAssetChanges, fetchChainParameterChanges, type AssetChange, type AssetChangeType, type OpRef } from "../lib/changes.ts"
 import type { FlatDiff, FlatValue } from "../lib/diff.ts"
 import { flagNames, peekAsset } from "../lib/directory.ts"
-import { formatDuration, formatInt, formatRaw, percentFromScale } from "../lib/format.ts"
+import { formatDuration, formatInt, formatRaw, percentFromScale, protocolPercent } from "../lib/format.ts"
 import { priceText, type Price } from "../lib/assetPage.ts"
 import { opLabel } from "../lib/ops.ts"
 import { coreSymbol } from "../lib/network.ts"
@@ -166,7 +166,7 @@ const BSRM = ["Global settlement", "No settlement", "Individual settlement to fu
 
 const ASSET_LABELS: Record<string, string> = {
   max_supply: "Max supply",
-  market_fee_percent: "Market fee",
+  market_fee_percent: "Maker fee",
   max_market_fee: "Max market fee",
   issuer_permissions: "Permissions",
   flags: "Flags",
@@ -176,7 +176,7 @@ const ASSET_LABELS: Record<string, string> = {
   whitelist_markets: "Whitelist markets",
   blacklist_markets: "Blacklist markets",
   description: "Description",
-  "extensions.reward_percent": "Reward percent",
+  "extensions.reward_percent": "Referral reward",
   "extensions.taker_fee_percent": "Taker fee",
   "extensions.whitelist_market_fee_sharing": "Market fee sharing whitelist",
   feed_lifetime_sec: "Feed lifetime",
@@ -242,6 +242,15 @@ function assetRows(change: AssetChange, precision: number, t: (text: string) => 
     if (member) {
       const link = /^1\.3\./.test(member) ? <AssetLink id={member} /> : <AccountLink id={member} />
       return <DiffLine key={row.path} label={label} kind={change.first ? "added" : row.kind} before={link} after={link} />
+    }
+    if (change.type === 11 && (key === "market_fee_percent" || key === "extensions.taker_fee_percent" || key === "extensions.reward_percent")) {
+      const show = (value: FlatValue | undefined, before: boolean): ReactNode => {
+        if (value == null && key === "extensions.taker_fee_percent" && !(before && change.first)) {
+          return <span className="text-muted">{t("same as maker (not set)")}</span>
+        }
+        return typeof value === "number" ? protocolPercent(value) : assetValue(key, value, precision, t)
+      }
+      return <DiffLine key={row.path} label={label} kind={change.first ? "added" : row.kind} before={show(row.before, true)} after={show(row.after, false)} />
     }
     return <DiffLine key={row.path} label={label} kind={change.first ? "added" : row.kind} before={assetValue(key, row.before, precision, t)} after={assetValue(key, row.after, precision, t)} />
   })

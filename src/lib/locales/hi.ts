@@ -3282,4 +3282,8 @@ export const hi: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "इस लेन-देन में नेटवर्क शुल्क चुकाने वाले सभी खाते। कोष्ठक में दी गई संख्या बताती है कि उस खाते ने कितने ऑपरेशन का शुल्क चुकाया।",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "सूची में दिए गए कुछ खाते हस्ताक्षर कुंजी को मेमो कुंजी के रूप में भी उपयोग करते हैं। मेमो कुंजियाँ लेन-देन को अधिकृत नहीं करतीं।",
   "operation_results were filled in from the operation index because the node did not return them.": "नोड ने operation_results नहीं लौटाए, इसलिए इन्हें ऑपरेशन इंडेक्स से भरा गया है।",
+  "Maker fee": "मेकर शुल्क",
+  "same as maker (not set)": "मेकर शुल्क के समान (सेट नहीं है)",
+  "Not charged (market fees disabled)": "नहीं लिया जाता (बाज़ार शुल्क अक्षम हैं)",
+  "Referral reward": "रेफ़रल पुरस्कार",
 }

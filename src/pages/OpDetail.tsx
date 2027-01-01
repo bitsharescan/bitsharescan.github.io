@@ -1,3 +1,4 @@
+import { assetOperationFeeRows } from "../components/AssetFees.tsx"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { useMemo, type ReactNode } from "react"
 import { RawDataViewer, RAW_TAB_PILL } from "../components/RawDataViewer.tsx"
@@ -154,6 +155,7 @@ export default function OpDetail() {
               },
               { label: op.type === 4 ? "Market fee" : "Fee", value: <AmountView value={op.fee} /> },
               ...loanFeeRows(op.body),
+              ...assetOperationFeeRows(op.type, op.body),
               ...creditDefaultRows(op),
               {
                 label: "Block",

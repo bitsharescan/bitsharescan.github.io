@@ -3282,4 +3282,8 @@ export const id: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Setiap akun yang membayar biaya jaringan dalam transaksi ini. Angka dalam tanda kurung menunjukkan jumlah operasi yang biayanya dibayar oleh akun tersebut.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Beberapa akun yang tercantum juga menggunakan kunci penandatanganan sebagai kunci memo. Kunci memo tidak memberikan otorisasi untuk transaksi.",
   "operation_results were filled in from the operation index because the node did not return them.": "operation_results diisi dari indeks operasi karena node tidak mengembalikan data tersebut.",
+  "Maker fee": "Biaya maker",
+  "same as maker (not set)": "sama dengan maker (tidak diatur)",
+  "Not charged (market fees disabled)": "Tidak dipungut (biaya pasar dinonaktifkan)",
+  "Referral reward": "Imbalan referensi",
 }

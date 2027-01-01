@@ -3284,4 +3284,8 @@ export const ko: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "이 트랜잭션에서 네트워크 수수료를 지불한 각 계정입니다. 괄호 안의 숫자는 해당 계정이 수수료를 지불한 작업 수입니다.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "나열된 일부 계정은 서명 키를 메모 키로도 사용합니다. 메모 키는 트랜잭션을 승인하지 않습니다.",
   "operation_results were filled in from the operation index because the node did not return them.": "노드가 operation_results를 반환하지 않아 작업 인덱스의 데이터로 채웠습니다.",
+  "Maker fee": "메이커 수수료",
+  "same as maker (not set)": "메이커와 동일(설정되지 않음)",
+  "Not charged (market fees disabled)": "부과되지 않음(시장 수수료 비활성화)",
+  "Referral reward": "추천 보상",
 }

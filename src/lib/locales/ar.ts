@@ -3282,4 +3282,8 @@ export const ar: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "كل حساب دفع رسوم الشبكة في هذه المعاملة. يشير الرقم بين قوسين إلى عدد العمليات التي دفع ذلك الحساب رسومها.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "تستخدم بعض الحسابات المدرجة أيضًا مفتاح توقيع كمفتاح للمذكرات. مفاتيح المذكرات لا تمنح صلاحية تنفيذ المعاملات.",
   "operation_results were filled in from the operation index because the node did not return them.": "تمت تعبئة operation_results من فهرس العمليات لأن العقدة لم تُرجع هذه البيانات.",
+  "Maker fee": "رسوم صانع السوق",
+  "same as maker (not set)": "مثل رسوم صانع السوق (غير محددة)",
+  "Not charged (market fees disabled)": "لا يتم تحصيلها (رسوم السوق معطلة)",
+  "Referral reward": "مكافأة الإحالة",
 }

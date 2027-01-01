@@ -3282,4 +3282,8 @@ export const th: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "บัญชีทั้งหมดที่ชำระค่าธรรมเนียมเครือข่ายในธุรกรรมนี้ ตัวเลขในวงเล็บคือจำนวนการดำเนินการที่บัญชีนั้นชำระค่าธรรมเนียม",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "บัญชีบางบัญชีที่แสดงใช้คีย์ลงนามเป็นคีย์บันทึกข้อความด้วย คีย์บันทึกข้อความไม่สามารถอนุมัติธุรกรรมได้",
   "operation_results were filled in from the operation index because the node did not return them.": "operation_results ถูกเติมข้อมูลจากดัชนีการดำเนินการ เนื่องจากโหนดไม่ได้ส่งข้อมูลนี้กลับมา",
+  "Maker fee": "ค่าธรรมเนียมผู้สร้างคำสั่ง",
+  "same as maker (not set)": "เท่ากับผู้สร้างคำสั่ง (ไม่ได้ตั้งค่า)",
+  "Not charged (market fees disabled)": "ไม่เรียกเก็บ (ปิดค่าธรรมเนียมตลาด)",
+  "Referral reward": "รางวัลการแนะนำ",
 }

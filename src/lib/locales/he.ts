@@ -3282,4 +3282,8 @@ export const he: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "כל חשבון ששילם עמלות רשת בעסקה זו. המספר בסוגריים מציין בעבור כמה פעולות שילם אותו חשבון.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "חלק מהחשבונות המוצגים משתמשים במפתח חתימה גם כמפתח מזכר. מפתחות מזכר אינם מאשרים עסקאות.",
   "operation_results were filled in from the operation index because the node did not return them.": "השדה operation_results הושלם מאינדקס הפעולות מכיוון שהצומת לא החזיר את הנתונים.",
+  "Maker fee": "עמלת מייקר",
+  "same as maker (not set)": "כמו עמלת מייקר (לא הוגדר)",
+  "Not charged (market fees disabled)": "לא נגבית (עמלות שוק מושבתות)",
+  "Referral reward": "תגמול הפניה",
 }

@@ -5,6 +5,7 @@ import { poolPrice } from "../lib/defi.ts"
 import { peekAsset } from "../lib/directory.ts"
 import { asBig, compactNumber, formatRaw, formatSignificant, percentFromScale, toFloat } from "../lib/format.ts"
 import { useI18n } from "../lib/i18n.tsx"
+import { assetFees } from "../lib/assetFees.ts"
 import { localeTag } from "../lib/locale.ts"
 import { KeyValue, Panel } from "./widgets.tsx"
 
@@ -14,7 +15,7 @@ const GRAPHENE = 10000n
 function marketFeeRaw(assetId: string, gross: bigint): bigint {
   const asset = peekAsset(assetId)
   const flags = Number(asset?.options.flags ?? 0)
-  const percent = BigInt(Math.trunc(Number(asset?.options.market_fee_percent ?? 0)))
+  const percent = BigInt(Math.trunc(assetFees(asset?.options).taker))
   if ((flags & CHARGE_MARKET_FEE) === 0 || percent <= 0n || gross <= 0n) return 0n
   let fee = (gross * percent) / GRAPHENE
   const cap = asBig(asset?.options.max_market_fee ?? 0)
@@ -79,7 +80,7 @@ export function quoteSwap(pool: Pool, sellA: boolean, amountRaw: bigint): SwapQu
   const grossF = (poolOut * soldF) / (poolIn + soldF)
   const outAsset = peekAsset(assetOut)
   const flags = Number(outAsset?.options.flags ?? 0)
-  const mPercent = Number(outAsset?.options.market_fee_percent ?? 0)
+  const mPercent = assetFees(outAsset?.options).taker
   let marketF = 0
   if ((flags & CHARGE_MARKET_FEE) !== 0 && mPercent > 0 && grossF > 0) {
     const capRaw = Number(outAsset?.options.max_market_fee ?? 0)

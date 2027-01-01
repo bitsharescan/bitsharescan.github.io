@@ -3282,4 +3282,8 @@ export const fa: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "هر حسابی که در این تراکنش کارمزد شبکه پرداخت کرده است. عدد داخل پرانتز تعداد عملیات‌هایی است که آن حساب کارمزدشان را پرداخت کرده است.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "برخی از حساب‌های فهرست‌شده از یک کلید امضا به‌عنوان کلید یادداشت نیز استفاده می‌کنند. کلیدهای یادداشت تراکنش‌ها را تأیید نمی‌کنند.",
   "operation_results were filled in from the operation index because the node did not return them.": "چون گره operation_results را برنگرداند، این داده‌ها از نمایه عملیات تکمیل شدند.",
+  "Maker fee": "کارمزد سفارش‌گذار",
+  "same as maker (not set)": "مانند سفارش‌گذار (تنظیم نشده)",
+  "Not charged (market fees disabled)": "دریافت نمی‌شود (کارمزد بازار غیرفعال است)",
+  "Referral reward": "پاداش معرفی",
 }

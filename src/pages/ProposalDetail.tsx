@@ -1,3 +1,4 @@
+import { assetOperationFeeRows } from "../components/AssetFees.tsx"
 import { Link, useParams } from "react-router-dom"
 import { AccountLink, AmountView, Crumbs, ErrorBox, JsonTree, KeyValue, LoadingBlock, OpSummary, Panel, TypeBadge } from "../components/widgets.tsx"
 import { useQuery, useTitle } from "../hooks/useQuery.ts"
@@ -124,6 +125,7 @@ export default function ProposalDetail() {
                   { label: "Summary", value: <OpSummary op={op} /> },
                   { label: "Fee payer", value: <AccountLink id={op.feePayer} /> },
                   { label: "Fee", value: <AmountView value={op.fee} /> },
+                  ...assetOperationFeeRows(op.type, op.body),
                 ]}
               />
               <details className="border-t border-line px-4 py-3 text-sm">

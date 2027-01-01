@@ -3282,4 +3282,8 @@ export const uk: Record<string, string> = {
   "Each account that paid network fees in this transaction. The number in parentheses is how many operations that account paid for.": "Усі облікові записи, які сплатили мережеві комісії в цій транзакції. Число в дужках — кількість операцій, за які сплатив цей обліковий запис.",
   "Some listed accounts also use a signing key as their memo key. Memo keys do not authorize transactions.": "Деякі з наведених облікових записів також використовують ключ підпису як ключ для приміток (memo). Ключі для приміток не авторизують транзакції.",
   "operation_results were filled in from the operation index because the node did not return them.": "Поле operation_results заповнено з індексу операцій, оскільки вузол не повернув ці дані.",
+  "Maker fee": "Комісія мейкера",
+  "same as maker (not set)": "як у мейкера (не задано)",
+  "Not charged (market fees disabled)": "Не стягується (ринкові комісії вимкнено)",
+  "Referral reward": "Реферальна винагорода",
 }
